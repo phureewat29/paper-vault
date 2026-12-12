@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  "@hono/node-server": ^2.1.13
+  "@modelcontextprotocol/sdk": ^1.32.2
+  "@trpc/server": ^11.36.15
+  es-toolkit: ^1.54.0
+  hono: ^5.0.3
+  zod: ^4.6.7
+
+# Both ship their binaries in platform packages: nothing to build.
+ignoredBuiltDependencies:
+  - better-sqlite3
+  - esbuild

@@ -1,0 +1,53 @@
+{
+  "name": "paper-vault",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.16.0",
+    "pnpm": "^10.34.10"
+  },
+  "packageManager": "pnpm@10.34.10",
+  "scripts": {
+    "pvault": "node --env-file-if-exists=.env apps/pvault/src/main.ts",
+    "dev": "node --env-file-if-exists=.env --watch apps/pvault/src/main.ts serve",
+    "typecheck": "tsc",
+    "lint": "eslint --cache --cache-location .cache/eslint",
+    "lint:fix": "eslint --fix --cache --cache-location .cache/eslint",
+    "format": "prettier --check --cache --cache-location .cache/prettier .",
+    "format:fix": "prettier --write --cache --cache-location .cache/prettier .",
+    "test": "node --test \"apps/*/test/*.test.ts\" \"packages/*/test/*.test.ts\" \"lint/*.test.ts\"",
+    "eval": "node --env-file-if-exists=.env apps/eval/src/main.ts",
+    "db:generate": "pnpm -F @paper-vault/core generate",
+    "db:studio": "pnpm -F @paper-vault/core studio"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
+    "@types/node": "^24.19.5",
+    "eslint": "^10.17.0",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.76.0"
+  },
+  "prettier": {
+    "plugins": [
+      "@ianvs/prettier-plugin-sort-imports"
+    ],
+    "importOrder": [
+      "<TYPES>",
+      "<BUILTIN_MODULES>",
+      "<THIRD_PARTY_MODULES>",
+      "",
+      "<TYPES>^@paper-vault",
+      "^@paper-vault/(.*)$",
+      "",
+      "<TYPES>^[.|..]",
+      "^[../]",
+      "^[./]"
+    ],
+    "importOrderParserPlugins": [
+      "typescript"
+    ],
+    "importOrderTypeScriptVersion": "6.0.0"
+  }
+}

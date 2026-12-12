@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "types": ["node"],
+    "module": "NodeNext",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".cache/tsbuildinfo.json"
+  },
+  "include": [
+    "*.ts",
+    "lint",
+    "apps/*/*.ts",
+    "apps/*/src",
+    "apps/*/test",
+    "packages/*/*.ts",
+    "packages/*/src",
+    "packages/*/test"
+  ]
+}
