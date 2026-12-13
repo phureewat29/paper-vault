@@ -1,0 +1,28 @@
+{
+  "name": "@paper-vault/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./access": "./src/access/index.ts",
+    "./audit": "./src/audit/index.ts",
+    "./custody": "./src/custody/index.ts",
+    "./database": "./src/database.ts",
+    "./issuance": "./src/issuance/index.ts",
+    "./result": "./src/result.ts",
+    "./verification": "./src/verification/index.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate && prettier --write drizzle",
+    "studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@paper-vault/validators": "workspace:*",
+    "better-sqlite3": "^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "es-toolkit": "catalog:"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "drizzle-kit": "^0.31.11"
+  }
+}
