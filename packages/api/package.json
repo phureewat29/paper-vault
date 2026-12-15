@@ -1,0 +1,14 @@
+{
+  "name": "@paper-vault/api",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@paper-vault/core": "workspace:*",
+    "@paper-vault/validators": "workspace:*",
+    "@trpc/server": "catalog:",
+    "zod": "catalog:"
+  }
+}
