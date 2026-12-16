@@ -1,0 +1,20 @@
+{
+  "name": "@paper-vault/sdk",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@paper-vault/core": "workspace:*",
+    "@paper-vault/crypto": "workspace:*",
+    "@paper-vault/validators": "workspace:*",
+    "@trpc/client": "^11.36.15",
+    "es-toolkit": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@paper-vault/api": "workspace:*",
+    "@trpc/server": "catalog:"
+  }
+}
