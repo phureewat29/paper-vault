@@ -1,0 +1,25 @@
+{
+  "name": "@paper-vault/vault",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./env": "./env.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@paper-vault/api": "workspace:*",
+    "@paper-vault/core": "workspace:*",
+    "@paper-vault/crypto": "workspace:*",
+    "@paper-vault/imaging": "workspace:*",
+    "@paper-vault/pdf": "workspace:*",
+    "@paper-vault/validators": "workspace:*",
+    "@trpc/server": "catalog:",
+    "es-toolkit": "catalog:",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@paper-vault/sdk": "workspace:*"
+  }
+}
