@@ -1,0 +1,28 @@
+{
+  "name": "@paper-vault/pvault",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pvault": "./src/main.ts"
+  },
+  "exports": {
+    ".": "./src/main.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "catalog:",
+    "@modelcontextprotocol/server": "^2.5.0",
+    "@paper-vault/core": "workspace:*",
+    "@paper-vault/crypto": "workspace:*",
+    "@paper-vault/imaging": "workspace:*",
+    "@paper-vault/sdk": "workspace:*",
+    "@paper-vault/validators": "workspace:*",
+    "@paper-vault/vault": "workspace:*",
+    "es-toolkit": "catalog:",
+    "hono": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "catalog:"
+  }
+}
