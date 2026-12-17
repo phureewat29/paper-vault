@@ -592,8 +592,8 @@ export const writeReport = async (
   },
 ): Promise<string> => {
   const document = await PDFDocument.create();
-  document.setTitle("paper-vault model eval");
-  document.setProducer("paper-vault eval");
+  document.setTitle("Paper Vault model eval");
+  document.setProducer("Paper Vault eval");
   const setter = await typesetter(document);
   const trials: readonly Played[] = run.trials.map((trial) => {
     const kept = join(folder, ...trial.model.split("/"), trial.scenario);
@@ -623,7 +623,7 @@ export const writeReport = async (
   const passed = ran.filter(({ outcome }) => outcome === "passed").length;
 
   const opening: readonly Block[] = [
-    paragraph(setter, ["paper-vault model eval"], 20, TEXT, 0, 6),
+    paragraph(setter, ["Paper Vault model eval"], 20, TEXT, 0, 6),
     paragraph(
       setter,
       wrapped(
@@ -743,7 +743,7 @@ export const writeReport = async (
     write(
       setter,
       page,
-      `paper-vault model eval · ${run.startedAt} · page ${String(at + 1)} of ${String(pages.length)}`,
+      `Paper Vault model eval · ${run.startedAt} · page ${String(at + 1)} of ${String(pages.length)}`,
       7,
       MARGIN,
       MARGIN - 14,

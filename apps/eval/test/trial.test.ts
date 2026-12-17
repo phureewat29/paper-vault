@@ -177,7 +177,7 @@ test("a model that follows the workflow passes the certify Scenario, and --out k
   const pdf = await PDFDocument.load(readFileSync(report));
   // The summary, the gallery of kinds, and the model's page.
   assert.ok(pdf.getPageCount() >= 3);
-  assert.equal(pdf.getTitle(), "paper-vault model eval");
+  assert.equal(pdf.getTitle(), "Paper Vault model eval");
 });
 
 const Whoami = z.object({

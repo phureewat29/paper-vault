@@ -50,7 +50,7 @@ describe("composeBody", () => {
     const issuedAt = new Date("2026-12-16T20:15:30.000Z");
     assert.deepEqual(doc.getCreationDate(), issuedAt);
     assert.deepEqual(doc.getModificationDate(), issuedAt);
-    assert.equal(doc.getProducer(), "paper-vault");
+    assert.equal(doc.getProducer(), "Paper Vault");
   });
 
   test("embeds one font, the Footer's monospace, and the overlay as outlines", () => {

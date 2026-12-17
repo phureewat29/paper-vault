@@ -1,4 +1,4 @@
-# paper-vault
+# Paper Vault
 
 A local-first vault that lets AI agents issue certified true copies of a person's or a company's documents as signed PDFs. The documents and the handwritten signature stay encrypted on the owner's machine. Agents ask for copies over a signed API, or through eight MCP tools, and never see what the documents say.
 

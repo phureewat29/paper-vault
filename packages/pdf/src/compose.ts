@@ -74,7 +74,7 @@ type SourcePage = Original & {
   readonly toUnitSquare: Matrix;
 };
 
-const PRODUCER = "paper-vault";
+const PRODUCER = "Paper Vault";
 
 /** How far ink may reach past the overlay's measured box: glyph overhangs and the pen's width. */
 const INK_BLEED = 12;

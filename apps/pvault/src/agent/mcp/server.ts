@@ -9,7 +9,7 @@ import { said } from "./tool.ts";
 import { TOOLS } from "./tools.ts";
 
 /** The first 512 characters stand alone: some hosts show no more. */
-const INSTRUCTIONS = `paper-vault issues certified copies of a person's documents as signed PDFs. A vault on the user's machine keeps the source documents; these tools act for the principals this agent is granted. Call whoami first. Name every file by absolute path: the tools read and write them, and no tool returns a document's contents or a handwritten signature's strokes. The vault must be running at the URL set by PVAULT_URL or --url, which whoami reports as vault.url; request_failed means nothing answered there.
+const INSTRUCTIONS = `Paper Vault issues certified copies of a person's documents as signed PDFs. A vault on the user's machine keeps the source documents; these tools act for the principals this agent is granted. Call whoami first. Name every file by absolute path: the tools read and write them, and no tool returns a document's contents or a handwritten signature's strokes. The vault must be running at the URL set by PVAULT_URL or --url, which whoami reports as vault.url; request_failed means nothing answered there.
 
 To certify a copy: whoami; deposit_document with the files the user gives, one photo per side, in order, or list_documents when the user asks for a copy of a document already in the vault; certify_copy; then, only after certify_copy has answered with savedTo or outboxPath, verify_copy on that PDF, never in the same batch of calls as certify_copy. list_issuances shows what was issued and where the vault keeps each PDF, and revoke_issuance withdraws a copy for good. verify_copy also checks a photo or scan of a printed copy.
 
@@ -33,7 +33,7 @@ const serverFor = (setup: AgentSetup): Server => {
   const server = new Server(
     {
       name: "paper-vault",
-      title: "paper-vault",
+      title: "Paper Vault",
       version: packageJson.version,
     },
     {

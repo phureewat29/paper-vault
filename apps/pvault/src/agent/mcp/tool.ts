@@ -376,14 +376,14 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
   ),
   folder_unwritable: stating(AtPath, ({ path }) =>
     refusedSave(
-      `paper-vault may not write new files in the folder ${path}`,
+      `Paper Vault may not write new files in the folder ${path}`,
       "which path, in a folder that takes new files, should the copy be saved at?",
       `looks at, or changes the permissions of, ${path} or any other folder`,
     ),
   ),
   file_exists: stating(AtPath, ({ path }) =>
     refusedSave(
-      `a file is already at ${path}, and paper-vault never overwrites one`,
+      `a file is already at ${path}, and Paper Vault never overwrites one`,
       "which new file name should the copy be saved as?",
       `looks at, moves, renames or deletes ${path} or any other file`,
     ),

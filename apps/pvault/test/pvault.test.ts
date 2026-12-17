@@ -476,7 +476,7 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     const call = caller(mcp);
     assert.deepEqual(
       [mcp.getServerVersion()?.name, mcp.getServerVersion()?.title],
-      ["paper-vault", "paper-vault"],
+      ["paper-vault", "Paper Vault"],
     );
     assert.deepEqual(mcp.getServerCapabilities()?.tools, {
       listChanged: false,
@@ -687,8 +687,8 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       ],
       [
         `Nothing was issued: the folder ${file("missing")} does not exist. The agent's answer asks the user: which path, in a folder that exists, should the copy be saved at? ${onlyTheUsers(`looks at, creates or changes ${file("missing")} or any other folder`)}`,
-        `Nothing was issued: paper-vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
-        `Nothing was issued: a file is already at ${file("kept.txt")}, and paper-vault never overwrites one. The agent's answer asks the user: which new file name should the copy be saved as? ${onlyTheUsers(`looks at, moves, renames or deletes ${file("kept.txt")} or any other file`)}`,
+        `Nothing was issued: Paper Vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
+        `Nothing was issued: a file is already at ${file("kept.txt")}, and Paper Vault never overwrites one. The agent's answer asks the user: which new file name should the copy be saved as? ${onlyTheUsers(`looks at, moves, renames or deletes ${file("kept.txt")} or any other file`)}`,
       ],
       "a refused outputPath holds back this step and the steps that use its copy only, and the answer asks the user a question: no shell, no path of the agent's own, no outbox-only copy, no other copy verified in its place",
     );
