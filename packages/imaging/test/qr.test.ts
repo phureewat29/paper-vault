@@ -20,19 +20,19 @@ await prepareZXingModule({
   fireImmediately: true,
 });
 
-// As long as a Digital seal, 83 bytes: version 5.
-const SEAL = Uint8Array.from({ length: 83 }, (_, at) => (at * 37 + 11) % 256);
+// As long as a Digital seal, 26 bytes: version 2.
+const SEAL = Uint8Array.from({ length: 26 }, (_, at) => (at * 37 + 11) % 256);
 const PAGE = { width: 2480, height: 3508 };
 const DOTS_PER_MM = 300 / 25.4;
 
-/** An A4 page at 300 dpi with the QR code in the Footer's corner, 0.32 mm a module. */
+/** An A4 page at 300 dpi with the QR code in the Footer's corner, 0.28 mm a module. */
 const printedPage = async (bytes: Uint8Array): Promise<Buffer> => {
   const { svg, symbol } = await writeBarcode(bytes, {
     format: "QRCode",
     ecLevel: "M",
     addQuietZones: false,
   });
-  const side = Math.round(symbol.width * 0.32 * DOTS_PER_MM);
+  const side = Math.round(symbol.width * 0.28 * DOTS_PER_MM);
   const qr = await sharp(Buffer.from(svg))
     .resize(side, side, { kernel: "nearest" })
     .png()

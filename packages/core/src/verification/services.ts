@@ -78,7 +78,7 @@ export const paperChecks = (facts: PaperFacts | undefined): readonly Check[] =>
     [...SEAL_CHECKS, ...SEAL_REGISTRY_CHECKS],
     facts && {
       digital_seal_found: true,
-      digital_seal_valid: facts.signatureVerifies,
+      digital_seal_valid: facts.sealVerifies,
       recorded: facts.issuance !== undefined,
       not_revoked: facts.issuance?.revoked === false,
       not_expired:
@@ -103,9 +103,9 @@ export const verdictOf = (
   checks: [...checks],
 });
 
-/** What a seal whose signature verifies vouches for: only then is the vault's record the paper's. */
+/** What a seal that verifies vouches for: only then is the vault's record the paper's. */
 const vouchedFor = (facts: PaperFacts): DigitalSealView | undefined =>
-  facts.signatureVerifies
+  facts.sealVerifies
     ? facts.issuance && {
         ...facts.issuance.message,
         vaultKeyId: facts.vaultKeyId,

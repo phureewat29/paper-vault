@@ -63,10 +63,10 @@ export type RegistryPorts = OfflinePorts & {
   /** The bytes of the QR codes a photo or scan shows. */
   readonly qrCodesIn: (image: Uint8Array) => Promise<readonly Uint8Array[]>;
   readonly readDigitalSeal: (bytes: Uint8Array) => DigitalSeal | undefined;
+  /** Whether the seal's MAC is the vault's over `message`: the vault holds the key. */
   readonly verifyDigitalSeal: (
     message: DigitalSealMessage,
     seal: DigitalSeal,
-    vaultKey: PublicKey,
   ) => boolean;
 };
 
@@ -143,9 +143,8 @@ const paperFactsOf = (ports: RegistryPorts, seal: DigitalSeal): PaperFacts => {
   return {
     seal,
     issuance: message && issuance && { message, revoked: issuance.revoked },
-    signatureVerifies:
-      message !== undefined &&
-      ports.verifyDigitalSeal(message, seal, registry.vaultKey),
+    sealVerifies:
+      message !== undefined && ports.verifyDigitalSeal(message, seal),
     vaultKeyId: ports.keyIdOf(registry.vaultKey),
     now: registry.clock(),
   };
@@ -160,9 +159,7 @@ const paperFacts = async (
     .map(ports.readDigitalSeal)
     .filter((seal) => seal !== undefined)
     .map((seal) => paperFactsOf(ports, seal));
-  return (
-    facts.find(({ signatureVerifies }) => signatureVerifies) ?? facts.at(0)
-  );
+  return facts.find(({ sealVerifies }) => sealVerifies) ?? facts.at(0);
 };
 
 const pdfVerdict = (ports: RegistryPorts, file: Uint8Array): Verdict => {

@@ -189,10 +189,10 @@ const message = DigitalSealMessage.parse({
 const paper: PaperFacts = {
   seal: DigitalSeal.parse({
     issuanceId: embedded.statement.issuanceId,
-    signature: "E".repeat(86),
+    mac: "E".repeat(11),
   }),
   issuance: { message, revoked: false },
-  signatureVerifies: true,
+  sealVerifies: true,
   vaultKeyId: KeyId.parse(hex("2")),
   now: issuedAt,
 };
@@ -218,8 +218,8 @@ test("a valid seal's verdict says what the vault issued, with the vault's key id
   assert.deepEqual(verdict.digitalSeal, { ...message, vaultKeyId: hex("2") });
 });
 
-test("a seal whose signature fails names its issuance but vouches for nothing", () => {
-  const forged = { ...paper, signatureVerifies: false };
+test("a seal whose MAC fails names its issuance but vouches for nothing", () => {
+  const forged = { ...paper, sealVerifies: false };
   const verdict = paperVerdictOf(paperChecks(forged), forged);
   assert.equal(verdict.issuanceId, embedded.statement.issuanceId);
   assert.equal("digitalSeal" in verdict, false);
@@ -228,9 +228,7 @@ test("a seal whose signature fails names its issuance but vouches for nothing", 
 test("each paper check fails for its own reason only", () => {
   const checks = (facts: Partial<PaperFacts>) =>
     failed(paperChecks({ ...paper, ...facts }));
-  assert.deepEqual(checks({ signatureVerifies: false }), [
-    "digital_seal_valid",
-  ]);
+  assert.deepEqual(checks({ sealVerifies: false }), ["digital_seal_valid"]);
   assert.deepEqual(checks({ issuance: { message, revoked: true } }), [
     "not_revoked",
   ]);
@@ -245,7 +243,7 @@ test("each paper check fails for its own reason only", () => {
     }),
     [],
   );
-  assert.deepEqual(checks({ issuance: undefined, signatureVerifies: false }), [
+  assert.deepEqual(checks({ issuance: undefined, sealVerifies: false }), [
     "digital_seal_valid",
     "recorded",
     "not_revoked",

@@ -117,7 +117,7 @@ const CHECK_MEANINGS: Readonly<Record<CheckName, string>> = {
   digital_seal_found:
     "the photo or scan shows a QR code that holds a Digital seal",
   digital_seal_valid:
-    "the seal's signature verifies, under this vault's key, over what this vault issued for that issuance",
+    "the seal's MAC is the one this vault makes, with its own key, over what it issued for that issuance",
   proof_well_formed: "the PDF carries a statement and proof that can be read",
   file_unmodified: "the file is byte for byte what was issued",
   attestation_valid: "the agent's attestation over the statement verifies",

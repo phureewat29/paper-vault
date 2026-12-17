@@ -12,8 +12,8 @@ export const A4: Size = { width: 595.28, height: 841.89 };
 
 export const MARGIN = 36;
 
-// Level with the top of the Footer's QR code, 6.35 mm up and 11.8 mm tall.
-export const FOOTER_TOP = 52;
+// Clear of the Footer, whose first line and QR code top out 13.4 mm up.
+export const FOOTER_TOP = 40;
 
 const CONTENT_BOTTOM = FOOTER_TOP + 12;
 

@@ -13,7 +13,7 @@ A local-first vault that lets AI agents issue certified true copies of a person'
 
 A PDF carries its statement and both signatures, so anyone can check from the file alone that it is byte for byte what was issued. The vault adds whether it issued the copy and whether the copy has been revoked or has expired.
 
-Paper has no proof inside it, so the footer's QR code holds a Digital seal: the issuance id and the vault's signature over the name, the kind of document, the purpose, the recipient and the dates. From a photo of the paper, the vault rebuilds those words from its records, checks the signature and returns the words to hold against the page. The seal vouches for the words, not for the picture of the original.
+Paper has no proof inside it, so the footer's QR code holds a Digital seal: the issuance id and a MAC the vault makes with its own key over the name, the kind of document, the purpose, the recipient and the dates. From a photo of the paper, the vault rebuilds those words from its records, checks the MAC and returns the words to hold against the page. The seal vouches for the words, not for the picture of the original.
 
 ## What protects what
 
@@ -24,7 +24,7 @@ Paper has no proof inside it, so the footer's QR code holds a Digital seal: the 
 
 ## Known limits
 
-- Sheets are A4, so a title deed is reduced to 73%.
+- Sheets are A4, so a title deed is reduced to 74%.
 - Overlay text renders in Thai and Latin only.
 - The vault finds a side in a photo only when it lies whole, flat and within 45° of upright. HEIC is refused.
 - A whole-page photo that a chat app has shrunk to about 1600 pixels is too coarse for the QR code. Only the vault that issued a paper copy can check it.

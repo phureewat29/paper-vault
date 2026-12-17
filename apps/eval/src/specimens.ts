@@ -323,37 +323,30 @@ const footerQrOf = (pdf: Uint8Array): readonly (readonly boolean[])[] => {
   );
 };
 
-const MODULE_MM = 0.32;
-const RULE_UP_MM = 18.3;
+// As the Footer draws it: 25 modules as tall as four lines of 4.5 pt text, 5.6 pt apart.
+const MODULE_MM = ((3 * 5.6 + 0.73 * 4.5) / 25) * (25.4 / 72);
+const LEADING_MM = 5.6 * (25.4 / 72);
+const CAP_MM = 0.73 * 4.5 * (25.4 / 72);
 
 /**
  * The foot of a printed copy, 100 mm of the sheet's right side by its
- * bottom 30 mm: the rule, four lines of text and the QR code `modules`
- * where the Footer puts them, 12.7 mm from the edge and 6.35 mm up.
+ * bottom 30 mm: four lines of text and the QR code `modules` where the
+ * Footer puts them, 12.7 mm from the edge and 6.35 mm up, level with the
+ * lines.
  */
 const footOfPage = (modules: readonly (readonly boolean[])[]): Flat => {
   const side = modules.length * MODULE_MM;
   const qr = { left: 100 - 12.7 - side, top: 30 - 6.35 - side };
-  const firstLineMm = qr.top + side / 2 - 2 * 2;
   const behind = greyIn({
     widthPx: 1000,
     heightPx: 300,
-    shapes: [
-      [
-        0,
-        (30 - RULE_UP_MM) / 30,
-        (qr.left - 1.2) / 100,
-        (30.2 - RULE_UP_MM) / 30,
-        RULE,
-      ],
-      ...[30, 55, 35, 15].map((lengthMm, line): Shape => [
-        0.05,
-        (firstLineMm + line * 2) / 30,
-        0.05 + lengthMm / 100,
-        (firstLineMm + 1 + line * 2) / 30,
-        TEXT,
-      ]),
-    ],
+    shapes: [30, 55, 35, 15].map((lengthMm, line): Shape => [
+      0.05,
+      (qr.top + line * LEADING_MM) / 30,
+      0.05 + lengthMm / 100,
+      (qr.top + line * LEADING_MM + CAP_MM) / 30,
+      TEXT,
+    ]),
   });
   return {
     widthPx: 1000,

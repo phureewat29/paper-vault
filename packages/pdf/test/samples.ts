@@ -9,9 +9,9 @@ import type { CertifiedCopy, SourceFile } from "../src/index.ts";
 type Rgb = readonly [number, number, number];
 type Rgba = readonly [number, number, number, number];
 
-/** A Digital seal's 83 bytes: `PV`, its version, an issuance id and a signature. */
-export const DIGITAL_SEAL = Uint8Array.from({ length: 83 }, (_, at) =>
-  at < 3 ? ([0x50, 0x56, 1][at] ?? 0) : (at * 37) % 256,
+/** A Digital seal's 26 bytes: `PV`, an issuance id and a MAC. */
+export const DIGITAL_SEAL = Uint8Array.from({ length: 26 }, (_, at) =>
+  at < 2 ? ([0x50, 0x56][at] ?? 0) : (at * 37) % 256,
 );
 
 export const statement = (

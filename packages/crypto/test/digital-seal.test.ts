@@ -29,23 +29,23 @@ const read = (bytes: Uint8Array) => {
   return seal;
 };
 
-test("a Digital seal is 83 bytes whatever the message says, and names its Issuance", () => {
+test("a Digital seal is 26 bytes whatever the message says, and names its Issuance", () => {
   const long = {
     ...MESSAGE,
     purpose: "ก".repeat(200),
     recipient: "ข".repeat(200),
   };
-  assert.equal(digitalSealOf(MESSAGE, vault.privateKey).length, 83);
-  assert.equal(digitalSealOf(long, vault.privateKey).length, 83);
+  assert.equal(digitalSealOf(MESSAGE, vault.privateKey).length, 26);
+  assert.equal(digitalSealOf(long, vault.privateKey).length, 26);
   assert.equal(
     read(digitalSealOf(MESSAGE, vault.privateKey)).issuanceId,
     MESSAGE.issuanceId,
   );
 });
 
-test("its signature verifies over the vault's message, under the vault's key", () => {
+test("its MAC checks over the vault's message, under the vault's key", () => {
   const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
-  assert.equal(verifyDigitalSeal(MESSAGE, seal, vault.publicKey), true);
+  assert.equal(verifyDigitalSeal(MESSAGE, seal, vault.privateKey), true);
 });
 
 test("it fails over any other message, under any other key, or for another Issuance", () => {
@@ -54,12 +54,12 @@ test("it fails over any other message, under any other key, or for another Issua
     verifyDigitalSeal(
       { ...MESSAGE, recipient: "Kasikornbank" },
       seal,
-      vault.publicKey,
+      vault.privateKey,
     ),
     false,
   );
   assert.equal(
-    verifyDigitalSeal(MESSAGE, seal, generateKeyPair().publicKey),
+    verifyDigitalSeal(MESSAGE, seal, generateKeyPair().privateKey),
     false,
   );
   const other = Message.parse({
@@ -70,7 +70,7 @@ test("it fails over any other message, under any other key, or for another Issua
     verifyDigitalSeal(
       other,
       { ...seal, issuanceId: other.issuanceId },
-      vault.publicKey,
+      vault.privateKey,
     ),
     false,
   );
@@ -81,9 +81,9 @@ test("bytes that hold no seal read as none", () => {
   [
     new Uint8Array(),
     new TextEncoder().encode("https://example.com"),
-    bytes.subarray(0, 82),
+    bytes.subarray(0, 25),
     Uint8Array.from([...bytes, 0]),
-    Uint8Array.from(bytes, (byte, at) => (at === 2 ? 2 : byte)),
+    Uint8Array.from(bytes, (byte, at) => (at === 1 ? 0x57 : byte)),
     Uint8Array.from(bytes, (byte, at) => (at === 0 ? 0x51 : byte)),
   ].forEach((other) => assert.equal(readDigitalSeal(other), undefined));
 });

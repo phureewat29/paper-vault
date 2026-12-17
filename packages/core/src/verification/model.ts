@@ -48,8 +48,8 @@ export type PaperFacts = {
   readonly issuance:
     | { readonly message: DigitalSealMessage; readonly revoked: boolean }
     | undefined;
-  /** Over the message the Registry holds, under the vault's key. */
-  readonly signatureVerifies: boolean;
+  /** The seal's MAC is the vault's over the message the Registry holds. */
+  readonly sealVerifies: boolean;
   readonly vaultKeyId: KeyId;
   readonly now: Instant;
 };

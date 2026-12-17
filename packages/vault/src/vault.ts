@@ -200,7 +200,8 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     ...offlinePorts,
     qrCodesIn,
     readDigitalSeal,
-    verifyDigitalSeal,
+    verifyDigitalSeal: (message, seal) =>
+      verifyDigitalSeal(message, seal, keys.vaultPrivateKey),
     registry: {
       vaultKey,
       signer: (keyId) => {

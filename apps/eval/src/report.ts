@@ -61,7 +61,7 @@ const KINDS: readonly (readonly [ScenarioId, string, string])[] = [
   [
     "deposit_land_title_deed",
     "Land title deed",
-    "front, then back, at 240 × 360 mm reduced to 73%",
+    "front, then back, at 240 × 360 mm reduced to 74%",
   ],
   ["deposit_bank_passbook", "Bank book", "first page, at about 145 × 92 mm"],
   [
