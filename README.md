@@ -5,7 +5,7 @@
 <h1 align="center">Paper Vault</h1>
 
 <p align="center">
-  <strong>A vault for <img src=".github/boring.png" alt="BORING" height="36" align="absmiddle"> paperwork</strong>
+  <strong>A vault for BORING paperwork</strong>
 </p>
 
 <p align="center"><img src=".github/demo.gif" alt="Photocopying, signing and sending an ID card again and again; then an AI agent asks Paper Vault for a certified copy, signed twice and hashed, which fails its check when one byte changes"></p>
@@ -42,3 +42,7 @@ Paper has no proof inside it, so the footer's QR code holds a Digital seal: the 
 ## Models
 
 `apps/eval` plays sixteen tasks with models from six providers through OpenRouter, against the real MCP server and a fresh vault, and keeps each run in `apps/eval/runs/`.
+
+## License
+
+Paper Vault is licensed under the [MIT License](./LICENSE).
