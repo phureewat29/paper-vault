@@ -1,4 +1,14 @@
-# Paper Vault
+<p align="center">
+  <img src=".github/logo.png" alt="Paper Vault" width="108">
+</p>
+
+<h1 align="center">Paper Vault</h1>
+
+<p align="center">
+  <strong>A vault for <img src=".github/boring.png" alt="BORING" height="36" align="absmiddle"> paperwork</strong>
+</p>
+
+<p align="center"><img src=".github/demo.gif" alt="Photocopying, signing and sending an ID card again and again; then an AI agent asks Paper Vault for a certified copy, signed twice and hashed, which fails its check when one byte changes"></p>
 
 A local-first vault that lets AI agents issue certified true copies of a person's or a company's documents as signed PDFs. The documents and the handwritten signature stay encrypted on the owner's machine. Agents ask for copies over a signed API, or through eight MCP tools, and never see what the documents say.
 
