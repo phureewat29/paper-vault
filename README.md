@@ -8,40 +8,51 @@
   <strong>A vault for BORING paperwork</strong>
 </p>
 
-<p align="center"><img src=".github/demo.gif" alt="Photocopying, signing and sending an ID card again and again; then an AI agent asks Paper Vault for a certified copy, signed twice and hashed, which fails its check when one byte changes"></p>
+<p align="center"><img src=".github/demo.gif" alt="Photocopying an ID card and signing each copy by hand, again and again; then an AI agent asks Paper Vault for a tamper-evident certified copy, which fails verification when one byte changes"></p>
 
-A local-first vault that lets AI agents issue certified true copies of a person's or a company's documents as signed PDFs. The documents and the handwritten signature stay encrypted on the owner's machine. Agents ask for copies over a signed API, or through eight MCP tools, and never see what the documents say.
+Paper Vault keeps a person's or a company's documents on their own machine and issues certified copies of them as signed PDFs. Your AI agent asks for a copy, and never sees what the document says.
 
-## How it works
+## The problem
 
-- The operator deposits each document, one photo or scan per side, and a handwritten signature. The vault cuts a photo of a Thai ID card, driving licence, passport, house registration book, bank passbook or land title deed into a flat copy at the original's real size. From a photo of a signature on paper, it keeps the ink and leaves out the paper.
-- The operator registers an agent's public key and grants it `deposit`, `certify` or `export` for one principal.
-- To issue a copy, the vault prepares a statement, the agent signs it and the vault countersigns. The PDF carries each side at real size on A4, a certification narrowed to one purpose and recipient, the signature, and a footer with the issuance id, the vault's key id, the dates and a QR code.
-- Every state change goes into a hash-chained ledger.
+Opening a bank account, applying for a job, renting a flat or registering a SIM card in Thailand usually starts with a photocopy of your ID card. You write สำเนาถูกต้อง ("certified true copy") and what the copy is for, sign it by hand and hand it over. Then you do it again for the next one.
 
-## Checking a copy
+- **It is manual.** Every request needs a copier, a pen and often a scanner.
+- **It is open to fraud.** A paper copy cannot be taken back. Copies left with shops and offices can be reused for other purposes.
+- **A wet signature proves nothing.** Nobody can tell whether a copy was altered, who issued it, or whether you still stand behind it.
 
-A PDF carries its statement and both signatures, so anyone can check from the file alone that it is byte for byte what was issued. The vault adds whether it issued the copy and whether the copy has been revoked or has expired.
+## How Paper Vault solves it
 
-Paper has no proof inside it, so the footer's QR code holds a Digital seal: the issuance id and a MAC the vault makes with its own key over the name, the kind of document, the purpose, the recipient and the dates. From a photo of the paper, the vault rebuilds those words from its records, checks the MAC and returns the words to hold against the page. The seal vouches for the words, not for the picture of the original.
+Your documents and your handwritten signature stay encrypted on your machine. When someone asks for a copy, your AI agent asks the vault, and the vault issues a certified copy that is:
 
-## What protects what
+- **limited to one use.** It states its purpose, and can name its recipient and an expiry date.
+- **tamper-evident.** Your agent signs it and the vault countersigns it with Ed25519 keys. If one byte of the PDF changes, verification fails.
+- **verifiable.** Anyone can check the PDF on its own. The vault that issued a copy can also check a photo of a printout through its QR code.
+- **revocable** at any time.
 
-- Contents and ink are encrypted in the database, each under its own key. No command, route or tool returns them: they leave the vault only inside an issued PDF.
-- The vault keeps no ID card's back, whose laser code with the front would let anyone check the card online as its holder.
-- A signed request proves which agent sent it and cannot be replayed. The vault listens on loopback and refuses requests that came in through Tailscale Funnel.
-- Tools take and give files by absolute path and never overwrite one. That keeps contents out of the model's context only while the host has no file-read or shell tool of its own.
+## Features
 
-## Known limits
+- **Deposit from a phone photo.** The vault finds a Thai ID card, driving licence, passport, house registration book, bank passbook or land title deed in a photo and cuts it out flat at its real size. From a photo of a signature on paper, it keeps only the ink.
+- **Certify.** One call issues an A4 PDF with each side of the document at real size, the certification written across it, your signature, and a footer with the issuance id, the vault's key id, the dates and a QR code.
+- **Verify.** A PDF carries its statement and both signatures, so it can be checked offline. The vault also reports whether it issued the copy and whether the copy has been revoked or has expired. For a printed copy, the QR code holds a digital seal that only the issuing vault can check.
+- **Revoke.** From then on, verification reports the copy as revoked, and the vault removes its PDF from the outbox.
+- **Agents with limited rights.** You register each agent by its public key and grant it `deposit`, `certify` or `export` for one person or company. Agents work through eight MCP tools, the `pvault remote` CLI or a signed API.
+- **Ledger.** Every change is appended to a hash-chained ledger, which you can verify in full.
+- **Tested with real models.** An evaluation runs the MCP tools with 13 models from Anthropic, OpenAI, Google, DeepSeek and Qwen.
 
-- Sheets are A4, so a title deed is reduced to 74%.
-- Overlay text renders in Thai and Latin only.
-- The vault finds a side in a photo only when it lies whole, flat and within 45° of upright. HEIC is refused.
-- A whole-page photo that a chat app has shrunk to about 1600 pixels is too coarse for the QR code. Only the vault that issued a paper copy can check it.
+## Security
 
-## Models
+- Document contents and signature ink are encrypted at rest. No command, API route or MCP tool returns them: they leave the vault only inside an issued PDF.
+- The vault never stores the back of an ID card. Its laser code, together with the front, would let anyone verify the card online as its holder.
+- An agent's private key never leaves its machine. Every request is signed and cannot be replayed.
+- Your own commands have no network route. The vault listens on loopback and refuses requests that arrive through Tailscale Funnel.
+- MCP tools take and return files by absolute path and never overwrite a file. This keeps document contents out of the model's context only when the host gives the model no file-read or shell tool.
 
-`apps/eval` plays sixteen tasks with models from six providers through OpenRouter, against the real MCP server and a fresh vault, and keeps each run in `apps/eval/runs/`.
+## Limitations
+
+- Pages are A4, so a land title deed is scaled down to 74%.
+- The certification supports Thai and Latin scripts only.
+- The vault finds a document in a photo only when it is whole, flat and within 45° of upright. HEIC photos are not supported.
+- A full-page photo that a chat app has shrunk to about 1600 pixels is too coarse to read the QR code.
 
 ## License
 
