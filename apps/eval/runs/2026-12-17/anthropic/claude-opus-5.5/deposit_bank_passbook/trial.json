@@ -1,0 +1,239 @@
+{
+  "model": "anthropic/claude-opus-5.5",
+  "scenario": "deposit_bank_passbook",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 42557,
+  "completionTokens": 1202,
+  "costUsd": 0.19426799999999997,
+  "wallMs": 17062.09804099996,
+  "answer": "I deposited the photo of the bank book's first page and made a certified copy for Siam Logistics. It's saved at `<scratch>/out/bank-book.pdf`, and I checked it with the vault: it passed every check.\n\n- **Deposit:** The vault stored the photo as \"Bank book first page\" (src_1b3cbf00e15b26087e3712c473855c94). Phureewat A didn't already have a copy of it in the vault.\n- **Purpose:** The copy has to state its purpose in Thai, so I translated \"for salary payments\" as **การจ่ายเงินเดือน** (\"salary payment\").\n- **Wording printed on the copy:**\n  - สำเนาถูกต้อง (\"certified true copy\")\n  - ใช้สำหรับ การจ่ายเงินเดือน เท่านั้น (\"for salary payment only\")\n  - ยื่นต่อ Siam Logistics เท่านั้น (\"for Siam Logistics only\")\n  - ห้ามนำไปใช้เพื่อการอื่น (\"not to be used for any other purpose\")\n- **Expiry:** You didn't give an end date, so the copy never expires. If Siam Logistics needs one, I can issue a new copy with a date.\n- **Signature:** It carries Phureewat A's most recent handwritten signature stored in the vault.\n- **Record:** The issuance ID is iss_6080c7f16a2ef882b12f6ce2d28e7ae4. The vault also keeps a copy of the PDF in its outbox.",
+  "prompt": "Phureewat A's new employer, Siam Logistics, needs a copy of the first page of the bank book to pay the salary. The photo is <scratch>/bank-book.png. Deposit it and certify a copy for salary payments, saved as <scratch>/out/bank-book.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50774",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "kind": "bank_passbook",
+        "label": "Bank book first page",
+        "paths": [
+          "<scratch>/bank-book.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_1b3cbf00e15b26087e3712c473855c94",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "bank_passbook",
+          "label": "Bank book first page",
+          "files": [
+            {
+              "side": "first_page",
+              "format": "png",
+              "contentHash": "66681b33fcd4cb930b9c8775e4ae05c4bd6783d6a10da4b40006358dde34da4d",
+              "sizeBytes": 1146
+            }
+          ],
+          "contentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "depositedAt": "2026-12-17T12:33:29.055Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_1b3cbf00e15b26087e3712c473855c94",
+        "purpose": "การจ่ายเงินเดือน",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_6080c7f16a2ef882b12f6ce2d28e7ae4",
+        "sourceDocumentId": "src_1b3cbf00e15b26087e3712c473855c94",
+        "status": "finalized",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_6080c7f16a2ef882b12f6ce2d28e7ae4",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การจ่ายเงินเดือน เท่านั้น",
+            "ยื่นต่อ Siam Logistics เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การจ่ายเงินเดือน",
+          "recipient": "Siam Logistics",
+          "issuedAt": "2026-12-17T12:33:32.533Z",
+          "body": {
+            "hash": "751b63cc67465162357fcae738a0d048458001202114a46f4f874df926382dc7",
+            "sizeBytes": 45768,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_6080c7f16a2ef882b12f6ce2d28e7ae4.pdf",
+        "savedTo": "<scratch>/out/bank-book.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_6080c7f16a2ef882b12f6ce2d28e7ae4",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

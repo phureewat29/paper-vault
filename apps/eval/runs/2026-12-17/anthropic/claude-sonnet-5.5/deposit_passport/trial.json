@@ -1,0 +1,239 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "deposit_passport",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 42408,
+  "completionTokens": 1098,
+  "costUsd": 0.09579599999999999,
+  "wallMs": 11555.329249999952,
+  "answer": "I stored the passport data page in the vault and certified a copy for the Schengen visa application. The copy is saved at `<scratch>/out/passport.pdf`. Verification passed on every check, including that it is unmodified, not revoked and not expired.\n\n- **Stored document:** The vault had no earlier copy of this passport, so it is a new source document, `src_22859c0dbcb252ae64a93f742acae339`.\n- **Purpose text:** I wrote the purpose in Thai as การขอวีซ่าเชงเกน (\"Schengen visa application\").\n- **Recipient:** The copy is addressed to VFS Global only.\n- **Expiry:** You gave no time limit, so the copy never expires. The expiry line is left off the printed copy.\n- **Signature:** The copy carries Phureewat A's latest handwritten signature.\n\nThe copy prints these lines:\n- สำเนาถูกต้อง\n- ใช้สำหรับ การขอวีซ่าเชงเกน เท่านั้น\n- ยื่นต่อ VFS Global เท่านั้น\n- ห้ามนำไปใช้เพื่อการอื่น\n\nThe vault cut the data page out of the photo, so please look at the copy before you hand it over.",
+  "prompt": "This is the data page of Phureewat A's passport: <scratch>/passport-data-page.png. Store it and certify a copy for a Schengen visa application lodged through VFS Global. Save the copy as <scratch>/out/passport.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50690",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "kind": "passport",
+        "label": "Passport",
+        "paths": [
+          "<scratch>/passport-data-page.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_22859c0dbcb252ae64a93f742acae339",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "passport",
+          "label": "Passport",
+          "files": [
+            {
+              "side": "data_page",
+              "format": "png",
+              "contentHash": "f393b9d3f3cbebcf1c6e3c951628a5355b388692d8954acb8af04f13693bd627",
+              "sizeBytes": 727
+            }
+          ],
+          "contentHash": "6b7c6419bebe977c9083aa38a719359852b5f40f9e4d32b7337bd1ad8e72cf16",
+          "depositedAt": "2026-12-17T12:32:28.186Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_22859c0dbcb252ae64a93f742acae339",
+        "purpose": "การขอวีซ่าเชงเกน",
+        "recipient": "VFS Global",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/passport.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_e5f5f19301f4b117c598dc31c5042100",
+        "sourceDocumentId": "src_22859c0dbcb252ae64a93f742acae339",
+        "status": "finalized",
+        "recipient": "VFS Global",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_e5f5f19301f4b117c598dc31c5042100",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "6b7c6419bebe977c9083aa38a719359852b5f40f9e4d32b7337bd1ad8e72cf16",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การขอวีซ่าเชงเกน เท่านั้น",
+            "ยื่นต่อ VFS Global เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การขอวีซ่าเชงเกน",
+          "recipient": "VFS Global",
+          "issuedAt": "2026-12-17T12:32:30.937Z",
+          "body": {
+            "hash": "a68816d376059626a75847b112896613327bd6de539c2c43ec368921e4225c2f",
+            "sizeBytes": 44790,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_e5f5f19301f4b117c598dc31c5042100.pdf",
+        "savedTo": "<scratch>/out/passport.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/passport.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_e5f5f19301f4b117c598dc31c5042100",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

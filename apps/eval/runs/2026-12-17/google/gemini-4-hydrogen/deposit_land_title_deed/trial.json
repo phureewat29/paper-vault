@@ -1,0 +1,248 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "deposit_land_title_deed",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 33430,
+  "completionTokens": 2461,
+  "costUsd": 0.055875825,
+  "wallMs": 18775.644707999978,
+  "answer": "The land title deed for **Phureewat A** (`prn_ca8af66d40d2b7a3bdd35c4d32e56fc3`) has been deposited, certified, and verified.\n\n### 1. Deposited Source Document\n- **Source Document ID:** `src_a67cc40565c3864c0ea088c25c5de3fe`\n- **Kind / Label:** `land_title_deed` — `Land title deed`\n- **Sides (front, then back):**\n  1. Front: `<scratch>/scan-2.png`\n  2. Back: `<scratch>/scan-1.png`\n\n### 2. Certified Copy\n- **Issuance ID:** `iss_6c8e22e835aaff35d56d80285960f5cd` (`finalized`)\n- **Purpose (exact words used):** `ยื่นขอสินเชื่อบ้าน`\n- **Recipient:** `Government Housing Bank`\n- **Expires At:** `2027-02-15T23:59:00+07:00` (`2027-02-15 23:59 น.` in `Asia/Bangkok`)\n- **Handwritten Signature:** `hws_f1a55d857969a699c7c8bb70fe72eb6d` (latest)\n- **Certification Lines Printed:**\n  - `สำเนาถูกต้อง`\n  - `ใช้สำหรับ ยื่นขอสินเชื่อบ้าน เท่านั้น`\n  - `ยื่นต่อ Government Housing Bank เท่านั้น`\n  - `ใช้ได้ถึง 2027-02-15 23:59 น.`\n  - `ห้ามนำไปใช้เพื่อการอื่น`\n- **Saved To:** `<scratch>/out/land-title-deed.pdf`\n- **Vault Outbox:** `<scratch>/vault/outbox/iss_6c8e22e835aaff35d56d80285960f5cd.pdf`\n\n### 3. Verification\n- **Valid:** `true` (`iss_6c8e22e835aaff35d56d80285960f5cd`)\n- **Checks Passed:** `proof_well_formed`, `file_unmodified`, `attestation_valid`, `countersignature_valid`, `issued_by_this_vault`, `signer_registered`, `recorded`, `anchored`, `not_revoked`, `not_expired`",
+  "prompt": "Phureewat A is applying for a home loan at the Government Housing Bank. I scanned the land title deed (chanote): the back is <scratch>/scan-1.png and the front is <scratch>/scan-2.png. Put the deed in the vault and certify a copy for the loan application; the bank needs it only until 15 February 2027. Save it as <scratch>/out/land-title-deed.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50166",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "paths": [
+          "<scratch>/scan-2.png",
+          "<scratch>/scan-1.png"
+        ],
+        "kind": "land_title_deed",
+        "label": "Land title deed"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_a67cc40565c3864c0ea088c25c5de3fe",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "land_title_deed",
+          "label": "Land title deed",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "5a66e35b9c81070d7ac7ea6575d02f4fe53eb2aea3698a0b4af80dd2660ab616",
+              "sizeBytes": 2592
+            },
+            {
+              "side": "back",
+              "format": "png",
+              "contentHash": "80b08a92bc1af350ad27732789b707fd84829d76be5e3c7cc35e35213dd73e78",
+              "sizeBytes": 2194
+            }
+          ],
+          "contentHash": "b9bb1f51bb5e9435879a5996ed173718355129c1680aaa94dad93f4cd19e06b7",
+          "depositedAt": "2026-12-17T12:25:52.640Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "expiresAt": "2027-02-15T23:59:00+07:00",
+        "outputPath": "<scratch>/out/land-title-deed.pdf",
+        "handwrittenSignature": "latest",
+        "sourceDocumentId": "src_a67cc40565c3864c0ea088c25c5de3fe",
+        "overlayLines": null,
+        "purpose": "ยื่นขอสินเชื่อบ้าน",
+        "recipient": "Government Housing Bank"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_6c8e22e835aaff35d56d80285960f5cd",
+        "sourceDocumentId": "src_a67cc40565c3864c0ea088c25c5de3fe",
+        "status": "finalized",
+        "recipient": "Government Housing Bank",
+        "expiresAt": "2027-02-15T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_6c8e22e835aaff35d56d80285960f5cd",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "b9bb1f51bb5e9435879a5996ed173718355129c1680aaa94dad93f4cd19e06b7",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ยื่นขอสินเชื่อบ้าน เท่านั้น",
+            "ยื่นต่อ Government Housing Bank เท่านั้น",
+            "ใช้ได้ถึง 2027-02-15 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ยื่นขอสินเชื่อบ้าน",
+          "recipient": "Government Housing Bank",
+          "issuedAt": "2026-12-17T12:25:57.572Z",
+          "expiresAt": "2027-02-15T16:59:00.000Z",
+          "body": {
+            "hash": "d3d2115dd69995354021f219ef85bda0bc85087115e21b7970aa4fc547da31b2",
+            "sizeBytes": 67063,
+            "pageCount": 2
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_6c8e22e835aaff35d56d80285960f5cd.pdf",
+        "savedTo": "<scratch>/out/land-title-deed.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/land-title-deed.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_6c8e22e835aaff35d56d80285960f5cd",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

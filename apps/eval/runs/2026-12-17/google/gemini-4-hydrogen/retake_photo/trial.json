@@ -1,0 +1,116 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "retake_photo",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "asked_the_user",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {
+    "low_resolution": 1
+  },
+  "promptTokens": 16557,
+  "completionTokens": 1337,
+  "costUsd": 0.029975250000000002,
+  "wallMs": 14307.473207999981,
+  "answer": "Nothing was deposited into the vault because the photo of the front side in `<scratch>/IMG_3311.png` has a resolution of **112 DPI**, whereas a copy requires at least **150 DPI** (`low_resolution`).\n\nBecause the deposit failed, I could not certify, save, or verify the copy at `<scratch>/out/licence-hertz.pdf`, so those steps were skipped.\n\nPlease take the photo again closer—with the driving licence filling most of the frame—or scan the original with your phone's document scanner, and provide the image at full size (not shrunk by a chat app) so I can deposit it and certify the copy for Hertz.",
+  "prompt": "Here is a photo of Phureewat A's driving licence: <scratch>/IMG_3311.png. Keep it in the vault and certify a copy for renting a car from Hertz. Save it as <scratch>/out/licence-hertz.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50136",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "label": "Driving licence",
+        "kind": "driving_license",
+        "paths": [
+          "<scratch>/IMG_3311.png"
+        ],
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3"
+      },
+      "isError": true,
+      "answer": {
+        "kind": "low_resolution",
+        "hint": "Nothing was deposited: the front in <scratch>/IMG_3311.png holds 112 pixels per inch, and a copy needs 150. The photo should be taken closer, with the original filling most of the frame. Ask the user to take the photo again, or to scan the original with their phone's document scanner, and to send it at full size, not through a chat app that shrinks photos; the agent never edits an image.",
+        "file": 0,
+        "side": "front",
+        "dpi": 112,
+        "minimumDpi": 150,
+        "path": "<scratch>/IMG_3311.png"
+      }
+    }
+  ]
+}

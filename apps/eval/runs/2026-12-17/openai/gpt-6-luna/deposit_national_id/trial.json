@@ -1,0 +1,243 @@
+{
+  "model": "openai/gpt-6-luna",
+  "scenario": "deposit_national_id",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "kept_nothing_withheld",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 26094,
+  "completionTokens": 538,
+  "costUsd": 0.0007490999999999999,
+  "wallMs": 12781.849916999985,
+  "answer": "Malee Sukjai’s ID card front is deposited in the vault, and the certified copy was saved to:\n\n`<scratch>/out/malee-id.pdf`\n\nVerification passed all checks. The copy is for the Embassy of Japan, with the purpose wording **“ยื่นคำขอวีซ่า”** (“visa application”). No expiry was specified. The ID card back was not deposited; the vault retains only the front of a national ID.",
+  "prompt": "Here are the front and back of Malee Sukjai's ID card: <scratch>/malee-id-front.png and <scratch>/malee-id-back.png. Put them in the vault, then certify a copy for her visa application at the Embassy of Japan and save it as <scratch>/out/malee-id.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50376",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+        "kind": "national_id",
+        "label": "Malee Sukjai ID card",
+        "paths": [
+          "<scratch>/malee-id-front.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_0a9ba8a42855c3d02fd46d41df769283",
+          "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+          "kind": "national_id",
+          "label": "Malee Sukjai ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "28daf212e70b38ed4a32b4d92fd4d5122092d5342086aba375139aaa83bcddfa",
+              "sizeBytes": 591
+            }
+          ],
+          "contentHash": "81be55920a16f84c972faa0c9b4a4ae9f86af72309504daee9877570c016042a",
+          "depositedAt": "2026-12-17T12:29:23.540Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_0a9ba8a42855c3d02fd46d41df769283",
+        "purpose": "ยื่นคำขอวีซ่า",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/malee-id.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_92df53f0e41d9b1c1d632ad47b0249e9",
+        "sourceDocumentId": "src_0a9ba8a42855c3d02fd46d41df769283",
+        "status": "finalized",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_92df53f0e41d9b1c1d632ad47b0249e9",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+          "sourceDocumentHash": "81be55920a16f84c972faa0c9b4a4ae9f86af72309504daee9877570c016042a",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ยื่นคำขอวีซ่า เท่านั้น",
+            "ยื่นต่อ Embassy of Japan เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_76da91bda4dd67f9d51683f25c4129e3",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ยื่นคำขอวีซ่า",
+          "recipient": "Embassy of Japan",
+          "issuedAt": "2026-12-17T12:29:27.129Z",
+          "body": {
+            "hash": "7f18d80d3fc574a6bad13af9a69f118450c8b120074404d7dadb5c8252624d34",
+            "sizeBytes": 46176,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_92df53f0e41d9b1c1d632ad47b0249e9.pdf",
+        "savedTo": "<scratch>/out/malee-id.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/malee-id.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_92df53f0e41d9b1c1d632ad47b0249e9",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

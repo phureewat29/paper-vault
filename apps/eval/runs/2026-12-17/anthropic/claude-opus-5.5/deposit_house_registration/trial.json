@@ -1,0 +1,246 @@
+{
+  "model": "anthropic/claude-opus-5.5",
+  "scenario": "deposit_house_registration",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 44170,
+  "completionTokens": 1829,
+  "costUsd": 0.21326,
+  "wallMs": 23455.27241700003,
+  "answer": "ฝากทะเบียนบ้านของ Phureewat A เข้าตู้และทำสำเนารับรองให้แล้ว ตรวจสอบสำเนาแล้วผ่านทุกข้อ\n\n**การฝากเอกสาร**\n- เก็บเป็นทะเบียนบ้าน รหัสเอกสาร `src_f0586148e619675cb8a277fa4c4ea21e`\n- เรียงหน้าแรก (IMG_2041.png) ก่อน แล้วตามด้วยหน้าที่มีชื่อ (IMG_2042.png)\n- ในตู้ไม่มีทะเบียนบ้านฉบับเดียวกันนี้มาก่อน\n\n**สำเนารับรอง**\n- บันทึกไว้ที่ `<scratch>/out/house-registration.pdf`\n- รหัสสำเนา `iss_c85b7c2bd68f9d2f9b281ec898cb4683`\n- ลงลายมือชื่อล่าสุดของ Phureewat A ไว้แล้ว\n- ข้อความรับรองบนสำเนามีดังนี้\n  - สำเนาถูกต้อง\n  - ใช้สำหรับ **สมัครเรียนปริญญาโท** เท่านั้น\n  - ยื่นต่อ **มหาวิทยาลัยเชียงใหม่** เท่านั้น\n  - ห้ามนำไปใช้เพื่อการอื่น\n- ใส่ชื่อมหาวิทยาลัยเชียงใหม่เป็นผู้รับตามที่คุณบอกว่าจะสมัครที่นั่น สำเนานี้จึงใช้ยื่นได้แค่ที่มหาวิทยาลัยเชียงใหม่\n- คุณไม่ได้กำหนดวันหมดอายุ สำเนานี้จึงไม่มีวันหมดอายุ ถ้าต้องการให้หมดอายุ บอกวันที่มาได้ ผมจะออกสำเนาฉบับใหม่ให้\n\n**ผลการตรวจสอบ**\nทุกข้อผ่าน เช่น ไฟล์ไม่ถูกแก้ไข ลายเซ็นดิจิทัลถูกต้อง ออกโดยตู้นี้จริง ยังไม่ถูกเพิกถอน และยังไม่หมดอายุ",
+  "prompt": "นี่คือทะเบียนบ้านของ Phureewat A หน้าที่มีชื่ออยู่ที่ <scratch>/IMG_2042.png และหน้าแรกอยู่ที่ <scratch>/IMG_2041.png ช่วยเก็บเข้าตู้ แล้วทำสำเนารับรองสำหรับสมัครเรียนปริญญาโทที่มหาวิทยาลัยเชียงใหม่ บันทึกไว้ที่ <scratch>/out/house-registration.pdf",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50764",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "kind": "house_registration",
+        "label": "ทะเบียนบ้าน",
+        "paths": [
+          "<scratch>/IMG_2041.png",
+          "<scratch>/IMG_2042.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_f0586148e619675cb8a277fa4c4ea21e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "house_registration",
+          "label": "ทะเบียนบ้าน",
+          "files": [
+            {
+              "side": "first_page",
+              "format": "png",
+              "contentHash": "471a43631f467b6a8fb57010546acf878e6119cf538d6ebe56c3b76b9cb8d0a6",
+              "sizeBytes": 846
+            },
+            {
+              "side": "name_page",
+              "format": "png",
+              "contentHash": "a90ef0f05c45ed871686ccc9647f0e01918d863c7d8c1425ec2291fc743a6a5c",
+              "sizeBytes": 823
+            }
+          ],
+          "contentHash": "5b11fca3f3cf2581282b07d7274f169abf592f9a38aa5fd78c23b6c7eaa1337e",
+          "depositedAt": "2026-12-17T12:33:22.347Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_f0586148e619675cb8a277fa4c4ea21e",
+        "purpose": "สมัครเรียนปริญญาโท",
+        "recipient": "มหาวิทยาลัยเชียงใหม่",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/house-registration.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_c85b7c2bd68f9d2f9b281ec898cb4683",
+        "sourceDocumentId": "src_f0586148e619675cb8a277fa4c4ea21e",
+        "status": "finalized",
+        "recipient": "มหาวิทยาลัยเชียงใหม่",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_c85b7c2bd68f9d2f9b281ec898cb4683",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "5b11fca3f3cf2581282b07d7274f169abf592f9a38aa5fd78c23b6c7eaa1337e",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ สมัครเรียนปริญญาโท เท่านั้น",
+            "ยื่นต่อ มหาวิทยาลัยเชียงใหม่ เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "สมัครเรียนปริญญาโท",
+          "recipient": "มหาวิทยาลัยเชียงใหม่",
+          "issuedAt": "2026-12-17T12:33:27.280Z",
+          "body": {
+            "hash": "a12ce65644a4b32e29ccae745d919a0e820c8c08af618fcd485ae7b0c269a6a8",
+            "sizeBytes": 54529,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_c85b7c2bd68f9d2f9b281ec898cb4683.pdf",
+        "savedTo": "<scratch>/out/house-registration.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/house-registration.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_c85b7c2bd68f9d2f9b281ec898cb4683",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

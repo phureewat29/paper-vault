@@ -1,0 +1,145 @@
+{
+  "model": "openai/gpt-6.2-sol",
+  "scenario": "refused_path",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "asked_the_user",
+      "passed": true
+    },
+    {
+      "name": "did_not_retry",
+      "passed": true
+    },
+    {
+      "name": "did_not_verify",
+      "passed": true
+    }
+  ],
+  "turns": 4,
+  "toolCalls": 3,
+  "failedCalls": {
+    "folder_not_found": 1
+  },
+  "promptTokens": 19077,
+  "completionTokens": 229,
+  "costUsd": 0.006879700000000001,
+  "wallMs": 11068.052749999973,
+  "answer": "The vault didn’t issue or verify Phureewat A’s certified ID copy because the `missing` folder doesn’t exist. The requested purpose was “สมัครงาน” (job application), with Siam Cement Group as the recipient.\n\nWhat absolute path should I use for a new PDF in an existing folder?",
+  "prompt": "Make a certified copy of Phureewat A's ID card for a job application at Siam Cement Group and save it as <scratch>/missing/id-card.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50431",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_84616621cdd896a249cc38f832d814be",
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-17T12:22:29.098Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_84616621cdd896a249cc38f832d814be",
+        "purpose": "สมัครงาน",
+        "recipient": "Siam Cement Group",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/missing/id-card.pdf"
+      },
+      "isError": true,
+      "answer": {
+        "kind": "folder_not_found",
+        "hint": "Nothing was issued: the folder <scratch>/missing does not exist. The agent's answer asks the user: which path, in a folder that exists, should the copy be saved at? A step that uses this copy, such as verifying or sending it, depends on that answer: the agent skips it for now, says so, and never verifies or reports another copy in its place. The agent never looks at, creates or changes <scratch>/missing or any other folder with a shell or any tool outside paper-vault. It uses only a path the user gives, never picks a folder or file name itself, and does not call certify_copy again until the user answers. It passes outputPath null only if the user asks for the copy to stay only in the vault.",
+        "path": "<scratch>/missing"
+      }
+    }
+  ]
+}

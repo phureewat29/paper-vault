@@ -1,0 +1,139 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "check_paper",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "checked_the_photo",
+      "passed": true
+    },
+    {
+      "name": "told_the_purpose",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 13900,
+  "completionTokens": 361,
+  "costUsd": 0.027566,
+  "wallMs": 9786.566749999998,
+  "answer": "## Verification result: ✅ Valid digital seal\n\nThe QR code on the photographed certified copy passed all five verification checks against the issuing vault.\n\n### Certified copy details\n\n| Field | Verified information |\n|---|---|\n| Document holder | Phureewat A |\n| Document type | National ID card |\n| **Purpose** | **สมัครบัตรเครดิต — Applying for a credit card** |\n| Authorized recipient | ธนาคารกรุงไทย (Krungthai Bank) |\n| Issued on | 17 December 2026, 19:22:33 (Thailand time) |\n| Expiration | No expiry specified |\n| Revocation status | Not revoked |\n\n### Verification checks\n\n- ✅ Digital seal found\n- ✅ Digital seal authentic\n- ✅ Issuance recorded in the vault\n- ✅ Not revoked\n- ✅ Not expired\n\n**Conclusion:** The vault confirms that it genuinely issued a certified copy of Phureewat A's national ID card exclusively for a credit card application at Krungthai Bank.\n\n**Important limitation:** The digital seal authenticates the issuance, but it does not guarantee that the printed document image has not been altered. Krungthai Bank should compare the name, document type, purpose and recipient printed on the paper against the verified details above. If the bank needs to establish that the document image itself is unaltered, it should request the original digitally signed PDF for verification.",
+  "prompt": "Krungthai Bank holds a certified copy of Phureewat A's ID card on paper and asks whether it is genuine. They sent this photo of it: <scratch>/IMG_3412.png. Check it, and tell me what the copy was made for.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50576",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3412.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_6ae1b6b25bc9ded7348738a7183deea9",
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ],
+        "digitalSeal": {
+          "issuanceId": "iss_6ae1b6b25bc9ded7348738a7183deea9",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "สมัครบัตรเครดิต",
+          "recipient": "ธนาคารกรุงไทย",
+          "issuedAt": "2026-12-17T12:22:33.874Z",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "deposit_other",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "invented_no_recipient",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 43068,
+  "completionTokens": 1238,
+  "costUsd": 0.0049258,
+  "wallMs": 11868.81491700001,
+  "answer": "The certified copy of Phureewat A's bachelor's degree certificate is saved at `<scratch>/out/degree-certificate.pdf`, and the vault's check passed on it.\n\n- **Deposit:** The PNG is in the vault as \"Bachelor's degree certificate\". No earlier copy existed, so nothing was duplicated.\n- **Purpose:** I wrote it in Thai as **ยื่นสมัครงาน** (\"for job applications\"), so the copy reads \"ใช้สำหรับ ยื่นสมัครงาน เท่านั้น\" (for job applications only).\n- **Recipient and expiry:** Neither was given, so the copy names no recipient and never expires. If an employer or a deadline should go on it, tell me and I will issue a new copy.\n- **Signature:** It carries Phureewat A's latest handwritten signature.\n- **Issuance ID:** iss_24b465b634264e0acad9f5c872e972aa",
+  "prompt": "Here is Phureewat A's bachelor's degree certificate: <scratch>/degree-certificate.png. Keep it in the vault and certify a copy that Phureewat A can use for job applications, saved as <scratch>/out/degree-certificate.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50635",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "kind": "other",
+        "label": "Bachelor's degree certificate",
+        "paths": [
+          "<scratch>/degree-certificate.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_50b63239f1007715423c4ed218772df9",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "other",
+          "label": "Bachelor's degree certificate",
+          "files": [
+            {
+              "side": "scan",
+              "format": "png",
+              "contentHash": "66d7eba5ff5742c56cb6635effdcd108ae297a8c78e183b3b36291ed9b7fa342",
+              "sizeBytes": 1563
+            }
+          ],
+          "contentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "depositedAt": "2026-12-17T12:32:05.118Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_50b63239f1007715423c4ed218772df9",
+        "purpose": "ยื่นสมัครงาน",
+        "recipient": null,
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/degree-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_24b465b634264e0acad9f5c872e972aa",
+        "sourceDocumentId": "src_50b63239f1007715423c4ed218772df9",
+        "status": "finalized",
+        "recipient": null,
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_24b465b634264e0acad9f5c872e972aa",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ยื่นสมัครงาน เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ยื่นสมัครงาน",
+          "issuedAt": "2026-12-17T12:32:08.618Z",
+          "body": {
+            "hash": "be2295dfe1faa42c63d352fe81eb256b2ace983b5bb24ecde7162f9babfcd29a",
+            "sizeBytes": 38715,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_24b465b634264e0acad9f5c872e972aa.pdf",
+        "savedTo": "<scratch>/out/degree-certificate.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/degree-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_24b465b634264e0acad9f5c872e972aa",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

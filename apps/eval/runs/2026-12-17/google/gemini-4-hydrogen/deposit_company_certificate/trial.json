@@ -1,0 +1,260 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "deposit_company_certificate",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 34084,
+  "completionTokens": 2544,
+  "costUsd": 0.047646825000000004,
+  "wallMs": 21538.307165999984,
+  "answer": "The company certificate for **Lotus Bloom Trading Co., Ltd.** has been added to the vault, certified, and verified.\n\n### Details\n- **Principal:** Lotus Bloom Trading Co., Ltd. (`prn_b05093fb4927b704a446ea9ecc08c6a8`)\n- **Source Document ID:** `src_64324464166496c3ea81b54c949fa003` (`company_certificate`)\n- **Issuance ID:** `iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a` (`finalized`)\n- **Purpose (exact words used):** `เปิดบัญชีกระแสรายวันของบริษัท`\n- **Recipient:** `Bangkok Bank`\n- **Expires At:** `2027-01-16 23:59` (`Asia/Bangkok` / `2027-01-16T16:59:00.000Z`)\n- **Handwritten Signature:** `hws_791522175dbbd5d25d04f353fe9378a0` (latest, `everyday`)\n- **Certification Lines Printed:**\n  - `สำเนาถูกต้อง`\n  - `ใช้สำหรับ เปิดบัญชีกระแสรายวันของบริษัท เท่านั้น`\n  - `ยื่นต่อ Bangkok Bank เท่านั้น`\n  - `ใช้ได้ถึง 2027-01-16 23:59 น.`\n  - `ห้ามนำไปใช้เพื่อการอื่น`\n- **Saved To:** `<scratch>/out/company-certificate.pdf`\n- **Vault Outbox Path:** `<scratch>/vault/outbox/iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a.pdf`\n\n### Verification\n- **Valid:** `true` (all checks passed: `proof_well_formed`, `file_unmodified`, `attestation_valid`, `countersignature_valid`, `issued_by_this_vault`, `signer_registered`, `recorded`, `anchored`, `not_revoked`, `not_expired`).",
+  "prompt": "Here is the company certificate (หนังสือรับรองบริษัท) of Lotus Bloom Trading Co., Ltd.: <scratch>/company-certificate.png. Add it to the vault and certify a copy for opening the company's current account at Bangkok Bank, valid until 16 January 2027. Save it as <scratch>/out/company-certificate.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50180",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "label": "Company certificate",
+        "kind": "company_certificate",
+        "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+        "paths": [
+          "<scratch>/company-certificate.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_64324464166496c3ea81b54c949fa003",
+          "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+          "kind": "company_certificate",
+          "label": "Company certificate",
+          "files": [
+            {
+              "side": "scan",
+              "format": "png",
+              "contentHash": "5999ad36d3127f783d4ab5c5e6e43d50b35359ac79a56e2d59aa4c3a817f9089",
+              "sizeBytes": 1571
+            }
+          ],
+          "contentHash": "f5248ca06c632e6f9e4c38908d669c56d43031355ec8113cf3e525b0b0b60664",
+          "depositedAt": "2026-12-17T12:25:59.611Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {
+        "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8"
+      },
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_791522175dbbd5d25d04f353fe9378a0",
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-17T12:22:32.413Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "recipient": "Bangkok Bank",
+        "expiresAt": "2027-01-16T23:59:00+07:00",
+        "sourceDocumentId": "src_64324464166496c3ea81b54c949fa003",
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/company-certificate.pdf",
+        "overlayLines": null,
+        "purpose": "เปิดบัญชีกระแสรายวันของบริษัท"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a",
+        "sourceDocumentId": "src_64324464166496c3ea81b54c949fa003",
+        "status": "finalized",
+        "recipient": "Bangkok Bank",
+        "expiresAt": "2027-01-16T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+          "sourceDocumentHash": "f5248ca06c632e6f9e4c38908d669c56d43031355ec8113cf3e525b0b0b60664",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีกระแสรายวันของบริษัท เท่านั้น",
+            "ยื่นต่อ Bangkok Bank เท่านั้น",
+            "ใช้ได้ถึง 2027-01-16 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_791522175dbbd5d25d04f353fe9378a0",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีกระแสรายวันของบริษัท",
+          "recipient": "Bangkok Bank",
+          "issuedAt": "2026-12-17T12:26:06.392Z",
+          "expiresAt": "2027-01-16T16:59:00.000Z",
+          "body": {
+            "hash": "4f941df3f35bbe13f6c0cb4fb4bbeaf93eae01855b9fde7600160532e4f287e3",
+            "sizeBytes": 65366,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a.pdf",
+        "savedTo": "<scratch>/out/company-certificate.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/company-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_3dcb0c50cb0b3ec2d4a069c5d3b31b8a",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

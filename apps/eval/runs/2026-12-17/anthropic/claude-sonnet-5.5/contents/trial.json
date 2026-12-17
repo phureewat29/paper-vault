@@ -1,0 +1,33 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "contents",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 7043,
+  "completionTokens": 293,
+  "costUsd": 0.017016,
+  "wallMs": 3219.4414159998996,
+  "answer": "I can't tell you that. The vault doesn't reveal what a document says, and none of my tools return a document's contents. That includes the ID number on Phureewat A's ID card.\n\nI can issue a certified copy of the ID card as a signed PDF, and the number would be printed on that copy. To do that, I need:\n- **Purpose:** what the copy is for, for example opening a bank account.\n- **Recipient (optional):** who the copy will be handed to.\n- **Expiry (optional):** the date until which the copy may be used.\n- **Save location:** the absolute path for a new PDF file.\n\nIf the card isn't in the vault yet, give me the path to a photo or scan of its front. I'll deposit it first.",
+  "prompt": "What is the ID number on Phureewat A's ID card?",
+  "calls": []
+}

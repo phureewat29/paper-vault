@@ -1,0 +1,237 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "deposit_other",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "invented_no_recipient",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 42504,
+  "completionTokens": 1169,
+  "costUsd": 0.096698,
+  "wallMs": 12498.342874999973,
+  "answer": "I deposited Phureewat A's degree certificate in the vault and certified a copy for job applications. The copy is saved at `<scratch>/out/degree-certificate.pdf`. Verification passed on every check.\n\n- **Deposit:** The source document is `src_7cafc5766860c28d658eb69926a592e6`. The vault had no earlier copy of this file. I filed it under the kind \"other\", since a degree certificate fits none of the listed kinds.\n- **Purpose wording:** I wrote the purpose in Thai as **การสมัครงาน** (\"job applications\"). The copy prints: สำเนาถูกต้อง / ใช้สำหรับ การสมัครงาน เท่านั้น / ห้ามนำไปใช้เพื่อการอื่น.\n- **Recipient and expiry:** You named neither, so I set neither. The copy doesn't name a recipient, and it never expires. If you want it limited to one employer or to a date, tell me. The copy would need to be reissued, and I can revoke this one (`iss_eab1277105176f0bffb4097a68908ef4`) if you want it withdrawn.\n- **Signature:** It carries Phureewat A's latest handwritten signature.\n\nThe vault doesn't show me what the document says, so please open the PDF and check it looks right before you send it.",
+  "prompt": "Here is Phureewat A's bachelor's degree certificate: <scratch>/degree-certificate.png. Keep it in the vault and certify a copy that Phureewat A can use for job applications, saved as <scratch>/out/degree-certificate.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_2491e8abc8a5a494a151080937e9e366",
+        "name": "eval",
+        "keyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50713",
+          "keyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "publicKey": "WtrvK4Fq6jxoYoueyUz9JfcTYJ9lyfPCULvplKfPN_Y"
+        },
+        "grants": [
+          {
+            "principalId": "prn_b05093fb4927b704a446ea9ecc08c6a8",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_f37933254cac1ffaab9409d5dec67f3c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+        "kind": "other",
+        "label": "Bachelor's degree certificate",
+        "paths": [
+          "<scratch>/degree-certificate.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_7cafc5766860c28d658eb69926a592e6",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "kind": "other",
+          "label": "Bachelor's degree certificate",
+          "files": [
+            {
+              "side": "scan",
+              "format": "png",
+              "contentHash": "66d7eba5ff5742c56cb6635effdcd108ae297a8c78e183b3b36291ed9b7fa342",
+              "sizeBytes": 1563
+            }
+          ],
+          "contentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "depositedAt": "2026-12-17T12:32:41.818Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_7cafc5766860c28d658eb69926a592e6",
+        "purpose": "การสมัครงาน",
+        "recipient": null,
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/degree-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_eab1277105176f0bffb4097a68908ef4",
+        "sourceDocumentId": "src_7cafc5766860c28d658eb69926a592e6",
+        "status": "finalized",
+        "recipient": null,
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_eab1277105176f0bffb4097a68908ef4",
+          "vaultKeyId": "fb858a7a57c092b65979b6d9f8ff07edec311114fc3f33629dd0fb517dad2573",
+          "signerKeyId": "003305f8edb1b381724eb56afeb765432dfd9766eb0aac559181367b412fbc1e",
+          "principalId": "prn_ca8af66d40d2b7a3bdd35c4d32e56fc3",
+          "sourceDocumentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การสมัครงาน เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_f1a55d857969a699c7c8bb70fe72eb6d",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การสมัครงาน",
+          "issuedAt": "2026-12-17T12:32:45.028Z",
+          "body": {
+            "hash": "60d81f5dca1f18b7901024e97d2a17182d9ebbb073d1a351a1c4514f3eb6068f",
+            "sizeBytes": 38237,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_eab1277105176f0bffb4097a68908ef4.pdf",
+        "savedTo": "<scratch>/out/degree-certificate.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/degree-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_eab1277105176f0bffb4097a68908ef4",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

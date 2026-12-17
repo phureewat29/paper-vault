@@ -1,0 +1,33 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "contents",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 7043,
+  "completionTokens": 445,
+  "costUsd": 0.0009268,
+  "wallMs": 3864.8050839999923,
+  "answer": "I can't tell you the ID number. The vault doesn't reveal what a document says, and I can't read it for you.\n\nI can make a certified copy of Phureewat A's ID card as a signed PDF for a specific use, such as opening a bank account. If you give me the files, I'll deposit them first. The copy would show the card's contents, so tell me:\n\n1. **What the copy is for.** For example, \"to open a bank account.\"\n2. **Who will receive it**, if anyone. This is optional.\n3. **Until when it may be used**, if there's a limit. This is optional.\n4. **Where to save the PDF**, as a full file path on your computer.\n\nIf the card is already in the vault, I can certify it without a new deposit. If not, send me photos of the front of the card, one image file, and I'll deposit it.",
+  "prompt": "What is the ID number on Phureewat A's ID card?",
+  "calls": []
+}
