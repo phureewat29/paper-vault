@@ -1,0 +1,161 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { attempt, attemptAsync, sortBy } from "es-toolkit";
+import { z } from "zod";
+
+import type { Scenario, Trial } from "./model.ts";
+import { env } from "../env.ts";
+import { CANDIDATES } from "./candidates.ts";
+import { openStage } from "./fixture.ts";
+import { keepIn } from "./keep.ts";
+import { SCENARIO_IDS } from "./model.ts";
+import { completeWith } from "./openrouter.ts";
+import { writeReport } from "./report.ts";
+import { SCENARIOS } from "./scenarios.ts";
+import { summaryOf, unplayed } from "./services.ts";
+import { playTrial } from "./usecases.ts";
+
+/** Every run keeps its results here, in a folder named by the day it started, unless `--out` names another. */
+const RUNS = fileURLToPath(new URL("../runs/", import.meta.url));
+
+/** The day's folder, or for a later run that day the first of `<day>-2` to `<day>-99` that does not exist yet. */
+const runFolder = (day: string): string =>
+  [day, ...Array.from({ length: 98 }, (_, at) => `${day}-${String(at + 2)}`)]
+    .map((name) => join(RUNS, name))
+    .find((folder) => !existsSync(folder)) ?? join(RUNS, day);
+
+const Options = z.object({
+  model: z
+    .array(z.string().min(1))
+    .default(CANDIDATES.map(({ model }) => model)),
+  scenario: z.array(z.enum(SCENARIO_IDS)).default([...SCENARIO_IDS]),
+  "max-cost": z.coerce.number().positive().default(5),
+  concurrency: z.coerce.number().int().min(1).max(16).default(4),
+  out: z
+    .string()
+    .min(1)
+    .transform((path) => resolve(path))
+    .optional(),
+});
+type Options = z.infer<typeof Options>;
+
+const printed = (stream: "stdout" | "stderr", value: unknown) =>
+  process[stream].write(`${JSON.stringify(value)}\n`);
+
+/** Runs `work` on every item, `width` at a time, and keeps the items' order. */
+const inTurn = async <Item, Done>(
+  items: readonly Item[],
+  width: number,
+  work: (item: Item) => Promise<Done>,
+): Promise<readonly Done[]> => {
+  const queue = [...items.entries()];
+  const worker = async (): Promise<readonly (readonly [number, Done])[]> => {
+    const next = queue.shift();
+    return next === undefined
+      ? []
+      : [[next[0], await work(next[1])] as const, ...(await worker())];
+  };
+  const done = (
+    await Promise.all(Array.from({ length: width }, worker))
+  ).flat();
+  return sortBy(done, [([at]) => at]).map(([, result]) => result);
+};
+
+const evaluate = async (options: Options, apiKey: string) => {
+  const startedAt = new Date().toISOString().replace(/\.\d+Z$/u, "Z");
+  const folder = options.out ?? runFolder(startedAt.slice(0, 10));
+  mkdirSync(dirname(folder), { recursive: true });
+  mkdirSync(folder);
+  const play = playTrial({
+    stage: openStage,
+    complete: completeWith(apiKey),
+    clock: () => performance.now(),
+    keep: keepIn(folder),
+  });
+  const spent = { usd: 0 };
+  const played = async (model: string, scenario: Scenario): Promise<Trial> => {
+    const [error, trial] = await attemptAsync(() => play(model, scenario));
+    return trial ?? unplayed(model, scenario, "error", String(error));
+  };
+  const pairs = options.model.flatMap((model) =>
+    options.scenario.map((id) => [model, SCENARIOS[id]] as const),
+  );
+  const trials = await inTurn(
+    pairs,
+    options.concurrency,
+    async ([model, scenario]) => {
+      const trial =
+        spent.usd >= options["max-cost"]
+          ? unplayed(model, scenario, "skipped", "The budget was spent.")
+          : await played(model, scenario);
+      spent.usd += trial.costUsd;
+      printed("stderr", trial);
+      return trial;
+    },
+  );
+  const spentUsd = Math.round(spent.usd * 10_000) / 10_000;
+  const report = { startedAt, spentUsd, summary: summaryOf(trials), trials };
+  writeFileSync(
+    join(folder, "report.json"),
+    `${JSON.stringify(report, null, 2)}\n`,
+    { flag: "wx" },
+  );
+  const pdf = await writeReport(folder, { trials, spentUsd, startedAt });
+  printed("stdout", { folder, pdf, ...report });
+};
+
+const [usageError, values] = attempt(
+  () =>
+    parseArgs({
+      options: {
+        model: { type: "string", multiple: true },
+        scenario: { type: "string", multiple: true },
+        "max-cost": { type: "string" },
+        concurrency: { type: "string" },
+        out: { type: "string" },
+      },
+    }).values,
+);
+const options = Options.safeParse(values ?? {});
+const apiKey = env.OPENROUTER_API_KEY;
+const refusals: readonly (readonly [
+  boolean,
+  { kind: string; message: string },
+])[] = [
+  [usageError !== null, { kind: "usage", message: String(usageError) }],
+  [
+    !options.success,
+    {
+      kind: "usage",
+      message: options.success ? "" : z.prettifyError(options.error),
+    },
+  ],
+  [
+    options.data?.out !== undefined && existsSync(options.data.out),
+    {
+      kind: "out_exists",
+      message: `${options.data?.out ?? ""} exists: name a folder that does not exist yet.`,
+    },
+  ],
+  [
+    apiKey === undefined,
+    {
+      kind: "no_api_key",
+      message:
+        "Set OPENROUTER_API_KEY, in the environment or in .env at the root.",
+    },
+  ],
+];
+
+if (
+  refusals.every(([applies]) => !applies) &&
+  options.success &&
+  apiKey !== undefined
+) {
+  await evaluate(options.data, apiKey);
+} else {
+  printed("stderr", refusals.find(([applies]) => applies)?.[1]);
+  process.exitCode = 1;
+}

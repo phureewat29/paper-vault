@@ -1,0 +1,15 @@
+{
+  "name": "@paper-vault/eval",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@paper-vault/core": "workspace:*",
+    "@paper-vault/pdf": "workspace:*",
+    "@paper-vault/pvault": "workspace:*",
+    "@paper-vault/validators": "workspace:*",
+    "es-toolkit": "catalog:",
+    "zod": "catalog:"
+  }
+}
