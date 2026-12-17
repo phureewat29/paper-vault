@@ -1,5 +1,6 @@
 {
   "name": "paper-vault",
+  "description": "A vault for BORING paperwork.",
   "private": true,
   "license": "MIT",
   "type": "module",

@@ -34,6 +34,7 @@ const serverFor = (setup: AgentSetup): Server => {
     {
       name: "paper-vault",
       title: "Paper Vault",
+      description: packageJson.description,
       version: packageJson.version,
     },
     {

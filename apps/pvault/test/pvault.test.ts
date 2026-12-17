@@ -475,8 +475,12 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     const mcp = await connected(MAIN);
     const call = caller(mcp);
     assert.deepEqual(
-      [mcp.getServerVersion()?.name, mcp.getServerVersion()?.title],
-      ["paper-vault", "Paper Vault"],
+      [
+        mcp.getServerVersion()?.name,
+        mcp.getServerVersion()?.title,
+        mcp.getServerVersion()?.description,
+      ],
+      ["paper-vault", "Paper Vault", "A vault for BORING paperwork."],
     );
     assert.deepEqual(mcp.getServerCapabilities()?.tools, {
       listChanged: false,
