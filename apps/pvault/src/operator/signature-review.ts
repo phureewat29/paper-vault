@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 
 import type { Drawing } from "@paper-vault/core/custody";
 import type { Result } from "@paper-vault/core/result";
+import type { Trace } from "@paper-vault/imaging";
 import { andThen, andThenAsync, err, ok } from "@paper-vault/core/result";
 import { preview, trace } from "@paper-vault/imaging";
 
@@ -19,21 +20,28 @@ const PHOTO_MAGIC: readonly (readonly number[])[] = [
 const isPhoto = (content: Uint8Array): boolean =>
   PHOTO_MAGIC.some((magic) => magic.every((byte, at) => content[at] === byte));
 
+const photoDrawing = (
+  traced: Trace,
+  path: string,
+): Result<Drawn, Rejection> => {
+  switch (traced.condition) {
+    case "traced":
+      return ok({ via: "photo", svg: traced.svg });
+    case "no_ink":
+      return err({ kind: "no_ink", path });
+    case "unreadable":
+      return err({ kind: "unsupported_format", path });
+  }
+};
+
 /** An SVG file is pen paths; a PNG or JPEG is a photo, traced to the outlines of its ink. */
 export const drawingOf = async (
   content: Uint8Array,
   path: string,
-): Promise<Result<Drawn, Rejection>> => {
-  if (!isPhoto(content))
-    return ok({ via: "svg", svg: new TextDecoder().decode(content) });
-  const traced = await trace(content);
-  if (traced.condition === "traced")
-    return ok({ via: "photo", svg: traced.svg });
-  return err({
-    kind: traced.condition === "no_ink" ? "no_ink" : "unsupported_format",
-    path,
-  });
-};
+): Promise<Result<Drawn, Rejection>> =>
+  isPhoto(content)
+    ? photoDrawing(await trace(content), path)
+    : ok({ via: "svg", svg: new TextDecoder().decode(content) });
 
 /** Asks on stderr and reads one line of stdin. The end of input answers nothing. */
 const answerTo = async (question: string): Promise<string> => {

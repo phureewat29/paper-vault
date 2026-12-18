@@ -16,7 +16,7 @@ import { encode } from "uqr";
 
 import type { StatementDraft } from "@paper-vault/validators";
 
-import { A4, FOOTER_TOP, MARGIN } from "./layout.ts";
+import { A4, MARGIN } from "./layout.ts";
 
 export const MONO = "Mono";
 
@@ -37,18 +37,10 @@ export const jetBrainsMono = once(() =>
 const TEXT_SIZE = 4.5;
 const LEADING = 5.6;
 const LABEL_WIDTH = 10;
-// JetBrains Mono's capitals stand 730 of its 1000 units.
-const CAP_HEIGHT = 0.73 * TEXT_SIZE;
-// The QR code is as tall as the four lines, from the cap top of the first to the baseline of the last: 7.1 mm.
-const SIDE = 3 * LEADING + CAP_HEIGHT;
-// The 26 bytes of a Digital seal fill version 2, 25 modules, at error correction M.
-const VERSION = 2;
 // 0.28 mm, measured on phone-like photos: a full-size photo of the page reads, and so does a close-up of the foot.
-const MODULE = SIDE / (17 + 4 * VERSION);
+const MODULE = 0.8;
 // 6.35 mm, clear of the edge a laser printer leaves blank.
 const QR_BOTTOM = 18;
-
-export const FOOTER_BOX = [0, 0, A4.width, FOOTER_TOP] as const;
 
 type Run = {
   readonly row: number;
@@ -67,14 +59,15 @@ export const footerLines = (statement: StatementDraft): readonly string[] => [
   field("Expires", statement.expiresAt ?? "none"),
 ];
 
-/** The Digital seal as a QR code in byte mode, always version 2 at error correction M. */
+/** The Digital seal as a QR code in byte mode at error correction M, in the smallest version that holds it. */
 export const qrOf = (digitalSeal: Uint8Array): QrCodeGenerateResult =>
-  encode([...digitalSeal], {
-    ecc: "M",
-    minVersion: VERSION,
-    maxVersion: VERSION,
-    border: 0,
-  });
+  encode([...digitalSeal], { ecc: "M", border: 0 });
+
+const sideOf = ({ size }: QrCodeGenerateResult): number => size * MODULE;
+
+/** The top of the QR code, which stands taller than the lines beside it: the Footer is as tall as its seal needs. */
+export const footerTopOf = (qr: QrCodeGenerateResult): number =>
+  QR_BOTTOM + sideOf(qr);
 
 const runLength = (modules: readonly boolean[], start: number): number => {
   const end = modules.indexOf(false, start);
@@ -89,15 +82,13 @@ const runsInRow = (modules: readonly boolean[], row: number): readonly Run[] =>
       : [],
   );
 
-/** The QR code as rectangles, one per run of dark modules, in one path so no seams show between them. */
-const qrOps = (
-  { data, size }: QrCodeGenerateResult,
-  left: number,
-): readonly PDFOperator[] => {
-  const top = QR_BOTTOM + size * MODULE;
+/** The QR code at the right margin, as rectangles, one per run of dark modules, in one path so no seams show between them. */
+const qrOps = (qr: QrCodeGenerateResult): readonly PDFOperator[] => {
+  const left = A4.width - MARGIN - sideOf(qr);
+  const top = footerTopOf(qr);
   return [
     setFillingGrayscaleColor(0),
-    ...data
+    ...qr.data
       .flatMap((modules, row) => runsInRow(modules, row))
       .map((run) =>
         rectangle(
@@ -111,23 +102,23 @@ const qrOps = (
   ];
 };
 
-/** The lines and the QR code share a top and a bottom: the cap top of the first line and the baseline of the last. */
+/** The lines and the QR code share a bottom: the baseline of the last line. */
 export const footerOps = (
   statement: StatementDraft,
-  digitalSeal: Uint8Array,
+  qr: QrCodeGenerateResult,
   encodeText: (text: string) => PDFHexString,
 ): readonly PDFOperator[] => {
-  const left = A4.width - MARGIN - SIDE;
+  const lines = footerLines(statement);
   return [
     setFillingGrayscaleColor(0.15),
     beginText(),
     setFontAndSize(MONO, TEXT_SIZE),
-    moveText(MARGIN, QR_BOTTOM + SIDE - CAP_HEIGHT),
-    ...footerLines(statement).flatMap((line, index) => [
+    moveText(MARGIN, QR_BOTTOM + (lines.length - 1) * LEADING),
+    ...lines.flatMap((line, index) => [
       ...(index === 0 ? [] : [moveText(0, -LEADING)]),
       showText(encodeText(line)),
     ]),
     endText(),
-    ...qrOps(qrOf(digitalSeal), left),
+    ...qrOps(qr),
   ];
 };

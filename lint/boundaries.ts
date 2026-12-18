@@ -93,7 +93,7 @@ export const domainFiles = defineConfig(
 /**
  * Everything but the composition root, packages/vault: a client may know the
  * router's types and never run it, and plaintext leaves Custody through
- * `release` only.
+ * `releaseSourceDocument` and `releaseInk` only.
  */
 export const outsideTheRoot = defineConfig({
   files: ["**/*.ts"],
@@ -140,7 +140,7 @@ export const agentSide = defineConfig({
 });
 
 // Settings are parsed once, in env.ts.
-export const restrictEnvAccess = defineConfig({
+export const settingsFromEnv = defineConfig({
   files: ["**/*.ts"],
   ignores: ["**/env.ts"],
   rules: {
@@ -149,8 +149,7 @@ export const restrictEnvAccess = defineConfig({
       {
         object: "process",
         property: "env",
-        message:
-          "Use `import { env } from './env.ts'` instead to ensure validated types.",
+        message: "Read settings through env.ts, which parses process.env once.",
       },
     ],
     "no-restricted-imports": [
@@ -158,8 +157,7 @@ export const restrictEnvAccess = defineConfig({
       {
         name: "process",
         importNames: ["env"],
-        message:
-          "Use `import { env } from './env.ts'` instead to ensure validated types.",
+        message: "Read settings through env.ts, which parses process.env once.",
       },
     ],
   },

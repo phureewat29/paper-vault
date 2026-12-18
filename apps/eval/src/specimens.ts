@@ -286,12 +286,20 @@ export const HANDED: Readonly<Record<SourceDocumentKind, readonly Specimen[]>> =
     other: [specimen("degree-certificate.png", a4Certificate(0x9a))],
   };
 
-/**
- * The QR code an issued PDF's Footer draws, as rows of dark modules: its
- * rectangles, one per run of dark modules, read from the Footer's content
- * stream.
- */
-const footerQrOf = (pdf: Uint8Array): readonly (readonly boolean[])[] => {
+const MM_PER_PT = 25.4 / 72;
+// The Footer's form spans the width of an A4 page.
+const A4_WIDTH_PT = 595.28;
+
+/** The QR code an issued PDF's Footer draws: its rows of dark modules, and in millimetres its module and its distance from the page's right and bottom edges. */
+type FooterQr = {
+  readonly modules: readonly (readonly boolean[])[];
+  readonly moduleMm: number;
+  readonly rightMm: number;
+  readonly bottomMm: number;
+};
+
+/** Reads the Footer's QR code from its rectangles, one per run of dark modules, in the Footer's content stream. */
+const footerQrOf = (pdf: Uint8Array): FooterQr => {
   const text = Buffer.from(pdf).toString("latin1");
   const start =
     text.indexOf("stream\n", text.search(/\/BBox \[ 0 0 595\.28 [\d.]+ \]/)) +
@@ -316,44 +324,61 @@ const footerQrOf = (pdf: Uint8Array): readonly (readonly boolean[])[] => {
     ),
   );
   const size = Math.round((top - bottom) / module);
-  return Array.from({ length: size }, (_, row) =>
-    Array.from({ length: size }, (_, column) =>
-      dark.has(`${String(row)},${String(column)}`),
+  return {
+    modules: Array.from({ length: size }, (_, row) =>
+      Array.from({ length: size }, (_, column) =>
+        dark.has(`${String(row)},${String(column)}`),
+      ),
     ),
-  );
+    moduleMm: module * MM_PER_PT,
+    rightMm: (A4_WIDTH_PT - left - size * module) * MM_PER_PT,
+    bottomMm: bottom * MM_PER_PT,
+  };
 };
 
-// As the Footer draws it: 25 modules as tall as four lines of 4.5 pt text, 5.6 pt apart.
-const MODULE_MM = ((3 * 5.6 + 0.73 * 4.5) / 25) * (25.4 / 72);
-const LEADING_MM = 5.6 * (25.4 / 72);
-const CAP_MM = 0.73 * 4.5 * (25.4 / 72);
+// As the Footer draws them: four lines of 4.5 pt text, 5.6 pt apart.
+const LEADING_MM = 5.6 * MM_PER_PT;
+const CAP_MM = 0.73 * 4.5 * MM_PER_PT;
+const FOOT_MM = { width: 100, height: 40 };
+const PX_PER_MM = 10;
 
 /**
  * The foot of a printed copy, 100 mm of the sheet's right side by its
- * bottom 30 mm: four lines of text and the QR code `modules` where the
- * Footer puts them, 12.7 mm from the edge and 6.35 mm up, level with the
- * lines.
+ * bottom 40 mm: the QR code where the Footer drew it, and beside it four
+ * bars at the heights of the Footer's lines, the last baseline level with
+ * the code's bottom.
  */
-const footOfPage = (modules: readonly (readonly boolean[])[]): Flat => {
-  const side = modules.length * MODULE_MM;
-  const qr = { left: 100 - 12.7 - side, top: 30 - 6.35 - side };
+const footOfPage = ({
+  modules,
+  moduleMm,
+  rightMm,
+  bottomMm,
+}: FooterQr): Flat => {
+  const side = modules.length * moduleMm;
+  const bottom = FOOT_MM.height - bottomMm;
+  const qr = { left: FOOT_MM.width - rightMm - side, top: bottom - side };
+  const size = {
+    widthPx: FOOT_MM.width * PX_PER_MM,
+    heightPx: FOOT_MM.height * PX_PER_MM,
+  };
   const behind = greyIn({
-    widthPx: 1000,
-    heightPx: 300,
-    shapes: [30, 55, 35, 15].map((lengthMm, line): Shape => [
-      0.05,
-      (qr.top + line * LEADING_MM) / 30,
-      0.05 + lengthMm / 100,
-      (qr.top + line * LEADING_MM + CAP_MM) / 30,
-      TEXT,
-    ]),
+    ...size,
+    shapes: [30, 55, 35, 15].map((lengthMm, line): Shape => {
+      const baseline = bottom - (3 - line) * LEADING_MM;
+      return [
+        0.05,
+        (baseline - CAP_MM) / FOOT_MM.height,
+        0.05 + lengthMm / FOOT_MM.width,
+        baseline / FOOT_MM.height,
+        TEXT,
+      ];
+    }),
   });
   return {
-    widthPx: 1000,
-    heightPx: 300,
+    ...size,
     grey: (u, v) =>
-      modules[Math.floor((v * 30 - qr.top) / MODULE_MM)]?.[
-        Math.floor((u * 100 - qr.left) / MODULE_MM)
+      modules[Math.floor((v * FOOT_MM.height - qr.top) / moduleMm)]?.[
+        Math.floor((u * FOOT_MM.width - qr.left) / moduleMm)
       ] === true
         ? INK
         : behind(u, v),

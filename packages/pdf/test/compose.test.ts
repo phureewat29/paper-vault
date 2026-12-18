@@ -11,7 +11,14 @@ import {
 
 import { issueDate } from "../src/compose.ts";
 import { composeBody } from "../src/index.ts";
-import { card, png, sampleCopies, scan, side } from "./samples.ts";
+import {
+  card,
+  DIGITAL_SEAL,
+  png,
+  sampleCopies,
+  scan,
+  side,
+} from "./samples.ts";
 
 const latin1 = new TextDecoder("latin1");
 const sha256 = (bytes: Uint8Array): string =>
@@ -27,6 +34,27 @@ const bodies = {
 
 const load = (bytes: Uint8Array) =>
   PDFDocument.load(bytes, { updateMetadata: false });
+
+/** The size the first image on the first page is drawn at, in points. */
+const drawn = async (
+  source: (typeof copies.png)["source"],
+  digitalSeal = copies.png.digitalSeal,
+) => {
+  const body = await composeBody({ ...copies.png, source, digitalSeal });
+  const doc = await load(body.bytes);
+  const contents = doc.getPages().at(0)?.node.Contents();
+  const stream =
+    contents instanceof PDFArray
+      ? doc.context.lookup(contents.get(0))
+      : contents;
+  const written =
+    stream instanceof PDFRawStream
+      ? latin1.decode(decodePDFRawStream(stream).decode())
+      : "";
+  const [, width, height] =
+    /^([\d.]+) 0 0 ([\d.]+) [\d.]+ [\d.]+ cm$/m.exec(written) ?? [];
+  return { width: Number(width), height: Number(height) };
+};
 
 describe("composeBody", () => {
   test("puts each page of a scan on its own A4 sheet, and the sides of a card on one", async () => {
@@ -126,22 +154,6 @@ describe("composeBody", () => {
   });
 
   test("draws a Side at its real width and a scan to fill the sheet", async () => {
-    const drawn = async (source: (typeof copies.png)["source"]) => {
-      const body = await composeBody({ ...copies.png, source });
-      const doc = await load(body.bytes);
-      const contents = doc.getPages().at(0)?.node.Contents();
-      const stream =
-        contents instanceof PDFArray
-          ? doc.context.lookup(contents.get(0))
-          : contents;
-      const written =
-        stream instanceof PDFRawStream
-          ? latin1.decode(decodePDFRawStream(stream).decode())
-          : "";
-      const [, width, height] =
-        /^([\d.]+) 0 0 ([\d.]+) [\d.]+ [\d.]+ cm$/m.exec(written) ?? [];
-      return { width: Number(width), height: Number(height) };
-    };
     const points = (mm: number) => (mm * 72) / 25.4;
 
     const card320 = await drawn([side(card(320), 85.6)]);
@@ -152,13 +164,35 @@ describe("composeBody", () => {
     assert.ok(Math.abs(filled.width - (595.28 - 72)) < 0.01);
   });
 
+  test("gives a tall scan less height beside a larger Digital seal", async () => {
+    const tall = [
+      scan(
+        "png",
+        png(100, 400, () => [250, 250, 250]),
+      ),
+    ];
+    const [beside323, beside150] = await Promise.all([
+      drawn(tall, DIGITAL_SEAL),
+      drawn(tall, DIGITAL_SEAL.subarray(0, 150)),
+    ]);
+    assert.ok(Math.abs(beside323.height - 720.69) < 0.01);
+    assert.ok(
+      Math.abs(beside150.height - (720.69 + 20 * 0.8)) < 0.01,
+      "version 8 stands 20 modules of 0.8 pt shorter than version 13",
+    );
+  });
+
   test("changes the Body when what goes on the page changes", async () => {
-    const [renamed, rezoned, unsigned] = await Promise.all([
+    const [renamed, rezoned, unsigned, resealed] = await Promise.all([
       composeBody({ ...copies.png, principalName: "Malee Sukjai" }),
       composeBody({ ...copies.png, timeZone: "UTC" }),
       composeBody({ ...copies.png, ink: undefined }),
+      composeBody({
+        ...copies.png,
+        digitalSeal: DIGITAL_SEAL.subarray(0, 150),
+      }),
     ]);
-    [renamed, rezoned, unsigned].forEach((body) =>
+    [renamed, rezoned, unsigned, resealed].forEach((body) =>
       assert.notEqual(sha256(body.bytes), sha256(bodies.png.bytes)),
     );
   });

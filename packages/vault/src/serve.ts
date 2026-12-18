@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 
 import type { Ports } from "@paper-vault/api";
-import { appRouter, createTRPCContext } from "@paper-vault/api";
+import { appRouter, refusalOf } from "@paper-vault/api";
 
 /** A deposit of 25 MB is 34 MB as base64, plus its envelope. */
 const MAX_BODY_BYTES = 40 * 1024 * 1024;
@@ -29,23 +29,24 @@ const apiOf = (ports: Ports): Hono =>
     .use(async (context, next) =>
       context.req.header(FUNNEL) === undefined
         ? next()
-        : context.json(
-            {
-              error: "funnel_refused",
-              message:
-                "The vault does not serve the internet. Stop Tailscale Funnel on this port and use tailscale serve.",
-            },
-            403,
-          ),
+        : refusalOf({
+            kind: "funnel_refused",
+            message:
+              "The vault does not serve the internet. Stop Tailscale Funnel on this port and use tailscale serve.",
+          }),
     )
-    .use(bodyLimit({ maxSize: MAX_BODY_BYTES }))
+    .use(
+      bodyLimit({
+        maxSize: MAX_BODY_BYTES,
+        onError: () => refusalOf({ kind: "too_large" }),
+      }),
+    )
     .all("*", (context) =>
       fetchRequestHandler({
         endpoint: "",
         req: context.req.raw,
         router: appRouter,
-        createContext: ({ req }) =>
-          createTRPCContext({ headers: req.headers, ports }),
+        createContext: ({ req }) => ({ headers: req.headers, ports }),
       }),
     );
 

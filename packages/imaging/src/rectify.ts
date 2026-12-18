@@ -3,7 +3,7 @@ import sharp from "sharp";
 import type { Labels, Mask, Plane } from "./pixels.ts";
 import type { Point, Quad } from "./quad.ts";
 import type { Raster } from "./raster.ts";
-import { areas, dilate, erode, label, otsu, smooth } from "./pixels.ts";
+import { areas, dilate, erode, label, maskOf, otsu, smooth } from "./pixels.ts";
 import {
   anglesOf,
   areaOf,
@@ -46,7 +46,7 @@ const DETECT_EDGE = 1024;
 /** Larger than any side needs at 300 dpi, a title deed's 360 mm included. */
 const PHOTO_EDGE = 4800;
 /** How far the proportions a quad shows may be from the side's: a guess at perspective error, not yet measured on real photos. */
-const PROPORTIONS_TOLERANCE = 0.08;
+const PROPORTIONS_ALLOWANCE = 0.08;
 /** Small enough that a side too far from the camera is refused for its resolution, which says to come closer. */
 const LEAST_COVER = 0.005;
 const LEAST_SOLIDITY = 0.92;
@@ -61,12 +61,6 @@ type Shape = {
   readonly proportions: number;
   readonly area: number;
 };
-
-const maskOf = (plane: Plane, on: (value: number) => boolean): Mask => ({
-  width: plane.width,
-  height: plane.height,
-  on: Uint8Array.from(plane.values, (value) => (on(value) ? 1 : 0)),
-});
 
 const borderPixels = (width: number, height: number): readonly number[] => [
   ...Array.from({ length: width }, (_, x) => x),
@@ -262,7 +256,7 @@ const found = (
   const proportions = target.widthMm / target.heightMm;
   const best = (fits: (shape: Shape) => number) =>
     shapes
-      .filter((shape) => fits(shape) <= PROPORTIONS_TOLERANCE)
+      .filter((shape) => fits(shape) <= PROPORTIONS_ALLOWANCE)
       .toSorted((a, b) => b.area - a.area)
       .at(0);
   const upright = best((shape) => offBy(shape.proportions, proportions));
@@ -407,34 +401,24 @@ const isBlurry = async (side: Raster, dpi: number): Promise<boolean> => {
   );
 };
 
-/**
- * Finds one side of an original in a photo and cuts it out flat at its real
- * proportions, at 300 dpi or what the photo holds, as JPEG without metadata.
- * The side must lie upright within 45°, apart, whole and in focus.
- */
-export const rectify = async (
-  photo: Uint8Array,
+const encoded = async (side: Raster, dpi: number): Promise<Rectification> => ({
+  condition: "rectified",
+  content: new Uint8Array(
+    await sharp(side.rgb, {
+      raw: { width: side.width, height: side.height, channels: 3 },
+    })
+      .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
+      .toBuffer(),
+  ),
+  dpi: Math.floor(dpi),
+});
+
+const flattened = async (
+  raster: Raster,
+  quad: Quad,
+  dpi: number,
   target: Target,
 ): Promise<Rectification> => {
-  const raster = await decode(photo, PHOTO_EDGE);
-  if (raster === undefined) return { condition: "unreadable" };
-  const small = await shrink(
-    raster,
-    Math.round(
-      (raster.width * DETECT_EDGE) / Math.max(raster.width, raster.height),
-    ),
-  );
-  const { shape, sideways } = found(shapesOf(small), target);
-  if (shape === undefined)
-    return { condition: sideways ? "sideways" : "not_found" };
-  const quad = scaled(shape.quad, raster.width / small.width);
-  const dpi = dpiOf(quad, target);
-  if (dpi < MINIMUM_DPI)
-    return {
-      condition: "low_resolution",
-      dpi: Math.floor(dpi),
-      minimumDpi: MINIMUM_DPI,
-    };
   const outDpi = Math.min(OUTPUT_DPI, dpi);
   const width = Math.round((target.widthMm / 25.4) * outDpi);
   const height = Math.round((target.heightMm / 25.4) * outDpi);
@@ -452,13 +436,53 @@ export const rectify = async (
     width,
     height,
   );
-  if (await isBlurry(side, outDpi)) return { condition: "blurry" };
-  const content = await sharp(side.rgb, { raw: { width, height, channels: 3 } })
-    .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
-    .toBuffer();
-  return {
-    condition: "rectified",
-    content: new Uint8Array(content),
-    dpi: Math.floor(dpi),
-  };
+  return (await isBlurry(side, outDpi))
+    ? { condition: "blurry" }
+    : encoded(side, dpi);
+};
+
+const cutOut = async (
+  raster: Raster,
+  quad: Quad,
+  target: Target,
+): Promise<Rectification> => {
+  const dpi = dpiOf(quad, target);
+  return dpi < MINIMUM_DPI
+    ? {
+        condition: "low_resolution",
+        dpi: Math.floor(dpi),
+        minimumDpi: MINIMUM_DPI,
+      }
+    : flattened(raster, quad, dpi, target);
+};
+
+const fromRaster = async (
+  raster: Raster,
+  target: Target,
+): Promise<Rectification> => {
+  const small = await shrink(
+    raster,
+    Math.round(
+      (raster.width * DETECT_EDGE) / Math.max(raster.width, raster.height),
+    ),
+  );
+  const { shape, sideways } = found(shapesOf(small), target);
+  return shape === undefined
+    ? { condition: sideways ? "sideways" : "not_found" }
+    : cutOut(raster, scaled(shape.quad, raster.width / small.width), target);
+};
+
+/**
+ * Finds one side of an original in a photo and cuts it out flat at its real
+ * proportions, at 300 dpi or what the photo holds, as JPEG without metadata.
+ * The side must lie upright within 45°, apart, whole and in focus.
+ */
+export const rectify = async (
+  photo: Uint8Array,
+  target: Target,
+): Promise<Rectification> => {
+  const raster = await decode(photo, PHOTO_EDGE);
+  return raster === undefined
+    ? { condition: "unreadable" }
+    : fromRaster(raster, target);
 };

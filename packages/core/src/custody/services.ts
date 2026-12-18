@@ -21,7 +21,6 @@ import type {
   Inspected,
   Kept,
   Path,
-  Pen,
   Point,
   Portrait,
   Principal,
@@ -29,10 +28,8 @@ import type {
   Readable,
   RealSide,
   Rectification,
-  Segment,
   SourceDocument,
   SourceDocumentDeposited,
-  Stroke,
 } from "./model.ts";
 import {
   all,
@@ -56,6 +53,22 @@ type Fitted = {
 
 type NoStrokes = { readonly kind: "no_strokes" };
 
+type Pen = {
+  readonly paths: readonly Path[];
+  readonly cursor: Point;
+  readonly start: Point;
+  readonly cubic: Point | undefined;
+  readonly quadratic: Point | undefined;
+  readonly broken: boolean;
+};
+
+type Segment = {
+  readonly letter: string;
+  readonly args: readonly number[];
+};
+
+type Stroke = (pen: Pen, origin: Point, args: readonly number[]) => Pen;
+
 /** Moves the paths so their ink starts at the origin, and measures the box they fill. */
 const fitted = (paths: readonly Path[]): Result<Fitted, NoStrokes> => {
   const points = paths.flat();
@@ -77,9 +90,7 @@ const fitted = (paths: readonly Path[]): Result<Fitted, NoStrokes> => {
       });
 };
 
-export const fitStrokes = (
-  paths: readonly Path[],
-): Result<Strokes, NoStrokes> =>
+const fitStrokes = (paths: readonly Path[]): Result<Strokes, NoStrokes> =>
   map(fitted(paths.filter((path) => path.length > 0)), (box) => ({
     width: box.width,
     height: box.height,
@@ -161,16 +172,10 @@ const cubicTo = (pen: Pen, first: Point, second: Point, end: Point): Pen => {
   const [x0, y0] = pen.cursor;
   const points = STEPS.map((t): Point => {
     const u = 1 - t;
-    const weights = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
+    const [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
     return [
-      at(weights, 0) * x0 +
-        at(weights, 1) * first[0] +
-        at(weights, 2) * second[0] +
-        at(weights, 3) * end[0],
-      at(weights, 0) * y0 +
-        at(weights, 1) * first[1] +
-        at(weights, 2) * second[1] +
-        at(weights, 3) * end[1],
+      a * x0 + b * first[0] + c * second[0] + d * end[0],
+      a * y0 + b * first[1] + c * second[1] + d * end[1],
     ];
   });
   return { ...extend(pen, points), cubic: second };
@@ -282,10 +287,14 @@ const svgPaths = (
 export const inkOf = (
   drawing: Drawing,
 ): Result<Ink, Exclude<CaptureRejection, { kind: "principal_not_found" }>> => {
-  if (drawing.via === "pad") return fitStrokes(drawing.paths);
-  return andThen(svgPaths(drawing.svg), (paths): Result<Ink, NoStrokes> =>
-    drawing.via === "svg" ? fitStrokes(paths) : fitOutlines(paths),
-  );
+  switch (drawing.via) {
+    case "pad":
+      return fitStrokes(drawing.paths);
+    case "svg":
+      return andThen(svgPaths(drawing.svg), fitStrokes);
+    case "photo":
+      return andThen(svgPaths(drawing.svg), fitOutlines);
+  }
 };
 
 export const handwrittenSignatureCaptured = (
@@ -320,7 +329,7 @@ const EXACT = 0.05;
 const ABOUT = 0.12;
 
 /** ISO/IEC 7810 ID-1, the size of a bank card. */
-const CARD = { widthMm: 85.6, heightMm: 53.98, tolerance: EXACT };
+const CARD = { widthMm: 85.6, heightMm: 53.98, allowance: EXACT };
 
 /**
  * The Sides of each kind, in the order they are deposited and copied.
@@ -338,20 +347,20 @@ const SIDES: Record<SourceDocumentKind, readonly RealSide[]> = {
       side: "data_page",
       widthMm: 125,
       heightMm: 88,
-      tolerance: EXACT,
+      allowance: EXACT,
       portrait: "left",
     },
   ],
   house_registration: [
-    { side: "first_page", widthMm: 175, heightMm: 115, tolerance: ABOUT },
-    { side: "name_page", widthMm: 175, heightMm: 115, tolerance: ABOUT },
+    { side: "first_page", widthMm: 175, heightMm: 115, allowance: ABOUT },
+    { side: "name_page", widthMm: 175, heightMm: 115, allowance: ABOUT },
   ],
   land_title_deed: [
-    { side: "front", widthMm: 240, heightMm: 360, tolerance: ABOUT },
-    { side: "back", widthMm: 240, heightMm: 360, tolerance: ABOUT },
+    { side: "front", widthMm: 240, heightMm: 360, allowance: ABOUT },
+    { side: "back", widthMm: 240, heightMm: 360, allowance: ABOUT },
   ],
   bank_passbook: [
-    { side: "first_page", widthMm: 145, heightMm: 92, tolerance: ABOUT },
+    { side: "first_page", widthMm: 145, heightMm: 92, allowance: ABOUT },
   ],
   company_certificate: [],
   other: [],
@@ -434,7 +443,7 @@ const asSide = (
         () => ({
           side: real.side,
           format: file.format,
-          rectifyTo: offBy(file, real) > real.tolerance ? real : undefined,
+          rectifyTo: offBy(file, real) > real.allowance ? real : undefined,
         }),
       ),
   );
@@ -482,22 +491,28 @@ export const keptFrom = (
   rectification: Rectification,
   photoHash: Hash,
 ): Result<Kept, DepositRejection> => {
-  if (rectification.condition === "rectified")
-    return ok({
-      side: real.side,
-      format: "jpeg",
-      content: rectification.content,
-      rectifiedFrom: photoHash,
-    });
-  if (rectification.condition === "low_resolution")
-    return err({
-      kind: "low_resolution",
-      file,
-      side: real.side,
-      dpi: rectification.dpi,
-      minimumDpi: rectification.minimumDpi,
-    });
-  return err(REFUSALS[rectification.condition](file, real));
+  switch (rectification.condition) {
+    case "rectified":
+      return ok({
+        side: real.side,
+        format: "jpeg",
+        content: rectification.content,
+        rectifiedFrom: photoHash,
+      });
+    case "low_resolution":
+      return err({
+        kind: "low_resolution",
+        file,
+        side: real.side,
+        dpi: rectification.dpi,
+        minimumDpi: rectification.minimumDpi,
+      });
+    case "not_found":
+    case "sideways":
+    case "blurry":
+    case "unreadable":
+      return err(REFUSALS[rectification.condition](file, real));
+  }
 };
 
 export const checkDeposit = (facts: {

@@ -1,4 +1,6 @@
 import { TRPCError } from "@trpc/server";
+import { getHTTPStatusCodeFromError } from "@trpc/server/http";
+import { TRPC_ERROR_CODES_BY_KEY } from "@trpc/server/rpc";
 import { z, ZodError } from "zod";
 
 import type { Result } from "@paper-vault/core/result";
@@ -13,6 +15,7 @@ const CODES = {
   signature_invalid: "UNAUTHORIZED",
   nonce_reused: "UNAUTHORIZED",
   forbidden: "FORBIDDEN",
+  funnel_refused: "FORBIDDEN",
   not_the_preparing_agent: "FORBIDDEN",
   principal_not_found: "NOT_FOUND",
   source_document_not_found: "NOT_FOUND",
@@ -37,7 +40,7 @@ const CODES = {
   blurry: "UNPROCESSABLE_CONTENT",
 } as const satisfies Record<string, TRPCError["code"]>;
 
-export type Rejection = { readonly kind: keyof typeof CODES };
+type Rejection = { readonly kind: keyof typeof CODES };
 
 class Rejected extends Error {
   readonly rejection: Rejection;
@@ -65,6 +68,24 @@ export const valueOf = <T>(result: Result<T, Rejection>): T =>
   });
 
 type Told = { readonly kind: string; readonly message?: string };
+
+/** A refusal from before the router runs, in the shape the router gives any rejection, so a client reads it the same way. */
+export const refusalOf = (
+  rejection: Rejection & { readonly message?: string },
+): Response => {
+  const code = CODES[rejection.kind];
+  const httpStatus = getHTTPStatusCodeFromError(new TRPCError({ code }));
+  return Response.json(
+    {
+      error: {
+        message: rejection.kind,
+        code: TRPC_ERROR_CODES_BY_KEY[code],
+        data: { code, httpStatus, rejection },
+      },
+    },
+    { status: httpStatus },
+  );
+};
 
 const invalidInput = (cause: unknown): Told | undefined =>
   cause instanceof ZodError

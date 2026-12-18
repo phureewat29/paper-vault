@@ -299,7 +299,7 @@ const opened = (
   ports: CustodyPorts,
   binding: Binding,
   sealed: Uint8Array | undefined,
-  hash: string,
+  hash: Hash,
 ): Uint8Array => {
   const plaintext = sealed && ports.open(binding, sealed);
   invariant(

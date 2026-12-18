@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { Actor, Verdict } from "@paper-vault/validators";
+import type { Actor } from "@paper-vault/validators";
 import type { Vault } from "@paper-vault/vault";
 import {
   grantsOf,
@@ -34,13 +34,10 @@ import {
   Capability,
   IssuanceId,
   Label,
-  MAX_SIDES,
   PrincipalId,
   PrincipalKind,
   PrincipalName,
   PublicKey,
-  SourceDocumentKind,
-  textLine,
 } from "@paper-vault/validators";
 import {
   createVaultHome,
@@ -55,9 +52,15 @@ import { newFileAt, readBytes, readEach, saved } from "../files.ts";
 import {
   checked,
   command,
+  DepositArgs,
   done,
   failed,
+  FilePath,
+  judged,
+  None,
+  OfPrincipal,
   outcomeOf,
+  Reason,
   strings,
 } from "../outcome.ts";
 import { drawOnPad } from "./signature-pad.ts";
@@ -65,8 +68,6 @@ import { confirmed, drawingOf } from "./signature-review.ts";
 
 const OPERATOR: Actor = { kind: "operator" };
 
-const None = z.object({});
-const OfPrincipal = z.object({ principal: PrincipalId });
 const One = <Id extends z.ZodType>(id: Id) => z.object({ _: z.tuple([id]) });
 const Captured = z.object({ principal: PrincipalId, label: Label });
 
@@ -86,8 +87,6 @@ const withVault = async (
     },
     err: noVault,
   });
-
-const judged = (verdict: Verdict): Outcome => checked(verdict, verdict.valid);
 
 const describe = ({ home, vaultKeyId, vaultKey, settings }: Vault) => ({
   home,
@@ -167,12 +166,7 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
 
   "document add": command(
     strings("principal", "kind", "label"),
-    z.object({
-      principal: PrincipalId,
-      kind: SourceDocumentKind,
-      label: Label,
-      _: z.array(z.string()).min(1).max(MAX_SIDES),
-    }),
+    DepositArgs,
     ({ principal, kind, label, _: paths }) =>
       match(readEach(paths), {
         ok: (contents) =>
@@ -199,7 +193,7 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
     strings("principal", "label", "preview"),
     Captured.extend({
       preview: z.string().optional(),
-      _: z.tuple([z.string()]),
+      _: z.tuple([FilePath]),
     }),
     async ({ principal, label, preview, _: [path] }) =>
       match(
@@ -288,7 +282,7 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
   ),
   "issuance revoke": command(
     strings("reason"),
-    One(IssuanceId).extend({ reason: textLine(500) }),
+    One(IssuanceId).extend({ reason: Reason }),
     ({ _: [issuanceId], reason }) =>
       withVault(({ ports }) =>
         outcomeOf(revoke(ports.issuance)(OPERATOR, { issuanceId, reason })),
@@ -312,12 +306,12 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
 
   verify: command(
     { offline: { type: "boolean" } },
-    z.object({ offline: z.boolean().default(false), _: z.tuple([z.string()]) }),
+    z.object({ offline: z.boolean().default(false), _: z.tuple([FilePath]) }),
     ({ offline, _: [path] }) =>
       match(readBytes(path), {
         ok: (file) =>
           offline
-            ? judged(verifyOffline(offlinePorts)(file))
+            ? verifyOffline(offlinePorts)(file).then(judged)
             : withVault(({ ports }) =>
                 verifyWithRegistry(ports.verification)(file).then(judged),
               ),

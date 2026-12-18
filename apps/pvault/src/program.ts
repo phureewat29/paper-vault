@@ -4,7 +4,7 @@ import type { Command, Outcome } from "./outcome.ts";
 import { failed } from "./outcome.ts";
 
 /** A command's name is its first two words when those name one, and its first word otherwise. */
-const outcomeOf = async (
+const run = async (
   commands: ReadonlyMap<string, Command>,
   args: readonly string[],
 ): Promise<Outcome> => {
@@ -25,7 +25,7 @@ const outcomeOf = async (
 export const runProgram = async (
   commands: Readonly<Record<string, Command>>,
 ): Promise<void> => {
-  const { value, stream, exitCode } = await outcomeOf(
+  const { value, stream, exitCode } = await run(
     new Map(Object.entries(commands)),
     process.argv.slice(2),
   );

@@ -28,15 +28,13 @@ const toEntry = ({
 }: typeof entries.$inferSelect): Entry => ({ index: entryIndex, ...rest });
 
 export const ledgerStore = (db: Db): LedgerStore => ({
-  head: () => {
-    const row = db
+  head: () =>
+    db
       .select({ index: entries.entryIndex, entryHash: entries.hash })
       .from(entries)
       .orderBy(desc(entries.entryIndex))
       .limit(1)
-      .get();
-    return row;
-  },
+      .get(),
   append: ({ index, ...rest }) => {
     db.insert(entries)
       .values({ entryIndex: index, ...rest })

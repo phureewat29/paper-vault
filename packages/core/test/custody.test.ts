@@ -5,7 +5,6 @@ import { Hash } from "@paper-vault/validators";
 
 import {
   checkDeposit,
-  fitStrokes,
   formatOf,
   hashedTogether,
   inkOf,
@@ -152,7 +151,7 @@ test("one PDF, or one file of a kind without Sides, is a scan", () => {
   );
 });
 
-const CARD_SIDE = { widthMm: 85.6, heightMm: 53.98, tolerance: 0.05 };
+const CARD_SIDE = { widthMm: 85.6, heightMm: 53.98, allowance: 0.05 };
 
 test("an image that is not cropped to its Side is a photo, to be rectified to the Side's real size", () => {
   const id = { ...fine, kind: "national_id" } as const;
@@ -183,7 +182,7 @@ test("an image that is not cropped to its Side is a photo, to be rectified to th
           side: "first_page",
           widthMm: 175,
           heightMm: 115,
-          tolerance: 0.12,
+          allowance: 0.12,
         },
       },
     ]),
@@ -308,14 +307,17 @@ test("the content hash is taken over the files' hashes in order", () => {
 
 test("strokes are moved to the origin and measured", () => {
   assert.deepEqual(
-    fitStrokes([
-      [
-        [10, 20],
-        [30, 60],
+    inkOf({
+      via: "pad",
+      paths: [
+        [
+          [10, 20],
+          [30, 60],
+        ],
+        [],
+        [[20, 25]],
       ],
-      [],
-      [[20, 25]],
-    ]),
+    }),
     ok({
       width: 20,
       height: 40,
@@ -328,7 +330,10 @@ test("strokes are moved to the origin and measured", () => {
       ],
     }),
   );
-  assert.deepEqual(fitStrokes([[], []]), err({ kind: "no_strokes" }));
+  assert.deepEqual(
+    inkOf({ via: "pad", paths: [[], []] }),
+    err({ kind: "no_strokes" }),
+  );
 });
 
 test("an SVG path becomes strokes, absolute and relative alike", () => {

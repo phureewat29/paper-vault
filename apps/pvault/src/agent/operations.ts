@@ -47,10 +47,15 @@ const exportAllowed = (
       all(
         await Promise.all(
           certifyOnly.map(async ({ principalId }) =>
-            map(await client.listDocuments(principalId), (sourceDocuments) => ({
-              principalId,
-              holds: sourceDocuments.some(({ id }) => id === sourceDocumentId),
-            })),
+            map(
+              await client.listSourceDocuments(principalId),
+              (sourceDocuments) => ({
+                principalId,
+                holds: sourceDocuments.some(
+                  ({ id }) => id === sourceDocumentId,
+                ),
+              }),
+            ),
           ),
         ),
       ),
@@ -90,7 +95,7 @@ const withPath = <Failure extends { readonly kind: string }>(
 ): Failure | (Failure & { readonly path: string }) => {
   const file = Placed.safeParse(failure).data?.file;
   const path = file === undefined ? undefined : paths.at(file);
-  return path === undefined ? failure : { ...failure, path };
+  return path === undefined ? failure : { ...failure, path: resolve(path) };
 };
 
 // Files go by path, so a file's contents never pass through a model's context.
@@ -101,8 +106,8 @@ const agentOperations = (client: AgentClient, setup: AgentSetup) => ({
       vault: { ...me.vault, url: setup.url },
       agentKeyPath: setup.agentKeyPath,
     })),
-  listDocuments: client.listDocuments,
-  listSignatures: client.listSignatures,
+  listSourceDocuments: client.listSourceDocuments,
+  listHandwrittenSignatures: client.listHandwrittenSignatures,
   listIssuances: client.listIssuances,
   revoke: client.revoke,
   /**
@@ -121,7 +126,7 @@ const agentOperations = (client: AgentClient, setup: AgentSetup) => ({
     genAsync(async function* () {
       const contents = yield* unwrap(readEach(paths));
       const deposited = yield* unwrap(
-        await client.listDocuments(described.principalId),
+        await client.listSourceDocuments(described.principalId),
       );
       const sourceDocument = yield* unwrap(
         match(await client.deposit({ ...described, contents }), {
@@ -162,7 +167,7 @@ const agentOperations = (client: AgentClient, setup: AgentSetup) => ({
     genAsync(async function* () {
       const path = yield* unwrap(newFileAt(outputPath));
       const { outboxPath, content } = yield* unwrap(
-        await client.download(issuanceId),
+        await client.exportIssuedPdf(issuanceId),
       );
       const savedTo =
         content === undefined

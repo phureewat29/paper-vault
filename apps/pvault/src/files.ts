@@ -17,7 +17,7 @@ type FileUnreadable = {
   readonly path: string;
 };
 
-export type NewFileRefusal =
+type NewFileRefusal =
   | { readonly kind: "folder_not_found"; readonly path: string }
   | { readonly kind: "folder_unwritable"; readonly path: string }
   | { readonly kind: "file_exists"; readonly path: string };
@@ -25,7 +25,7 @@ export type NewFileRefusal =
 export const readBytes = (path: string): Result<Uint8Array, FileUnreadable> => {
   const [, bytes] = attempt(() => readFileSync(path));
   return bytes === null
-    ? err({ kind: "file_unreadable", path })
+    ? err({ kind: "file_unreadable", path: resolve(path) })
     : ok(new Uint8Array(bytes));
 };
 

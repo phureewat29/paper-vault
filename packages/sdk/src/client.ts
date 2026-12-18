@@ -34,7 +34,7 @@ const Rejection = z.looseObject({
  * Why a call did not go through: the vault's rejection with whatever it
  * says about it, or `request_failed`, with the URL, when it never answered.
  */
-export type Failure = Readonly<z.infer<typeof Rejection>>;
+type Failure = Readonly<z.infer<typeof Rejection>>;
 
 const Rejected = z.object({ data: z.object({ rejection: Rejection }) });
 const Thrown = z.object({ message: z.string() });
@@ -105,9 +105,9 @@ export const createAgentClient = (options: {
 
   return {
     whoami,
-    listDocuments: (principalId: PrincipalId) =>
+    listSourceDocuments: (principalId: PrincipalId) =>
       attemptCall(() => trpc.custody.sourceDocuments.query({ principalId })),
-    listSignatures: (principalId: PrincipalId) =>
+    listHandwrittenSignatures: (principalId: PrincipalId) =>
       attemptCall(() =>
         trpc.custody.handwrittenSignatures.query({ principalId }),
       ),
@@ -160,7 +160,7 @@ export const createAgentClient = (options: {
       attemptCall(() => trpc.issuance.read.query({ issuanceId })),
     revoke: (input: RouterInputs["issuance"]["revoke"]) =>
       attemptCall(() => trpc.issuance.revoke.mutate(input)),
-    download: async (issuanceId: IssuanceId) =>
+    exportIssuedPdf: async (issuanceId: IssuanceId) =>
       map(
         await attemptCall(() => trpc.issuance.export.query({ issuanceId })),
         delivered,

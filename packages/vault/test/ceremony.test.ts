@@ -48,12 +48,6 @@ import {
   serve,
 } from "../src/index.ts";
 
-const PNG = new Uint8Array(
-  Buffer.from(
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "base64",
-  ),
-);
 const chunk = (type: string, data: Uint8Array): Buffer => {
   const typed = Buffer.concat([Buffer.from(type, "latin1"), data]);
   const framed = Buffer.alloc(typed.length + 8);
@@ -242,7 +236,7 @@ after(() => {
 });
 
 suite("access", () => {
-  test("no route registers an agent, sets a grant, creates a principal or captures a signature", () => {
+  test("no route registers an agent, sets a grant, creates a principal or captures a handwritten signature", () => {
     assert.deepEqual(Object.keys(appRouter._def.procedures).sort(), [
       "access.whoami",
       "custody.deposit",
@@ -290,6 +284,16 @@ suite("access", () => {
       body: Buffer.alloc(41 * 1024 * 1024, "x"),
     });
     assert.equal(oversized.status, 413);
+    assert.deepEqual(
+      await trusted.client.deposit({
+        principalId: principal.id,
+        kind: "other",
+        label: "Scan",
+        contents: [new Uint8Array(31 * 1024 * 1024)],
+      }),
+      err({ kind: "too_large" }),
+      "the SDK reads the refusal as the vault's",
+    );
   });
 
   test("a request that came in through Tailscale Funnel is refused, signed or not", async () => {
@@ -298,7 +302,7 @@ suite("access", () => {
       "Tailscale-Funnel-Request": "?1",
     });
     assert.equal(funnelled.status, 403);
-    assert.match(funnelled.body, /"error":"funnel_refused"/);
+    assert.match(funnelled.body, /"rejection":\{"kind":"funnel_refused"/);
   });
 
   test("a request is refused unsigned, altered, or sent a second time", async () => {
@@ -327,11 +331,11 @@ suite("access", () => {
   test("an agent without a grant for the principal can do nothing with it", async () => {
     const forbidden = err({ kind: "forbidden" });
     assert.deepEqual(
-      await stranger.client.listDocuments(principal.id),
+      await stranger.client.listSourceDocuments(principal.id),
       forbidden,
     );
     assert.deepEqual(
-      await stranger.client.listSignatures(principal.id),
+      await stranger.client.listHandwrittenSignatures(principal.id),
       forbidden,
     );
     assert.deepEqual(
@@ -361,7 +365,7 @@ suite("custody", () => {
     );
   });
 
-  test("an agent with deposit adds a document, and lists never carry contents", async () => {
+  test("an agent with deposit deposits a source document, and lists never carry contents", async () => {
     const page = png(250, 176);
     const added = await trusted.client.deposit({
       principalId: principal.id,
@@ -379,7 +383,7 @@ suite("custody", () => {
       },
     ]);
 
-    const listed = await trusted.client.listDocuments(principal.id);
+    const listed = await trusted.client.listSourceDocuments(principal.id);
     assert.ok(listed.ok);
     assert.equal(listed.value.length, 2);
     assert.deepEqual(Object.keys(listed.value[0] ?? {}).sort(), [
@@ -402,7 +406,9 @@ suite("custody", () => {
       "sizeBytes",
     ]);
 
-    const signatures = await trusted.client.listSignatures(principal.id);
+    const signatures = await trusted.client.listHandwrittenSignatures(
+      principal.id,
+    );
     assert.ok(signatures.ok);
     assert.deepEqual(Object.keys(signatures.value[0] ?? {}).sort(), [
       "capturedAt",
@@ -477,7 +483,7 @@ suite("custody", () => {
       whole.value.files.map((file) => file.side),
       ["scan"],
     );
-    const held = await trusted.client.listDocuments(principal.id);
+    const held = await trusted.client.listSourceDocuments(principal.id);
     assert.equal(held.ok && held.value.length, 4);
   });
 
@@ -519,14 +525,16 @@ suite("issuance and verification", () => {
       hash(file.subarray(0, issuance.statement.body.sizeBytes)),
       issuance.statement.body.hash,
     );
-    assert.deepEqual(verifyOffline(offlinePorts)(file), {
+    assert.deepEqual(await verifyOffline(offlinePorts)(file), {
       valid: true,
       issuanceId: issuance.id,
+      vaultKeyId: vault.vaultKeyId,
       checks: [
         { name: "proof_well_formed", passed: true },
         { name: "file_unmodified", passed: true },
         { name: "attestation_valid", passed: true },
         { name: "countersignature_valid", passed: true },
+        { name: "not_expired", passed: true },
       ],
     });
     const verdict = await trusted.client.verify(file);
@@ -544,29 +552,23 @@ suite("issuance and verification", () => {
       file.map((byte, at) => (at === index ? byte ^ 1 : byte));
 
     assert.equal(issuance.statement.handwrittenSignature, undefined);
-    assert.deepEqual(failedChecks(verifyOffline(offlinePorts)(flipped(200))), [
+    const verify = verifyOffline(offlinePorts);
+    assert.deepEqual(failedChecks(await verify(flipped(200))), [
       "file_unmodified",
     ]);
+    assert.equal((await verify(flipped(file.length - 3))).valid, false);
+    assert.equal((await verify(new Uint8Array([...file, 0x0a]))).valid, false);
     assert.equal(
-      verifyOffline(offlinePorts)(flipped(file.length - 3)).valid,
+      (await verify(file.subarray(0, issuance.statement.body.sizeBytes))).valid,
       false,
     );
-    assert.equal(
-      verifyOffline(offlinePorts)(new Uint8Array([...file, 0x0a])).valid,
-      false,
+  });
+
+  test("a photo with no Digital seal fails every paper check", async () => {
+    assert.deepEqual(
+      failedChecks(await verifyOffline(offlinePorts)(png(1, 1))),
+      ["digital_seal_found", "digital_seal_valid", "not_expired"],
     );
-    assert.equal(
-      verifyOffline(offlinePorts)(
-        file.subarray(0, issuance.statement.body.sizeBytes),
-      ).valid,
-      false,
-    );
-    assert.deepEqual(failedChecks(verifyOffline(offlinePorts)(PNG)), [
-      "proof_well_formed",
-      "file_unmodified",
-      "attestation_valid",
-      "countersignature_valid",
-    ]);
   });
 
   test("the longest purpose and recipient still fit the Digital seal", async () => {
@@ -587,30 +589,46 @@ suite("issuance and verification", () => {
       expiresAt: "2099-01-31T16:59:00.000Z",
     });
     const scan = scannedQr(new Uint8Array(readFileSync(outboxPath)));
+    const digitalSeal = {
+      issuanceId: issuance.id,
+      principalName: NAME,
+      kind: "driving_license",
+      purpose: "เปิดบัญชีธนาคาร",
+      recipient: "ธนาคารกรุงเทพ",
+      issuedAt: issuance.statement.issuedAt,
+      expiresAt: "2099-01-31T16:59:00.000Z",
+    };
 
     const verdict = await trusted.client.verify(scan);
     assert.ok(verdict.ok);
     assert.deepEqual(verdict.value, {
       valid: true,
       issuanceId: issuance.id,
-      digitalSeal: {
-        issuanceId: issuance.id,
-        principalName: NAME,
-        kind: "driving_license",
-        purpose: "เปิดบัญชีธนาคาร",
-        recipient: "ธนาคารกรุงเทพ",
-        issuedAt: issuance.statement.issuedAt,
-        expiresAt: "2099-01-31T16:59:00.000Z",
-        vaultKeyId: vault.vaultKeyId,
-      },
+      vaultKeyId: vault.vaultKeyId,
+      digitalSeal,
       checks: [
         { name: "digital_seal_found", passed: true },
         { name: "digital_seal_valid", passed: true },
+        { name: "not_expired", passed: true },
+        { name: "issued_by_this_vault", passed: true },
         { name: "recorded", passed: true },
         { name: "not_revoked", passed: true },
-        { name: "not_expired", passed: true },
       ],
     });
+  });
+
+  test("anyone can check a scan of the paper with no vault", async () => {
+    const { issuance, outboxPath } = await certify({
+      recipient: "ธนาคารกรุงเทพ",
+    });
+    const verdict = await verifyOffline(offlinePorts)(
+      scannedQr(new Uint8Array(readFileSync(outboxPath))),
+    );
+    assert.equal(verdict.valid, true);
+    assert.deepEqual(
+      [verdict.digitalSeal?.purpose, verdict.vaultKeyId],
+      [issuance.statement.purpose, vault.vaultKeyId],
+    );
   });
 
   test("a finalized issuance cannot be finalized again", async () => {
@@ -634,7 +652,7 @@ suite("issuance and verification", () => {
     assert.deepEqual(content, new Uint8Array(readFileSync(outboxPath)));
     assert.equal(issuance.statement.recipient, "Bangkok Bank");
 
-    const downloaded = await trusted.client.download(issuance.id);
+    const downloaded = await trusted.client.exportIssuedPdf(issuance.id);
     assert.ok(downloaded.ok);
     assert.deepEqual(downloaded.value.content, content);
     grant(["deposit", "certify"]);
@@ -656,7 +674,11 @@ suite("issuance and verification", () => {
       err({ kind: "not_finalized" }),
     );
 
-    assert.equal(verifyOffline(offlinePorts)(file).valid, true);
+    assert.equal((await verifyOffline(offlinePorts)(file)).valid, true);
+    assert.equal(
+      (await verifyOffline(offlinePorts)(scannedQr(file))).valid,
+      true,
+    );
     assert.deepEqual(
       failedChecks(await verifyWithRegistry(ports.verification)(file)),
       ["not_revoked"],
@@ -676,7 +698,7 @@ suite("issuance and verification", () => {
     );
   });
 
-  test("a PDF from another vault is not this vault's", async () => {
+  test("a copy from another vault passes the checks from the file, and fails this vault's", async () => {
     const { outboxPath } = await certify();
     const file = new Uint8Array(readFileSync(outboxPath));
     const otherHome = mkdtempSync(join(tmpdir(), "paper-vault-"));
@@ -700,12 +722,14 @@ suite("issuance and verification", () => {
       "not_revoked",
     ]);
     assert.deepEqual(failedChecks(scanned), [
-      "digital_seal_valid",
+      "issued_by_this_vault",
       "recorded",
       "not_revoked",
-      "not_expired",
     ]);
-    assert.equal("digitalSeal" in scanned, false);
+    assert.deepEqual(
+      [verdict.vaultKeyId, scanned.vaultKeyId],
+      [vault.vaultKeyId, vault.vaultKeyId],
+    );
   });
 });
 

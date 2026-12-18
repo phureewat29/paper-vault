@@ -3,16 +3,18 @@ import { describe, test } from "node:test";
 import { PDFHexString } from "@cantoo/pdf-lib";
 import { encode } from "uqr";
 
-import { footerLines, footerOps, qrOf } from "../src/footer.ts";
-import { FOOTER_TOP } from "../src/layout.ts";
+import { footerLines, footerOps, footerTopOf, qrOf } from "../src/footer.ts";
 import { DIGITAL_SEAL, statement } from "./samples.ts";
 
-const opsOf = (digitalSeal = DIGITAL_SEAL) =>
+const opsOf = () =>
   footerOps(
     statement({ expiresAt: "2027-01-31T00:00:00.000Z" }),
-    digitalSeal,
+    qrOf(DIGITAL_SEAL),
     (text) => PDFHexString.fromText(text),
   ).map(String);
+
+const rectsOf = (ops: readonly string[]) =>
+  ops.filter((op) => op.endsWith(" re")).map((op) => op.split(" ").map(Number));
 
 describe("footer", () => {
   test("holds what a reader needs to verify, one field a line, and never a file name", () => {
@@ -29,28 +31,27 @@ describe("footer", () => {
     assert.equal(footerLines(statement()).at(-1), "Expires   none");
   });
 
-  test("puts the Digital seal's bytes in a version 2 QR code at error correction M", () => {
+  test("puts the Digital seal's bytes in the smallest QR code that holds them at error correction M", () => {
     const qr = qrOf(DIGITAL_SEAL);
-    assert.equal(qr.version, 2);
-    assert.equal(qr.size, 25);
+    assert.equal(qr.version, 13);
     assert.deepEqual(
       qr.data,
-      encode([...DIGITAL_SEAL], { ecc: "M", minVersion: 2, border: 0 }).data,
+      encode([...DIGITAL_SEAL], { ecc: "M", border: 0 }).data,
     );
+    assert.equal(qrOf(DIGITAL_SEAL.subarray(0, 150)).version, 8);
   });
 
   test("draws the QR code as filled vector rectangles, and no line", () => {
     const ops = opsOf();
-    assert.ok(ops.filter((op) => op.endsWith(" re")).length > 50);
+    assert.ok(rectsOf(ops).length > 50);
     assert.equal(ops.at(-1), "f");
     assert.equal(ops.includes("S"), false);
   });
 
-  test("makes the QR code as tall as the lines, from the first cap top to the last baseline", () => {
+  test("stands the QR code on the last line's baseline, 0.8 pt a module, its top the Footer's", () => {
     const ops = opsOf();
-    const rects = ops
-      .filter((op) => op.endsWith(" re"))
-      .map((op) => op.split(" ").map(Number));
+    const rects = rectsOf(ops);
+    const qr = qrOf(DIGITAL_SEAL);
     const qrTop = Math.max(
       ...rects.map(([, y = 0, , height = 0]) => y + height),
     );
@@ -62,8 +63,9 @@ describe("footer", () => {
         .map(Number) ?? [];
     const lastBaseline =
       firstBaseline + (footerLines(statement()).length - 1) * -5.6;
-    assert.ok(Math.abs(qrTop - firstBaseline - 0.73 * 4.5) < 1e-6);
     assert.ok(Math.abs(qrBottom - lastBaseline) < 1e-6);
-    assert.ok(qrTop < FOOTER_TOP, String(qrTop));
+    assert.ok(Math.abs(qrTop - qrBottom - qr.size * 0.8) < 1e-6);
+    assert.ok(Math.abs(qrTop - footerTopOf(qr)) < 1e-6);
+    assert.ok(qrTop > firstBaseline + 0.73 * 4.5);
   });
 });

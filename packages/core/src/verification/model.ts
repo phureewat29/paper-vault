@@ -1,7 +1,6 @@
 import type {
   CheckName,
   DigitalSeal,
-  DigitalSealMessage,
   EmbeddedProof,
   Hash,
   Instant,
@@ -39,19 +38,19 @@ export type RegistryFacts = {
         readonly issuanceId: string | undefined;
       }
     | undefined;
-  readonly now: Instant;
 };
 
-/** The Digital seal a photo or scan of a printed copy shows, with what the Registry holds about the Issuance it names. */
+/** The Digital seal a photo or scan of a printed copy shows, checked against the key it carries. */
 export type PaperFacts = {
-  readonly seal: DigitalSeal;
-  readonly issuance:
-    | { readonly message: DigitalSealMessage; readonly revoked: boolean }
-    | undefined;
-  /** The seal's MAC is the vault's over the message the Registry holds. */
-  readonly sealVerifies: boolean;
+  readonly digitalSeal: DigitalSeal;
+  readonly digitalSealVerifies: boolean;
   readonly vaultKeyId: KeyId;
-  readonly now: Instant;
+};
+
+/** What the Registry holds about the Issuance a Digital seal names. */
+export type PaperRegistryFacts = {
+  readonly vaultKey: PublicKey;
+  readonly issuance: { readonly revoked: boolean } | undefined;
 };
 
 export type Passes<Name extends CheckName> = Readonly<Record<Name, boolean>>;

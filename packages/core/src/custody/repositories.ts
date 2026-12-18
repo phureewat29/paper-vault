@@ -7,7 +7,7 @@ import {
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core";
-import { groupBy } from "es-toolkit";
+import { groupBy, invariant } from "es-toolkit";
 
 import type {
   Format,
@@ -163,12 +163,19 @@ export const sourceDocumentStore = (db: Db): SourceDocumentStore => ({
     db.insert(sourceDocuments).values(document).run();
     db.insert(sourceFiles)
       .values(
-        files.map((file, position) => ({
-          ...file,
-          sourceDocumentId: document.id,
-          position,
-          sealed: Buffer.from(sealed[position] ?? []),
-        })),
+        files.map((file, position) => {
+          const ciphertext = sealed[position];
+          invariant(
+            ciphertext !== undefined,
+            `${document.id} has no ciphertext for file ${String(position)}`,
+          );
+          return {
+            ...file,
+            sourceDocumentId: document.id,
+            position,
+            sealed: Buffer.from(ciphertext),
+          };
+        }),
       )
       .run();
   },

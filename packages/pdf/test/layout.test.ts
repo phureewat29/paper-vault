@@ -4,7 +4,7 @@ import { describe, test } from "node:test";
 import type { Matrix, Orientation, Original } from "../src/layout.ts";
 import {
   certificationArea,
-  CONTENT,
+  contentAbove,
   copyMatrices,
   copySize,
   orientationOfRotation,
@@ -14,6 +14,9 @@ import {
 } from "../src/layout.ts";
 
 type Point = readonly [number, number];
+
+// Above a Footer whose QR code, version 13, stands 55.2 pt tall.
+const CONTENT = contentAbove(73.2);
 
 /** A point through `cm` operators written in this order: the last one written acts first. */
 const through = (matrices: readonly Matrix[], point: Point): Point =>
@@ -95,33 +98,36 @@ const near = (actual: number, expected: number) =>
 
 describe("copySize", () => {
   test("keeps an original that fits at its real size", () => {
-    const copy = copySize(CARD);
+    const copy = copySize(CARD, CONTENT);
     near(copy.width, (85.6 * 72) / 25.4);
     near(copy.height, (53.98 * 72) / 25.4);
-    assert.deepEqual(copySize(page(300, 400)), { width: 300, height: 400 });
+    assert.deepEqual(copySize(page(300, 400), CONTENT), {
+      width: 300,
+      height: 400,
+    });
   });
 
   test("reduces an original larger than the content area until it fits", () => {
-    const deed = copySize(side(240, 360));
+    const deed = copySize(side(240, 360), CONTENT);
     near(deed.height, CONTENT.height);
     near(deed.width / deed.height, 240 / 360);
-    const sheet = copySize(page(595.28, 841.89));
+    const sheet = copySize(page(595.28, 841.89), CONTENT);
     assert.ok(sheet.width <= CONTENT.width && sheet.height <= CONTENT.height);
     near(sheet.width / sheet.height, 595.28 / 841.89);
   });
 
   test("fills the content area with an original of unknown size", () => {
-    assert.deepEqual(copySize(scan(1000, 500)), {
+    assert.deepEqual(copySize(scan(1000, 500), CONTENT), {
       width: CONTENT.width,
       height: CONTENT.width / 2,
     });
-    near(copySize(scan(30, 50)).height, CONTENT.height);
+    near(copySize(scan(30, 50), CONTENT).height, CONTENT.height);
   });
 });
 
 describe("sheetsOf", () => {
   test("puts the two sides of a card on one sheet, front above back", () => {
-    const [sheet, ...more] = sheetsOf([CARD, CARD]);
+    const [sheet, ...more] = sheetsOf([CARD, CARD], CONTENT);
     assert.equal(more.length, 0);
     const [front, back] = sheet ?? [];
     assert.ok(front && back);
@@ -137,14 +143,14 @@ describe("sheetsOf", () => {
   });
 
   test("sets one small original a third of the way down the sheet", () => {
-    const [[copy] = []] = sheetsOf([CARD]);
+    const [[copy] = []] = sheetsOf([CARD], CONTENT);
     assert.ok(copy);
     near(copy.box.y + copy.box.height / 2, top - CONTENT.height / 3);
   });
 
   test("hangs a tall stack from the top of the content area", () => {
     const pages = [side(175, 115), side(175, 115)];
-    const [sheet, ...more] = sheetsOf(pages);
+    const [sheet, ...more] = sheetsOf(pages, CONTENT);
     assert.equal(more.length, 0);
     const [first, second] = sheet ?? [];
     assert.ok(first && second);
@@ -155,17 +161,22 @@ describe("sheetsOf", () => {
   test("gives a Side that does not fit under the last a sheet of its own", () => {
     const deed = side(240, 360);
     assert.deepEqual(
-      sheetsOf([deed, deed]).map((sheet) => sheet.length),
+      sheetsOf([deed, deed], CONTENT).map((sheet) => sheet.length),
       [1, 1],
     );
     assert.deepEqual(
-      sheetsOf([CARD, CARD, CARD, CARD, CARD]).map((sheet) => sheet.length),
+      sheetsOf([CARD, CARD, CARD, CARD, CARD], CONTENT).map(
+        (sheet) => sheet.length,
+      ),
       [4, 1],
     );
   });
 
   test("gives every page of a scan a sheet to itself", () => {
-    const sheets = sheetsOf([page(300, 200), page(300, 200), CARD, CARD]);
+    const sheets = sheetsOf(
+      [page(300, 200), page(300, 200), CARD, CARD],
+      CONTENT,
+    );
     assert.deepEqual(
       sheets.map((sheet) => sheet.length),
       [1, 1, 2],
@@ -173,7 +184,7 @@ describe("sheetsOf", () => {
   });
 
   test("fits a copy as large as the content area to it, centred across", () => {
-    const [[copy] = []] = sheetsOf([scan(210, 297)]);
+    const [[copy] = []] = sheetsOf([scan(210, 297)], CONTENT);
     assert.ok(copy);
     near(
       Math.max(
@@ -191,7 +202,7 @@ describe("sheetsOf", () => {
 
   test("keeps every copy inside the content area, in the order given", () => {
     const originals = [CARD, side(240, 360), scan(4000, 3000), page(842, 595)];
-    const placed = sheetsOf(originals).flat();
+    const placed = sheetsOf(originals, CONTENT).flat();
     assert.deepEqual(
       placed.map((copy) => copy.original),
       originals,
@@ -205,16 +216,16 @@ describe("sheetsOf", () => {
 });
 
 describe("certificationArea", () => {
-  const [[card] = []] = sheetsOf([CARD]);
-  const [[passport] = []] = sheetsOf([side(125, 88)]);
+  const [[card] = []] = sheetsOf([CARD], CONTENT);
+  const [[passport] = []] = sheetsOf([side(125, 88)], CONTENT);
   assert.ok(card && passport);
 
   test("is the copies themselves when none shows a face", () => {
-    assert.deepEqual(certificationArea(card.box, undefined), card.box);
+    assert.deepEqual(certificationArea(card.box, undefined, CONTENT), card.box);
   });
 
   test("crosses the part away from a face on the right and runs out over the paper on the left", () => {
-    const area = certificationArea(card.box, "right");
+    const area = certificationArea(card.box, "right", CONTENT);
     assert.ok(area.x < card.box.x && area.x >= CONTENT.x);
     near(area.x + area.width, card.box.x + card.box.width * 0.55);
     assert.equal(area.y, card.box.y);
@@ -222,7 +233,7 @@ describe("certificationArea", () => {
   });
 
   test("mirrors that for a face on the left, and stops at the content area", () => {
-    const area = certificationArea(passport.box, "left");
+    const area = certificationArea(passport.box, "left", CONTENT);
     near(area.x, passport.box.x + passport.box.width * 0.45);
     near(area.x + area.width, CONTENT.x + CONTENT.width);
   });
@@ -249,7 +260,11 @@ describe("tiltedOnto", () => {
   ];
 
   test("tilts the overlay upward to the right and centres it on the copy", () => {
-    const [a, b, c, d, e, f] = tiltedOnto({ width: 100, height: 40 }, box);
+    const [a, b, c, d, e, f] = tiltedOnto(
+      { width: 100, height: 40 },
+      box,
+      CONTENT,
+    );
     assert.ok(b > 0 && c < 0, "turned anticlockwise");
     assert.equal(a, d);
     assert.deepEqual([e, f], [120, 210]);
@@ -259,7 +274,7 @@ describe("tiltedOnto", () => {
 
   test("shrinks an overlay too big for the page into the content area", () => {
     const block = { width: 2000, height: 900 };
-    const matrix = tiltedOnto(block, CONTENT);
+    const matrix = tiltedOnto(block, CONTENT, CONTENT);
     corners(block.width, block.height)
       .map((corner) => through([matrix], corner))
       .forEach(([x, y]) => {
@@ -275,8 +290,8 @@ describe("tiltedOnto", () => {
   test("narrows the overlay to the area it lies on, and no further than stays readable", () => {
     const block = { width: 400, height: 200 };
     const tilted = 400 * 0.951057 + 200 * 0.309017;
-    const [wide] = tiltedOnto(block, { ...box, width: 300 });
-    const [narrow] = tiltedOnto(block, box);
+    const [wide] = tiltedOnto(block, { ...box, width: 300 }, CONTENT);
+    const [narrow] = tiltedOnto(block, box, CONTENT);
     near(wide / 0.951057, 300 / tilted);
     near(narrow / 0.951057, 200 / tilted);
   });
@@ -285,7 +300,7 @@ describe("tiltedOnto", () => {
     const block = { width: 300, height: 100 };
     const corner = { x: CONTENT.x, y: top - 10, width: 10, height: 10 };
     corners(block.width, block.height)
-      .map((point) => through([tiltedOnto(block, corner)], point))
+      .map((point) => through([tiltedOnto(block, corner, CONTENT)], point))
       .forEach(([x, y]) => {
         assert.ok(x >= CONTENT.x - 1e-9 && y <= top + 1e-9);
       });

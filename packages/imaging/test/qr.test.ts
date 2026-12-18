@@ -20,8 +20,8 @@ await prepareZXingModule({
   fireImmediately: true,
 });
 
-// As long as a Digital seal, 26 bytes: version 2.
-const SEAL = Uint8Array.from({ length: 26 }, (_, at) => (at * 37 + 11) % 256);
+// As long as a Digital seal with a Thai name, purpose and recipient: 323 bytes, version 13.
+const SEAL = Uint8Array.from({ length: 323 }, (_, at) => (at * 37 + 11) % 256);
 const PAGE = { width: 2480, height: 3508 };
 const DOTS_PER_MM = 300 / 25.4;
 

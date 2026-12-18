@@ -1,8 +1,7 @@
 import { z } from "zod";
 
 const HEX_64 = /^[0-9a-f]{64}$/;
-// base64url without padding: 8 bytes are 11 characters, 32 bytes 43, 64 bytes 86.
-const BASE64URL_8 = /^[A-Za-z0-9_-]{11}$/;
+// base64url without padding: 32 bytes are 43 characters, 64 bytes 86.
 const BASE64URL_32 = /^[A-Za-z0-9_-]{43}$/;
 const BASE64URL_64 = /^[A-Za-z0-9_-]{86}$/;
 
@@ -36,11 +35,11 @@ export const RequestSignature = z
   .brand<"RequestSignature">();
 export type RequestSignature = z.infer<typeof RequestSignature>;
 
-export const DigitalSealMac = z
+export const DigitalSealSignature = z
   .string()
-  .regex(BASE64URL_8)
-  .brand<"DigitalSealMac">();
-export type DigitalSealMac = z.infer<typeof DigitalSealMac>;
+  .regex(BASE64URL_64)
+  .brand<"DigitalSealSignature">();
+export type DigitalSealSignature = z.infer<typeof DigitalSealSignature>;
 
 /** ISO 8601 in UTC with milliseconds, so two instants compare as strings. */
 export const Instant = z

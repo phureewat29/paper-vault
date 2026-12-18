@@ -60,16 +60,11 @@ const blackOnWhite = (mask: Mask, box: Box) => {
 };
 
 /**
- * Traces the ink of a photo into filled outlines with VTracer. `cutout`
- * keeps the holes of loops as subpaths of their shape, so the outlines never
- * overlap and fill the same under either fill rule.
+ * Outlines the ink with VTracer. `cutout` keeps the holes of loops as
+ * subpaths of their shape, so the outlines never overlap and fill the same
+ * under either fill rule.
  */
-export const trace = async (photo: Uint8Array): Promise<Trace> => {
-  const raster = await decode(photo, LONG_EDGE);
-  if (raster === undefined) return { condition: "unreadable" };
-  const mask = inkOf(raster);
-  const box = boxOf(mask);
-  if (box === undefined) return { condition: "no_ink" };
+const outlined = (mask: Mask, box: Box): Trace => {
   const { rgba, width, height } = blackOnWhite(mask, box);
   const svg = convertPixels(rgba, width, height, {
     clustering: "bw",
@@ -81,4 +76,16 @@ export const trace = async (photo: Uint8Array): Promise<Trace> => {
   return svg.includes("<path")
     ? { condition: "traced", svg }
     : { condition: "no_ink" };
+};
+
+const traced = (mask: Mask): Trace => {
+  const box = boxOf(mask);
+  return box === undefined ? { condition: "no_ink" } : outlined(mask, box);
+};
+
+export const trace = async (photo: Uint8Array): Promise<Trace> => {
+  const raster = await decode(photo, LONG_EDGE);
+  return raster === undefined
+    ? { condition: "unreadable" }
+    : traced(inkOf(raster));
 };

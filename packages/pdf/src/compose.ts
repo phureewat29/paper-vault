@@ -16,6 +16,7 @@ import * as fontkit from "fontkit";
 import type { Format, Ink, StatementDraft } from "@paper-vault/validators";
 
 import type {
+  Box,
   Matrix,
   Orientation,
   Original,
@@ -24,12 +25,13 @@ import type {
 } from "./layout.ts";
 import type { Overlay } from "./overlay.ts";
 import { exifOrientation } from "./exif.ts";
-import { FOOTER_BOX, footerOps, jetBrainsMono, MONO } from "./footer.ts";
+import { footerOps, footerTopOf, jetBrainsMono, MONO, qrOf } from "./footer.ts";
 import { sarabun } from "./glyphs.ts";
 import {
   A4,
   around,
   certificationArea,
+  contentAbove,
   copyMatrices,
   orientationOfRotation,
   pointsOf,
@@ -63,7 +65,7 @@ export type CertifiedCopy = {
   readonly digitalSeal: Uint8Array;
 };
 
-export type Body = { readonly bytes: Uint8Array; readonly pageCount: number };
+type Body = { readonly bytes: Uint8Array; readonly pageCount: number };
 
 /** A page or image of the source, embedded as an XObject. */
 type SourcePage = Original & {
@@ -174,6 +176,7 @@ const copyName = (index: number): string => `Copy${index + 1}`;
 const sheetOps = (
   copies: readonly Placed<SourcePage>[],
   overlay: Overlay,
+  content: Box,
 ): readonly PDFOperator[] => [
   ...copies.flatMap(({ original, box }, index) => [
     pushGraphicsState(),
@@ -190,7 +193,9 @@ const sheetOps = (
       certificationArea(
         around(copies.map((copy) => copy.box)),
         copies.find((copy) => copy.original.portrait)?.original.portrait,
+        content,
       ),
+      content,
     ),
   ),
   drawObject(XOBJECTS.overlay),
@@ -253,21 +258,20 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
   );
   doc.registerFontkit(fontkit);
   const mono = await doc.embedFont(await jetBrainsMono(), { subset: true });
+  const qr = qrOf(copy.digitalSeal);
+  const footerTop = footerTopOf(qr);
+  const content = contentAbove(footerTop);
   const footerRef = doc.context.register(
     doc.context.formXObject(
-      [
-        ...footerOps(statement, copy.digitalSeal, (text) =>
-          mono.encodeText(text),
-        ),
-      ],
+      [...footerOps(statement, qr, (text) => mono.encodeText(text))],
       {
-        BBox: [...FOOTER_BOX],
+        BBox: [0, 0, A4.width, footerTop],
         Resources: { Font: { [MONO]: mono.ref } },
       },
     ),
   );
 
-  const sheets = sheetsOf(sources);
+  const sheets = sheetsOf(sources, content);
   sheets.forEach((copies) => {
     const page = doc.addPage([A4.width, A4.height]);
     copies.forEach(({ original }, index) => {
@@ -275,7 +279,7 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
     });
     page.node.setXObject(PDFName.of(XOBJECTS.overlay), overlayRef);
     page.node.setXObject(PDFName.of(XOBJECTS.footer), footerRef);
-    page.pushOperators(...sheetOps(copies, overlay));
+    page.pushOperators(...sheetOps(copies, overlay, content));
   });
 
   const issued = new Date(statement.issuedAt);

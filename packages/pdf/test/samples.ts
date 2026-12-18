@@ -6,11 +6,11 @@ import { Statement } from "@paper-vault/validators";
 
 import type { CertifiedCopy, SourceFile } from "../src/index.ts";
 
-type Rgb = readonly [number, number, number];
-type Rgba = readonly [number, number, number, number];
+type Pixel = readonly [number, number, number];
+type TranslucentPixel = readonly [number, number, number, number];
 
-/** A Digital seal's 26 bytes: `PV`, an issuance id and a MAC. */
-export const DIGITAL_SEAL = Uint8Array.from({ length: 26 }, (_, at) =>
+/** As long as a Digital seal with a Thai name, purpose and recipient: 323 bytes, a QR code of version 13. */
+export const DIGITAL_SEAL = Uint8Array.from({ length: 323 }, (_, at) =>
   at < 2 ? ([0x50, 0x56][at] ?? 0) : (at * 37) % 256,
 );
 
@@ -92,7 +92,7 @@ const chunk = (type: string, data: Uint8Array): Uint8Array => {
 export const png = (
   width: number,
   height: number,
-  pixel: (x: number, y: number) => Rgb | Rgba,
+  pixel: (x: number, y: number) => Pixel | TranslucentPixel,
 ): Uint8Array => {
   const colorType = pixel(0, 0).length === 4 ? 6 : 2;
   const rows = Array.from({ length: height }, (_, y) =>
@@ -129,12 +129,12 @@ const inside = (
  */
 export const cardPixel =
   (width: number, height: number) =>
-  (x: number, y: number): Rgb => {
+  (x: number, y: number): Pixel => {
     const u = x / width;
     const v = y / height;
     const areas: readonly (readonly [
       readonly [number, number, number, number],
-      Rgb,
+      Pixel,
     ])[] = [
       [
         [0.02, 0.03, 0.1, 0.16],

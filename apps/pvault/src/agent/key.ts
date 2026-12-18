@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, resolve } from "node:path";
 import { attempt } from "es-toolkit";
 import { z } from "zod";
 
@@ -27,21 +27,23 @@ const writeNewKey = (path: string): AgentKeyCreated => {
   writeFileSync(
     path,
     `${JSON.stringify({ privateKey, publicKey, keyId }, null, 2)}\n`,
-    { mode: 0o600 },
+    { mode: 0o600, flag: "wx" },
   );
   return { publicKey, keyId, path };
 };
 
-/** Prints only the public half: the Operator needs no more (A1). */
+/** Prints only the public half: the Operator needs no more (A1). A key file that appears after the check fails the write, so none is overwritten. */
 export const createAgentKey = (
-  path: string,
+  given: string,
 ): Result<
   AgentKeyCreated,
-  { readonly kind: "key_file_exists"; readonly path: string }
-> =>
-  existsSync(path)
-    ? err({ kind: "key_file_exists", path })
+  { readonly kind: "agent_key_exists"; readonly path: string }
+> => {
+  const path = resolve(given);
+  return existsSync(path)
+    ? err({ kind: "agent_key_exists", path })
     : ok(writeNewKey(path));
+};
 
 export type AgentKeyFailure =
   | { readonly kind: "agent_key_not_found"; readonly path: string }

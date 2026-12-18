@@ -1,18 +1,24 @@
 import type {
   Check,
   CheckName,
-  DigitalSealView,
   EmbeddedProof,
+  Instant,
   Verdict,
 } from "@paper-vault/validators";
 import {
   OFFLINE_CHECKS,
+  PAPER_CHECKS,
+  PAPER_REGISTRY_CHECKS,
   REGISTRY_CHECKS,
-  SEAL_CHECKS,
-  SEAL_REGISTRY_CHECKS,
 } from "@paper-vault/validators";
 
-import type { FileFacts, PaperFacts, Passes, RegistryFacts } from "./model.ts";
+import type {
+  FileFacts,
+  PaperFacts,
+  PaperRegistryFacts,
+  Passes,
+  RegistryFacts,
+} from "./model.ts";
 
 const checksOf = <Name extends CheckName>(
   names: readonly Name[],
@@ -20,8 +26,23 @@ const checksOf = <Name extends CheckName>(
 ): readonly Check[] =>
   names.map((name) => ({ name, passed: passes?.[name] ?? false }));
 
+const notExpired = (expiresAt: Instant | undefined, now: Instant): boolean =>
+  expiresAt === undefined || now < expiresAt;
+
+/** The vault key that countersigned is the one the Statement names. */
+const countersigned = (facts: FileFacts): boolean =>
+  facts.countersignatureVerifies &&
+  facts.vaultKeyId === facts.embedded.statement.vaultKeyId;
+
+// PDF 1.7, 7.5.2: the header may sit anywhere in the first 1024 bytes.
+export const isPdf = (file: Uint8Array): boolean =>
+  String.fromCharCode(...file.subarray(0, 1024)).includes("%PDF-");
+
 /** A file whose proof cannot be read fails every Check. */
-export const offlineChecks = (facts: FileFacts | undefined): readonly Check[] =>
+export const offlineChecks = (
+  facts: FileFacts | undefined,
+  now: Instant,
+): readonly Check[] =>
   checksOf(
     OFFLINE_CHECKS,
     facts && {
@@ -32,9 +53,8 @@ export const offlineChecks = (facts: FileFacts | undefined): readonly Check[] =>
       attestation_valid:
         facts.attestationVerifies &&
         facts.signerKeyId === facts.embedded.statement.signerKeyId,
-      countersignature_valid:
-        facts.countersignatureVerifies &&
-        facts.vaultKeyId === facts.embedded.statement.vaultKeyId,
+      countersignature_valid: countersigned(facts),
+      not_expired: notExpired(facts.embedded.statement.expiresAt, now),
     },
   );
 
@@ -57,8 +77,6 @@ const registryPasses = (
       anchorEntry.type === "IssuanceFinalized" &&
       anchorEntry.issuanceId === statement.issuanceId,
     not_revoked: issuance?.revoked === false,
-    not_expired:
-      statement.expiresAt === undefined || registry.now < statement.expiresAt,
   };
 };
 
@@ -72,56 +90,69 @@ export const registryChecks = (
     embedded && registry && registryPasses(embedded, registry),
   );
 
-/** A photo or scan with no Digital seal fails every Check, and so does a seal that names no Issuance of this vault. */
-export const paperChecks = (facts: PaperFacts | undefined): readonly Check[] =>
+/** A photo or scan with no Digital seal fails every Check. */
+export const paperChecks = (
+  facts: PaperFacts | undefined,
+  now: Instant,
+): readonly Check[] =>
   checksOf(
-    [...SEAL_CHECKS, ...SEAL_REGISTRY_CHECKS],
+    PAPER_CHECKS,
     facts && {
       digital_seal_found: true,
-      digital_seal_valid: facts.sealVerifies,
-      recorded: facts.issuance !== undefined,
-      not_revoked: facts.issuance?.revoked === false,
-      not_expired:
-        facts.issuance !== undefined &&
-        (facts.issuance.message.expiresAt === undefined ||
-          facts.now < facts.issuance.message.expiresAt),
+      digital_seal_valid: facts.digitalSealVerifies,
+      not_expired: notExpired(facts.digitalSeal.message.expiresAt, now),
     },
+  );
+
+export const paperRegistryChecks = (
+  facts: PaperFacts | undefined,
+  registry: PaperRegistryFacts | undefined,
+): readonly Check[] =>
+  checksOf(
+    PAPER_REGISTRY_CHECKS,
+    facts &&
+      registry && {
+        issued_by_this_vault: facts.digitalSeal.vaultKey === registry.vaultKey,
+        recorded: registry.issuance !== undefined,
+        not_revoked: registry.issuance?.revoked === false,
+      },
   );
 
 const valid = (checks: readonly Check[]): boolean =>
   checks.every((check) => check.passed);
 
-/** The Verdict names the Issuance the file's proof names, so a Verifier can tell which copy it holds. */
+/** The Verdict names the Issuance the file's proof names, and the vault key that countersigned it, so a Verifier can tell which copy it holds and whose. */
 export const verdictOf = (
   checks: readonly Check[],
-  embedded: EmbeddedProof | undefined,
+  facts: FileFacts | undefined,
 ): Verdict => ({
   valid: valid(checks),
-  ...(embedded === undefined
+  ...(facts === undefined
     ? {}
-    : { issuanceId: embedded.statement.issuanceId }),
+    : { issuanceId: facts.embedded.statement.issuanceId }),
+  ...(facts !== undefined && countersigned(facts)
+    ? { vaultKeyId: facts.vaultKeyId }
+    : {}),
   checks: [...checks],
 });
 
-/** What a seal that verifies vouches for: only then is the vault's record the paper's. */
-const vouchedFor = (facts: PaperFacts): DigitalSealView | undefined =>
-  facts.sealVerifies
-    ? facts.issuance && {
-        ...facts.issuance.message,
-        vaultKeyId: facts.vaultKeyId,
-      }
-    : undefined;
-
-/** The Verdict on a paper copy also says what its Digital seal vouches for, for the Verifier to hold against the paper. */
+/** The Verdict on a paper copy also says what its Digital seal vouches for, when its signature verifies, for the Verifier to hold against the paper. */
 export const paperVerdictOf = (
   checks: readonly Check[],
   facts: PaperFacts | undefined,
 ): Verdict => {
-  const digitalSeal = facts && vouchedFor(facts);
+  const signed = facts?.digitalSealVerifies === true ? facts : undefined;
   return {
     valid: valid(checks),
-    ...(facts === undefined ? {} : { issuanceId: facts.seal.issuanceId }),
-    ...(digitalSeal === undefined ? {} : { digitalSeal }),
+    ...(facts === undefined
+      ? {}
+      : { issuanceId: facts.digitalSeal.message.issuanceId }),
+    ...(signed === undefined
+      ? {}
+      : {
+          vaultKeyId: signed.vaultKeyId,
+          digitalSeal: signed.digitalSeal.message,
+        }),
     checks: [...checks],
   };
 };

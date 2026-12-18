@@ -2,9 +2,9 @@ import { accessRouter } from "./router/access.ts";
 import { custodyRouter } from "./router/custody.ts";
 import { issuanceRouter } from "./router/issuance.ts";
 import { verificationRouter } from "./router/verification.ts";
-import { createTRPCRouter } from "./trpc.ts";
+import { router } from "./trpc.ts";
 
-export const appRouter = createTRPCRouter({
+export const appRouter = router({
   access: accessRouter,
   custody: custodyRouter,
   issuance: issuanceRouter,

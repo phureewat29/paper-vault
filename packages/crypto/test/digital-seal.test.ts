@@ -7,6 +7,7 @@ import { DigitalSealMessage as Message } from "@paper-vault/validators";
 import {
   digitalSealOf,
   generateKeyPair,
+  publicKeyOf,
   readDigitalSeal,
   verifyDigitalSeal,
 } from "../src/index.ts";
@@ -29,51 +30,46 @@ const read = (bytes: Uint8Array) => {
   return seal;
 };
 
-test("a Digital seal is 26 bytes whatever the message says, and names its Issuance", () => {
-  const long = {
-    ...MESSAGE,
-    purpose: "ก".repeat(200),
-    recipient: "ข".repeat(200),
-  };
-  assert.equal(digitalSealOf(MESSAGE, vault.privateKey).length, 26);
-  assert.equal(digitalSealOf(long, vault.privateKey).length, 26);
+test("a Digital seal carries the message and the vault's public key, so it reads back whole", () => {
+  const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
+  assert.deepEqual(seal.message, MESSAGE);
+  assert.equal(seal.vaultKey, publicKeyOf(vault.privateKey));
+});
+
+test("it reads back without a recipient or an expiry", () => {
+  const { recipient: _recipient, expiresAt: _expiresAt, ...bare } = MESSAGE;
+  assert.deepEqual(read(digitalSealOf(bare, vault.privateKey)).message, bare);
+});
+
+test("its signature verifies under the key it carries, with nothing from the vault", () => {
   assert.equal(
-    read(digitalSealOf(MESSAGE, vault.privateKey)).issuanceId,
-    MESSAGE.issuanceId,
+    verifyDigitalSeal(read(digitalSealOf(MESSAGE, vault.privateKey))),
+    true,
   );
 });
 
-test("its MAC checks over the vault's message, under the vault's key", () => {
+test("it fails once any word, the key or the signature changes", () => {
   const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
-  assert.equal(verifyDigitalSeal(MESSAGE, seal, vault.privateKey), true);
+  const other = read(digitalSealOf(MESSAGE, generateKeyPair().privateKey));
+  [
+    { ...seal, message: { ...MESSAGE, recipient: "Kasikornbank" } },
+    { ...seal, message: { ...MESSAGE, expiresAt: undefined } },
+    { ...seal, vaultKey: other.vaultKey },
+    { ...seal, signature: other.signature },
+  ].forEach((changed) => assert.equal(verifyDigitalSeal(changed), false));
 });
 
-test("it fails over any other message, under any other key, or for another Issuance", () => {
-  const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
-  assert.equal(
-    verifyDigitalSeal(
-      { ...MESSAGE, recipient: "Kasikornbank" },
-      seal,
-      vault.privateKey,
+test("a byte changed in the QR code's words fails the signature", () => {
+  const bytes = digitalSealOf(MESSAGE, vault.privateKey);
+  // The purpose's last byte comes before the recipient's 2-byte length, its text and the 64-byte signature.
+  const recipient = new TextEncoder().encode(MESSAGE.recipient).length;
+  const purposeByte = bytes.length - 64 - recipient - 2 - 1;
+  const changed = read(
+    Uint8Array.from(bytes, (byte, at) =>
+      at === purposeByte ? byte ^ 1 : byte,
     ),
-    false,
   );
-  assert.equal(
-    verifyDigitalSeal(MESSAGE, seal, generateKeyPair().privateKey),
-    false,
-  );
-  const other = Message.parse({
-    ...MESSAGE,
-    issuanceId: `iss_${"cd".repeat(16)}`,
-  });
-  assert.equal(
-    verifyDigitalSeal(
-      other,
-      { ...seal, issuanceId: other.issuanceId },
-      vault.privateKey,
-    ),
-    false,
-  );
+  assert.equal(verifyDigitalSeal(changed), false);
 });
 
 test("bytes that hold no seal read as none", () => {
@@ -81,9 +77,9 @@ test("bytes that hold no seal read as none", () => {
   [
     new Uint8Array(),
     new TextEncoder().encode("https://example.com"),
-    bytes.subarray(0, 25),
+    bytes.subarray(0, bytes.length - 1),
     Uint8Array.from([...bytes, 0]),
-    Uint8Array.from(bytes, (byte, at) => (at === 1 ? 0x57 : byte)),
     Uint8Array.from(bytes, (byte, at) => (at === 0 ? 0x51 : byte)),
+    Uint8Array.from(bytes, (byte, at) => (at === 62 ? 200 : byte)),
   ].forEach((other) => assert.equal(readDigitalSeal(other), undefined));
 });

@@ -14,7 +14,7 @@ import { filledOps, sarabun, shape } from "./glyphs.ts";
 import { round } from "./layout.ts";
 
 /** Red, green and blue, each from 0 to 1. */
-export type Ink = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 
 export type Typesetter = {
   /** The width of `text` at `size` points. */
@@ -26,7 +26,7 @@ export type Typesetter = {
     size: number,
     x: number,
     y: number,
-    ink?: Ink,
+    colour?: Rgb,
   ) => void;
 };
 

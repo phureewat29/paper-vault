@@ -4,35 +4,32 @@ import { match } from "@paper-vault/core/result";
 import {
   HandwrittenSignatureChoice,
   IssuanceId,
-  Label,
-  MAX_SIDES,
   OverlayLine,
-  PrincipalId,
   Purpose,
   Recipient,
   SourceDocumentId,
-  SourceDocumentKind,
-  textLine,
 } from "@paper-vault/validators";
 
 import type { Command, Outcome } from "../outcome.ts";
 import type { AgentOperations } from "./operations.ts";
 import { env } from "../../env.ts";
 import {
-  checked,
   command,
+  DepositArgs,
   done,
   failed,
+  FilePath,
+  judged,
+  None,
+  OfPrincipal,
   outcomeOf,
+  Reason,
   strings,
 } from "../outcome.ts";
 import { DateTime } from "./date-time.ts";
 import { createAgentKey } from "./key.ts";
 import { serveMcp } from "./mcp/server.ts";
 import { connectAgent } from "./operations.ts";
-
-const None = z.object({});
-const OfPrincipal = z.object({ principal: PrincipalId });
 
 const asAgent = async (
   run: (agent: AgentOperations) => Promise<Outcome>,
@@ -59,24 +56,21 @@ export const agentCommands: Readonly<Record<string, Command>> = {
     strings("principal"),
     OfPrincipal,
     ({ principal }) =>
-      asAgent(async (agent) => outcomeOf(await agent.listDocuments(principal))),
+      asAgent(async (agent) =>
+        outcomeOf(await agent.listSourceDocuments(principal)),
+      ),
   ),
   "remote signatures": command(
     strings("principal"),
     OfPrincipal,
     ({ principal }) =>
       asAgent(async (agent) =>
-        outcomeOf(await agent.listSignatures(principal)),
+        outcomeOf(await agent.listHandwrittenSignatures(principal)),
       ),
   ),
   "remote deposit": command(
     strings("principal", "kind", "label"),
-    z.object({
-      principal: PrincipalId,
-      kind: SourceDocumentKind,
-      label: Label,
-      _: z.array(z.string()).min(1).max(MAX_SIDES),
-    }),
+    DepositArgs,
     ({ principal, kind, label, _: paths }) =>
       asAgent(async (agent) =>
         outcomeOf(
@@ -135,7 +129,7 @@ export const agentCommands: Readonly<Record<string, Command>> = {
   ),
   "remote revoke": command(
     strings("reason"),
-    z.object({ _: z.tuple([IssuanceId]), reason: textLine(500) }),
+    z.object({ _: z.tuple([IssuanceId]), reason: Reason }),
     ({ _: [issuanceId], reason }) =>
       asAgent(async (agent) =>
         outcomeOf(await agent.revoke({ issuanceId, reason })),
@@ -153,13 +147,10 @@ export const agentCommands: Readonly<Record<string, Command>> = {
   ),
   "remote verify": command(
     {},
-    z.object({ _: z.tuple([z.string()]) }),
+    z.object({ _: z.tuple([FilePath]) }),
     ({ _: [path] }) =>
       asAgent(async (agent) =>
-        match(await agent.verifyFile(path), {
-          ok: (verdict) => checked(verdict, verdict.valid),
-          err: failed,
-        }),
+        match(await agent.verifyFile(path), { ok: judged, err: failed }),
       ),
   ),
   "remote mcp": command(

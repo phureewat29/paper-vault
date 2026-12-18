@@ -43,7 +43,7 @@ const Settings = z.strictObject({
       (lines) => lines.some((line) => !OPTIONAL_SLOT.test(line)),
       "One line must hold neither {recipient} nor {expiresAt}",
     ),
-  /** The zone the caption's date is written in. */
+  /** The zone the copy's dates are written in: the Caption's, and the expiry in the default certification. */
   timeZone: z.string().refine(isTimeZone, "Not an IANA time zone"),
 });
 export type Settings = z.infer<typeof Settings>;

@@ -6,7 +6,7 @@ import {
   agentSide,
   domainFiles,
   outsideTheRoot,
-  restrictEnvAccess,
+  settingsFromEnv,
 } from "./lint/boundaries.ts";
 
 export default defineConfig(
@@ -57,9 +57,9 @@ export default defineConfig(
       ],
     },
   },
-  restrictEnvAccess,
+  settingsFromEnv,
   outsideTheRoot,
   agentSide,
-  // Last: its no-restricted-imports replaces restrictEnvAccess's, and refuses `process` too.
+  // Last: its no-restricted-imports replaces settingsFromEnv's, and refuses `process` too.
   domainFiles,
 );

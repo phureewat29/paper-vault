@@ -35,7 +35,7 @@ export const areaOf = (polygon: readonly Point[]): number =>
   ) / 2;
 
 /** A straight stretch of a hull: consecutive edges within SAME_WAY of its first. */
-export type Run = {
+type Run = {
   readonly from: Point;
   readonly to: Point;
   readonly angle: number;

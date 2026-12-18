@@ -82,7 +82,9 @@ const extract = (file: Uint8Array): unknown => {
   return value ?? undefined;
 };
 
-/** All a Verifier needs: no vault, no key, no account. */
+const clock = () => instantOf(Date.now());
+
+/** All a Verifier needs: no vault, no key, no account, no network. */
 export const offlinePorts: OfflinePorts = {
   extract,
   embed,
@@ -91,16 +93,20 @@ export const offlinePorts: OfflinePorts = {
   keyIdOf,
   verifyAttestation,
   verifyCountersignature,
+  qrCodesIn,
+  readDigitalSeal,
+  verifyDigitalSeal,
+  clock,
 };
 
 /**
  * The composition root. Every adapter meets its port here and nowhere
- * else, and this is the only place that calls Custody's `release`.
+ * else, and this is the only place that calls Custody's
+ * `releaseSourceDocument` and `releaseInk`.
  */
 const wire = (home: string, keys: KeyFile, settings: Settings) => {
   const paths = pathsOf(home);
   const { db, unitOfWork, close } = openDatabase(paths.database);
-  const clock = () => instantOf(Date.now());
   const masterKey = fromBase64Url(keys.masterKey);
   const vaultKey = publicKeyOf(keys.vaultPrivateKey);
 
@@ -198,10 +204,6 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
 
   const verification: RegistryPorts = {
     ...offlinePorts,
-    qrCodesIn,
-    readDigitalSeal,
-    verifyDigitalSeal: (message, seal) =>
-      verifyDigitalSeal(message, seal, keys.vaultPrivateKey),
     registry: {
       vaultKey,
       signer: (keyId) => {
@@ -219,23 +221,6 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
           ? undefined
           : { statement: found.statement, revoked: found.state === "revoked" };
       },
-      digitalSealMessage: (id) => {
-        const found = issuances.find(id);
-        const principal =
-          found && custody.principals.find(found.statement.principalId);
-        const document =
-          found && custody.sourceDocuments.find(found.sourceDocumentId);
-        return found === undefined ||
-          found.state === "prepared" ||
-          principal === undefined ||
-          document === undefined
-          ? undefined
-          : digitalSealMessageOf(
-              found.statement,
-              principal.name,
-              document.kind,
-            );
-      },
       entry: (index) => {
         const entry = audit.ledger.at(index);
         const issuanceId = entry?.event.details.issuanceId;
@@ -247,7 +232,6 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
           }
         );
       },
-      clock,
     },
   };
 

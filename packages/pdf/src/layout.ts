@@ -12,17 +12,16 @@ export const A4: Size = { width: 595.28, height: 841.89 };
 
 export const MARGIN = 36;
 
-// Clear of the Footer, whose first line and QR code top out 13.4 mm up.
-export const FOOTER_TOP = 40;
+// 4.2 mm of paper between the copy and the Footer's QR code.
+const FOOTER_GAP = 12;
 
-const CONTENT_BOTTOM = FOOTER_TOP + 12;
-
-export const CONTENT: Box = {
+/** The sheet inside its margins and above the Footer, whose height its Digital seal sets. */
+export const contentAbove = (footerTop: number): Box => ({
   x: MARGIN,
-  y: CONTENT_BOTTOM,
+  y: footerTop + FOOTER_GAP,
   width: A4.width - 2 * MARGIN,
-  height: A4.height - MARGIN - CONTENT_BOTTOM,
-};
+  height: A4.height - MARGIN - footerTop - FOOTER_GAP,
+});
 
 // cos and sin of 18°, written out so no trig function runs and the bytes never drift.
 const TILT = { cos: 0.951057, sin: 0.309017 } as const;
@@ -90,10 +89,10 @@ type Stack<T> = {
  * and smaller only when the content area is. An original of unknown size
  * fills the content area.
  */
-export const copySize = ({ size, real }: Original): Size => {
+export const copySize = ({ size, real }: Original, content: Box): Size => {
   const fills = Math.min(
-    CONTENT.width / size.width,
-    CONTENT.height / size.height,
+    content.width / size.width,
+    content.height / size.height,
   );
   const scale = real ? Math.min(1, fills) : fills;
   return { width: size.width * scale, height: size.height * scale };
@@ -103,14 +102,14 @@ const heightOf = (sizes: readonly Size[]): number =>
   sizes.reduce((sum, size) => sum + size.height, 0) +
   SIDE_GAP * (sizes.length - 1);
 
-const place = <T>({ copies }: Stack<T>): readonly Placed<T>[] => {
+const place = <T>({ copies }: Stack<T>, content: Box): readonly Placed<T>[] => {
   const sizes = copies.map((copy) => copy.size);
-  const middle = Math.max(CONTENT.height / 3, heightOf(sizes) / 2);
-  const top = CONTENT.y + CONTENT.height - middle + heightOf(sizes) / 2;
+  const middle = Math.max(content.height / 3, heightOf(sizes) / 2);
+  const top = content.y + content.height - middle + heightOf(sizes) / 2;
   return copies.map(({ original, size }, index) => ({
     original,
     box: {
-      x: CONTENT.x + (CONTENT.width - size.width) / 2,
+      x: content.x + (content.width - size.width) / 2,
       y: top - heightOf(sizes.slice(0, index + 1)),
       width: size.width,
       height: size.height,
@@ -126,21 +125,22 @@ const place = <T>({ copies }: Stack<T>): readonly Placed<T>[] => {
  */
 export const sheetsOf = <T extends Original>(
   originals: readonly T[],
+  content: Box,
 ): readonly (readonly Placed<T>[])[] =>
   originals
     .reduce<readonly Stack<T>[]>((stacks, original) => {
-      const copy = { original, size: copySize(original) };
+      const copy = { original, size: copySize(original, content) };
       const last = stacks.at(-1);
       const joins =
         last?.open === true &&
         original.shares &&
         heightOf([...last.copies.map((held) => held.size), copy.size]) <=
-          CONTENT.height;
+          content.height;
       return joins
         ? [...stacks.slice(0, -1), { ...last, copies: [...last.copies, copy] }]
         : [...stacks, { copies: [copy], open: original.shares }];
     }, [])
-    .map(place);
+    .map((stack) => place(stack, content));
 
 export const around = (boxes: readonly Box[]): Box => {
   const left = Math.min(...boxes.map((box) => box.x));
@@ -176,15 +176,15 @@ const NARROWEST = 200;
 
 /** The part of the copies that `crossed` covers on the side away from the face, with as much paper beside it, as far as the content area goes. */
 const AWAY_FROM: Readonly<
-  Record<Portrait, (copies: Box, crossed: number) => Box>
+  Record<Portrait, (copies: Box, crossed: number, content: Box) => Box>
 > = {
-  right: (copies, crossed) => {
-    const beside = Math.min(crossed, copies.x - CONTENT.x);
+  right: (copies, crossed, content) => {
+    const beside = Math.min(crossed, copies.x - content.x);
     return { ...copies, x: copies.x - beside, width: crossed + beside };
   },
-  left: (copies, crossed) => {
+  left: (copies, crossed, content) => {
     const edge = copies.x + copies.width;
-    const beside = Math.min(crossed, CONTENT.x + CONTENT.width - edge);
+    const beside = Math.min(crossed, content.x + content.width - edge);
     return { ...copies, x: edge - crossed, width: crossed + beside };
   },
 };
@@ -197,10 +197,11 @@ const AWAY_FROM: Readonly<
 export const certificationArea = (
   copies: Box,
   portrait: Portrait | undefined,
+  content: Box,
 ): Box =>
   portrait === undefined
     ? copies
-    : AWAY_FROM[portrait](copies, copies.width * CROSSED);
+    : AWAY_FROM[portrait](copies, copies.width * CROSSED, content);
 
 const within = (centre: number, half: number, low: number, high: number) =>
   Math.min(Math.max(centre, low + half), high - half);
@@ -210,14 +211,14 @@ const within = (centre: number, half: number, low: number, high: number) =>
  * width of `area` and to the content area, and centres it on `area`,
  * moved only as far as keeps it inside the content area.
  */
-export const tiltedOnto = (block: Size, area: Box): Matrix => {
+export const tiltedOnto = (block: Size, area: Box, content: Box): Matrix => {
   const width = block.width * TILT.cos + block.height * TILT.sin;
   const height = block.width * TILT.sin + block.height * TILT.cos;
   const scale = Math.min(
     1,
     Math.max(area.width, NARROWEST) / width,
-    CONTENT.width / width,
-    CONTENT.height / height,
+    content.width / width,
+    content.height / height,
   );
   return [
     scale * TILT.cos,
@@ -227,14 +228,14 @@ export const tiltedOnto = (block: Size, area: Box): Matrix => {
     within(
       area.x + area.width / 2,
       (scale * width) / 2,
-      CONTENT.x,
-      CONTENT.x + CONTENT.width,
+      content.x,
+      content.x + content.width,
     ),
     within(
       area.y + area.height / 2,
       (scale * height) / 2,
-      CONTENT.y,
-      CONTENT.y + CONTENT.height,
+      content.y,
+      content.y + content.height,
     ),
   ];
 };

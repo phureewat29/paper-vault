@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Result } from "@paper-vault/core/result";
 import type { Need } from "@paper-vault/validators";
 import { err, genAsync, match, ok, unwrap } from "@paper-vault/core/result";
-import { Side } from "@paper-vault/validators";
+import { MAX_SOURCE_DOCUMENT_BYTES, Side } from "@paper-vault/validators";
 
 import type { Rejection } from "../../outcome.ts";
 import type { AgentOperations } from "../operations.ts";
@@ -47,7 +47,7 @@ type DeepReadonly<T> = T extends readonly (infer Item)[]
     ? { readonly [Key in keyof T]: DeepReadonly<T[Key]> }
     : T;
 
-export type ToolSpec<Input extends z.ZodObject, Output extends z.ZodObject> = {
+type ToolSpec<Input extends z.ZodObject, Output extends z.ZodObject> = {
   readonly name: string;
   readonly title: string;
   readonly description: string;
@@ -357,6 +357,10 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
     ({ path }) =>
       `The file at ${path} is not a key file that \`pvault keygen\` wrote. Ask the user to point PVAULT_AGENT_KEY (or --agent-key of pvault remote mcp) at the right file.`,
   ),
+  funnel_refused: () =>
+    "The vault refused the request because it came in through Tailscale Funnel, from the internet. Ask the user to stop Tailscale Funnel on the vault's port and to reach the vault inside their tailnet with tailscale serve.",
+  too_large: () =>
+    `The vault refused the request as too large, so nothing was deposited or issued: it takes at most ${String(MAX_SOURCE_DOCUMENT_BYTES / 1024 / 1024)} MB of files for one document. Ask the user for smaller files; the agent never shrinks or converts a file.`,
   unknown_key: () =>
     "The vault does not know this agent's key. Ask the operator to add it with `pvault agent add` and the public key from `pvault keygen`.",
   agent_revoked: () =>

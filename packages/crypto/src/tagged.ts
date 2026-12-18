@@ -1,8 +1,4 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { equalBytes } from "@noble/curves/utils.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { hmac } from "@noble/hashes/hmac.js";
-import { sha256 } from "@noble/hashes/sha2.js";
 import { concatBytes } from "@noble/hashes/utils.js";
 import { attempt } from "es-toolkit";
 
@@ -19,7 +15,7 @@ import type {
 import {
   Attestation,
   Countersignature,
-  DigitalSealMac,
+  DigitalSealSignature,
   DOMAIN_TAGS,
   RequestSignature,
 } from "@paper-vault/validators";
@@ -87,40 +83,19 @@ export const verifyCountersignature = (
   vaultKey: PublicKey,
 ): boolean => verifies("countersign", message, countersignature, vaultKey);
 
-// 8 bytes: a forger gets one guess per request to the vault, which alone checks a seal.
-const MAC_BYTES = 8;
-
-/**
- * HMAC-SHA256 under a key that HKDF derives from the vault key with the
- * `digital-seal` tag, cut to its first 8 bytes. A MAC, not a signature:
- * only the vault, which holds the key, can make or check one.
- */
-const macBytesOf = (
+/** The vault's signature over what a paper copy says, which anyone holding the vault's public key can check. */
+export const signDigitalSeal = (
   message: DigitalSealMessage,
   vaultPrivateKey: PrivateKey,
-): Uint8Array => {
-  const tag = new TextEncoder().encode(DOMAIN_TAGS["digital-seal"]);
-  const key = hkdf(sha256, fromBase64Url(vaultPrivateKey), undefined, tag, 32);
-  return hmac(sha256, key, messageUnder("digital-seal", message)).subarray(
-    0,
-    MAC_BYTES,
-  );
-};
+): DigitalSealSignature =>
+  DigitalSealSignature.parse(sign("digital-seal", message, vaultPrivateKey));
 
-export const digitalSealMacOf = (
-  message: DigitalSealMessage,
-  vaultPrivateKey: PrivateKey,
-): DigitalSealMac =>
-  DigitalSealMac.parse(toBase64Url(macBytesOf(message, vaultPrivateKey)));
-
-/** Whether the seal's MAC is the vault's over `message`, the one it holds for the Issuance the seal names. */
-export const verifyDigitalSeal = (
-  message: DigitalSealMessage,
-  { issuanceId, mac }: DigitalSeal,
-  vaultPrivateKey: PrivateKey,
-): boolean =>
-  issuanceId === message.issuanceId &&
-  equalBytes(fromBase64Url(mac), macBytesOf(message, vaultPrivateKey));
+export const verifyDigitalSeal = ({
+  message,
+  vaultKey,
+  signature,
+}: DigitalSeal): boolean =>
+  verifies("digital-seal", message, signature, vaultKey);
 
 export const signRequest = (
   message: RequestMessage,

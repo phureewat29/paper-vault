@@ -9,7 +9,7 @@ import {
   agentSide,
   domainFiles,
   outsideTheRoot,
-  restrictEnvAccess,
+  settingsFromEnv,
 } from "./boundaries.ts";
 
 const linterWith = (rules: readonly Linter.Config[]) =>
@@ -27,7 +27,7 @@ const linterWith = (rules: readonly Linter.Config[]) =>
   });
 
 const layers = linterWith([...domainFiles, ...outsideTheRoot]);
-const environment = linterWith(restrictEnvAccess);
+const environment = linterWith(settingsFromEnv);
 const agent = linterWith(agentSide);
 
 const rulesBrokenBy = async (
@@ -76,7 +76,7 @@ test("model.ts and services.ts import their model, the published language and Re
   ]);
 });
 
-test("model.ts and services.ts are synchronous and take the clock as a parameter", async () => {
+test("model.ts and services.ts are synchronous and take the clock, randomness and settings as parameters", async () => {
   const SYNTAX = ["no-restricted-syntax"];
   assert.deepEqual(
     await rulesBrokenBy(SERVICES, "export const now = () => Date.now();"),
@@ -99,6 +99,10 @@ test("model.ts and services.ts are synchronous and take the clock as a parameter
   );
   assert.deepEqual(
     await rulesBrokenBy(MODEL, "export const roll = () => Math.random();"),
+    SYNTAX,
+  );
+  assert.deepEqual(
+    await rulesBrokenBy(SERVICES, "export const here = () => process.cwd();"),
     SYNTAX,
   );
 });
@@ -171,7 +175,7 @@ test("the environment is read through env.ts only", async () => {
     ["no-restricted-properties"],
   );
   assert.deepEqual(
-    await rulesBrokenBy("packages/vault/env.ts", reads, environment),
+    await rulesBrokenBy("apps/pvault/env.ts", reads, environment),
     [],
   );
 });
@@ -194,6 +198,15 @@ test("the Agent's side reaches the vault through the SDK only", async () => {
   assert.deepEqual(await from("@paper-vault/api"), SYNTAX);
   assert.deepEqual(await from("@paper-vault/core/custody"), SYNTAX);
   assert.deepEqual(await from("../../operator/commands.ts"), SYNTAX);
+  assert.deepEqual(
+    await rulesBrokenBy(
+      "apps/pvault/src/agent/mcp/probe.ts",
+      'export const vault = () => import("@paper-vault/vault");',
+      agent,
+    ),
+    SYNTAX,
+    "a dynamic import is refused as a static one is",
+  );
   assert.deepEqual(
     await from("@paper-vault/vault", "apps/pvault/src/operator/probe.ts"),
     [],

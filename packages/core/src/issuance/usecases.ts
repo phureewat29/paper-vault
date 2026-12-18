@@ -49,7 +49,7 @@ import {
 } from "./services.ts";
 
 /** The Agent a signed request was authenticated as. */
-export type Signer = {
+export type AuthenticatedAgent = {
   readonly id: AgentId;
   readonly publicKey: PublicKey;
 };
@@ -125,6 +125,10 @@ type Forbidden = { readonly kind: "forbidden" };
 
 type IssuanceNotFound = { readonly kind: "issuance_not_found" };
 
+type SignatureRejection =
+  | { readonly kind: "handwritten_signature_not_found" }
+  | { readonly kind: "no_handwritten_signature" };
+
 export type PrepareRejection =
   | Forbidden
   | DraftRejection
@@ -132,8 +136,7 @@ export type PrepareRejection =
       readonly kind: "source_document_not_found";
       readonly sourceDocumentId: SourceDocumentId;
     }
-  | { readonly kind: "handwritten_signature_not_found" }
-  | { readonly kind: "no_handwritten_signature" };
+  | SignatureRejection;
 
 /** An Issuance as the vault reports it at one instant, with where the outbox keeps its PDF while it holds one. */
 export type IssuanceView = Issuance & {
@@ -150,7 +153,7 @@ export type Delivery = {
 const allowed = (holds: boolean): Result<undefined, Forbidden> =>
   holds ? ok(undefined) : err({ kind: "forbidden" });
 
-const actorOf = (agent: Signer): Actor => ({
+const actorOf = (agent: AuthenticatedAgent): Actor => ({
   kind: "agent",
   agentId: agent.id,
 });
@@ -163,10 +166,6 @@ const viewOf = (ports: IssuancePorts, issuance: Issuance): IssuanceView => ({
     ? { outboxPath: ports.outbox.pathOf(issuance.id) }
     : {}),
 });
-
-type SignatureRejection =
-  | { readonly kind: "handwritten_signature_not_found" }
-  | { readonly kind: "no_handwritten_signature" };
 
 const ownedBy = (
   principalId: PrincipalId,
@@ -196,7 +195,7 @@ const chosen = (
 
 const drafted = (
   ports: IssuancePorts,
-  agent: Signer,
+  agent: AuthenticatedAgent,
   request: CertifyRequest,
 ): Result<StatementDraft, PrepareRejection> =>
   gen(function* () {
@@ -234,7 +233,7 @@ const drafted = (
 export const prepare =
   (ports: IssuancePorts) =>
   (
-    agent: Signer,
+    agent: AuthenticatedAgent,
     request: CertifyRequest,
   ): Promise<Result<Statement, PrepareRejection>> =>
     andThenAsync(drafted(ports, agent, request), async (draft) => {
@@ -275,7 +274,7 @@ export type Finalization = {
 export const finalize =
   (ports: IssuancePorts) =>
   async (
-    agent: Signer,
+    agent: AuthenticatedAgent,
     command: FinalizeInput,
   ): Promise<
     Result<Finalization, Forbidden | IssuanceNotFound | FinalizeRejection>

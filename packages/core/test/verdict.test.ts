@@ -15,11 +15,13 @@ import {
 import type {
   FileFacts,
   PaperFacts,
+  PaperRegistryFacts,
   RegistryFacts,
 } from "../src/verification/model.ts";
 import {
   offlineChecks,
   paperChecks,
+  paperRegistryChecks,
   paperVerdictOf,
   registryChecks,
   verdictOf,
@@ -73,7 +75,6 @@ const registry: RegistryFacts = {
     type: "IssuanceFinalized",
     issuanceId: embedded.statement.issuanceId,
   },
-  now: issuedAt,
 };
 
 const failed = (checks: ReturnType<typeof offlineChecks>) =>
@@ -81,7 +82,10 @@ const failed = (checks: ReturnType<typeof offlineChecks>) =>
 
 test("a file with no readable proof fails every check by name, and names no issuance", () => {
   const verdict = verdictOf(
-    [...offlineChecks(undefined), ...registryChecks(undefined, undefined)],
+    [
+      ...offlineChecks(undefined, issuedAt),
+      ...registryChecks(undefined, undefined),
+    ],
     undefined,
   );
   assert.equal(verdict.valid, false);
@@ -97,34 +101,49 @@ test("a verdict names the issuance the proof names, whether or not every check p
   assert.deepEqual(
     [true, false].map(
       (attestationVerifies) =>
-        verdictOf(offlineChecks({ ...file, attestationVerifies }), embedded)
-          .issuanceId,
+        verdictOf(offlineChecks({ ...file, attestationVerifies }, issuedAt), {
+          ...file,
+          attestationVerifies,
+        }).issuanceId,
     ),
     [embedded.statement.issuanceId, embedded.statement.issuanceId],
   );
 });
 
+test("a verdict names the vault key only when its countersignature verifies for the statement", () => {
+  const keyOf = (changed: Partial<FileFacts>) =>
+    verdictOf(offlineChecks({ ...file, ...changed }, issuedAt), {
+      ...file,
+      ...changed,
+    }).vaultKeyId;
+  assert.deepEqual(
+    [
+      keyOf({}),
+      keyOf({ countersignatureVerifies: false }),
+      keyOf({ vaultKeyId: KeyId.parse(hex("9")) }),
+    ],
+    [hex("2"), undefined, undefined],
+  );
+});
+
 test("each offline check fails for its own reason only", () => {
-  assert.deepEqual(failed(offlineChecks(file)), []);
-  assert.deepEqual(failed(offlineChecks({ ...file, embedsToTheFile: false })), [
+  const checks = (changed: Partial<FileFacts>, now = issuedAt) =>
+    failed(offlineChecks({ ...file, ...changed }, now));
+  assert.deepEqual(checks({}), []);
+  assert.deepEqual(checks({ embedsToTheFile: false }), ["file_unmodified"]);
+  assert.deepEqual(checks({ bodyHash: Hash.parse(hex("9")) }), [
     "file_unmodified",
   ]);
-  assert.deepEqual(
-    failed(offlineChecks({ ...file, bodyHash: Hash.parse(hex("9")) })),
-    ["file_unmodified"],
-  );
-  assert.deepEqual(
-    failed(offlineChecks({ ...file, attestationVerifies: false })),
-    ["attestation_valid"],
-  );
-  assert.deepEqual(
-    failed(offlineChecks({ ...file, signerKeyId: KeyId.parse(hex("9")) })),
-    ["attestation_valid"],
-  );
-  assert.deepEqual(
-    failed(offlineChecks({ ...file, vaultKeyId: KeyId.parse(hex("9")) })),
-    ["countersignature_valid"],
-  );
+  assert.deepEqual(checks({ attestationVerifies: false }), [
+    "attestation_valid",
+  ]);
+  assert.deepEqual(checks({ signerKeyId: KeyId.parse(hex("9")) }), [
+    "attestation_valid",
+  ]);
+  assert.deepEqual(checks({ vaultKeyId: KeyId.parse(hex("9")) }), [
+    "countersignature_valid",
+  ]);
+  assert.deepEqual(checks({}, after), ["not_expired"]);
 });
 
 test("each registry check fails for its own reason only", () => {
@@ -175,7 +194,6 @@ test("each registry check fails for its own reason only", () => {
     }),
     ["anchored"],
   );
-  assert.deepEqual(checks({ now: after }), ["not_expired"]);
 });
 
 const message = DigitalSealMessage.parse({
@@ -187,66 +205,88 @@ const message = DigitalSealMessage.parse({
   expiresAt: after,
 });
 const paper: PaperFacts = {
-  seal: DigitalSeal.parse({
-    issuanceId: embedded.statement.issuanceId,
-    mac: "E".repeat(11),
+  digitalSeal: DigitalSeal.parse({
+    message,
+    vaultKey: "C".repeat(43),
+    signature: "E".repeat(86),
   }),
-  issuance: { message, revoked: false },
-  sealVerifies: true,
+  digitalSealVerifies: true,
   vaultKeyId: KeyId.parse(hex("2")),
-  now: issuedAt,
+};
+const paperRegistry: PaperRegistryFacts = {
+  vaultKey: PublicKey.parse("C".repeat(43)),
+  issuance: { revoked: false },
 };
 
 test("a photo with no Digital seal fails every check by name, and names no issuance", () => {
-  const verdict = paperVerdictOf(paperChecks(undefined), undefined);
+  const verdict = paperVerdictOf(
+    [
+      ...paperChecks(undefined, issuedAt),
+      ...paperRegistryChecks(undefined, undefined),
+    ],
+    undefined,
+  );
   assert.equal(verdict.valid, false);
   assert.deepEqual(failed(verdict.checks), [
     "digital_seal_found",
     "digital_seal_valid",
+    "not_expired",
+    "issued_by_this_vault",
     "recorded",
     "not_revoked",
-    "not_expired",
   ]);
   assert.equal("issuanceId" in verdict, false);
   assert.equal("digitalSeal" in verdict, false);
 });
 
-test("a valid seal's verdict says what the vault issued, with the vault's key id", () => {
-  const verdict = paperVerdictOf(paperChecks(paper), paper);
+test("a valid seal's verdict says what it vouches for, with the key id of the vault that signed it", () => {
+  const verdict = paperVerdictOf(paperChecks(paper, issuedAt), paper);
   assert.equal(verdict.valid, true);
-  assert.equal(verdict.issuanceId, embedded.statement.issuanceId);
-  assert.deepEqual(verdict.digitalSeal, { ...message, vaultKeyId: hex("2") });
+  assert.equal(verdict.issuanceId, message.issuanceId);
+  assert.equal(verdict.vaultKeyId, hex("2"));
+  assert.deepEqual(verdict.digitalSeal, message);
 });
 
-test("a seal whose MAC fails names its issuance but vouches for nothing", () => {
-  const forged = { ...paper, sealVerifies: false };
-  const verdict = paperVerdictOf(paperChecks(forged), forged);
-  assert.equal(verdict.issuanceId, embedded.statement.issuanceId);
+test("a seal whose signature fails names its issuance but vouches for nothing", () => {
+  const forged = { ...paper, digitalSealVerifies: false };
+  const verdict = paperVerdictOf(paperChecks(forged, issuedAt), forged);
+  assert.equal(verdict.issuanceId, message.issuanceId);
+  assert.equal("vaultKeyId" in verdict, false);
   assert.equal("digitalSeal" in verdict, false);
 });
 
 test("each paper check fails for its own reason only", () => {
-  const checks = (facts: Partial<PaperFacts>) =>
-    failed(paperChecks({ ...paper, ...facts }));
-  assert.deepEqual(checks({ sealVerifies: false }), ["digital_seal_valid"]);
-  assert.deepEqual(checks({ issuance: { message, revoked: true } }), [
-    "not_revoked",
+  const checks = (facts: Partial<PaperFacts>, now = issuedAt) =>
+    failed(paperChecks({ ...paper, ...facts }, now));
+  assert.deepEqual(checks({}), []);
+  assert.deepEqual(checks({ digitalSealVerifies: false }), [
+    "digital_seal_valid",
   ]);
-  assert.deepEqual(checks({ now: after }), ["not_expired"]);
+  assert.deepEqual(checks({}, after), ["not_expired"]);
   assert.deepEqual(
-    checks({
-      issuance: {
-        message: { ...message, expiresAt: undefined },
-        revoked: false,
+    checks(
+      {
+        digitalSeal: {
+          ...paper.digitalSeal,
+          message: { ...message, expiresAt: undefined },
+        },
       },
-      now: after,
-    }),
+      after,
+    ),
     [],
   );
-  assert.deepEqual(checks({ issuance: undefined, sealVerifies: false }), [
-    "digital_seal_valid",
+});
+
+test("each of the registry's checks on a seal fails for its own reason only", () => {
+  const checks = (changed: Partial<PaperRegistryFacts>) =>
+    failed(paperRegistryChecks(paper, { ...paperRegistry, ...changed }));
+  assert.deepEqual(checks({}), []);
+  assert.deepEqual(checks({ vaultKey: PublicKey.parse("F".repeat(43)) }), [
+    "issued_by_this_vault",
+  ]);
+  assert.deepEqual(checks({ issuance: undefined }), [
     "recorded",
     "not_revoked",
-    "not_expired",
   ]);
+  assert.deepEqual(checks({ issuance: { revoked: true } }), ["not_revoked"]);
 });

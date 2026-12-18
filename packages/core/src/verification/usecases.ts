@@ -1,9 +1,9 @@
 import type {
   Attestation,
+  Check,
   Countersignature,
   CountersignMessage,
   DigitalSeal,
-  DigitalSealMessage,
   Hash,
   Instant,
   IssuanceId,
@@ -16,14 +16,16 @@ import { EmbeddedProof } from "@paper-vault/validators";
 
 import type { FileFacts, PaperFacts, RegistryFacts } from "./model.ts";
 import {
+  isPdf,
   offlineChecks,
   paperChecks,
+  paperRegistryChecks,
   paperVerdictOf,
   registryChecks,
   verdictOf,
 } from "./services.ts";
 
-/** Pure functions over bytes: offline verification asks nobody. */
+/** What offline verification needs: functions over bytes and the Verifier's clock. It asks nobody. */
 export type OfflinePorts = {
   /** The JSON value embedded in a PDF, or `undefined` when there is none. */
   readonly extract: (file: Uint8Array) => unknown;
@@ -41,6 +43,12 @@ export type OfflinePorts = {
     countersignature: Countersignature,
     vaultKey: PublicKey,
   ) => boolean;
+  /** The bytes of the QR codes a photo or scan shows. */
+  readonly qrCodesIn: (image: Uint8Array) => Promise<readonly Uint8Array[]>;
+  readonly readDigitalSeal: (bytes: Uint8Array) => DigitalSeal | undefined;
+  /** Whether the seal's signature verifies under the vault key it carries. */
+  readonly verifyDigitalSeal: (seal: DigitalSeal) => boolean;
+  readonly clock: () => Instant;
 };
 
 type Registry = {
@@ -50,25 +58,10 @@ type Registry = {
   readonly issuance: (
     id: IssuanceId,
   ) => { readonly statement: Statement; readonly revoked: boolean } | undefined;
-  /** What the Digital seal of a finalized or revoked Issuance vouches for. */
-  readonly digitalSealMessage: (
-    id: IssuanceId,
-  ) => DigitalSealMessage | undefined;
   readonly entry: (index: number) => RegistryFacts["anchorEntry"];
-  readonly clock: () => Instant;
 };
 
-export type RegistryPorts = OfflinePorts & {
-  readonly registry: Registry;
-  /** The bytes of the QR codes a photo or scan shows. */
-  readonly qrCodesIn: (image: Uint8Array) => Promise<readonly Uint8Array[]>;
-  readonly readDigitalSeal: (bytes: Uint8Array) => DigitalSeal | undefined;
-  /** Whether the seal's MAC is the vault's over `message`: the vault holds the key. */
-  readonly verifyDigitalSeal: (
-    message: DigitalSealMessage,
-    seal: DigitalSeal,
-  ) => boolean;
-};
+export type RegistryPorts = OfflinePorts & { readonly registry: Registry };
 
 const sameBytes = (left: Uint8Array, right: Uint8Array): boolean =>
   left.length === right.length &&
@@ -114,88 +107,95 @@ const fileFacts = (
 };
 
 const registryFacts = (
-  ports: RegistryPorts,
+  { hashStatement, registry }: RegistryPorts,
   { statement, proof }: EmbeddedProof,
 ): RegistryFacts => {
-  const { registry } = ports;
   const issuance = registry.issuance(statement.issuanceId);
   return {
     vaultKey: registry.vaultKey,
     signer: registry.signer(statement.signerKeyId),
     issuance: issuance && {
-      statementHash: ports.hashStatement(issuance.statement),
+      statementHash: hashStatement(issuance.statement),
       revoked: issuance.revoked,
     },
-    statementHash: ports.hashStatement(statement),
+    statementHash: hashStatement(statement),
     anchorEntry: registry.entry(proof.anchor.index),
-    now: registry.clock(),
-  };
-};
-
-// PDF 1.7, 7.5.2: the header may sit anywhere in the first 1024 bytes.
-const isPdf = (file: Uint8Array): boolean =>
-  String.fromCharCode(...file.subarray(0, 1024)).includes("%PDF-");
-
-const paperFactsOf = (ports: RegistryPorts, seal: DigitalSeal): PaperFacts => {
-  const { registry } = ports;
-  const message = registry.digitalSealMessage(seal.issuanceId);
-  const issuance = registry.issuance(seal.issuanceId);
-  return {
-    seal,
-    issuance: message && issuance && { message, revoked: issuance.revoked },
-    sealVerifies:
-      message !== undefined && ports.verifyDigitalSeal(message, seal),
-    vaultKeyId: ports.keyIdOf(registry.vaultKey),
-    now: registry.clock(),
   };
 };
 
 /** Of the Digital seals a photo shows, one that verifies, else the first. */
 const paperFacts = async (
-  ports: RegistryPorts,
+  ports: OfflinePorts,
   image: Uint8Array,
 ): Promise<PaperFacts | undefined> => {
   const facts = (await ports.qrCodesIn(image))
     .map(ports.readDigitalSeal)
-    .filter((seal) => seal !== undefined)
-    .map((seal) => paperFactsOf(ports, seal));
-  return facts.find(({ sealVerifies }) => sealVerifies) ?? facts.at(0);
+    .filter((digitalSeal) => digitalSeal !== undefined)
+    .map((digitalSeal) => ({
+      digitalSeal,
+      digitalSealVerifies: ports.verifyDigitalSeal(digitalSeal),
+      vaultKeyId: ports.keyIdOf(digitalSeal.vaultKey),
+    }));
+  return (
+    facts.find(({ digitalSealVerifies }) => digitalSealVerifies) ?? facts.at(0)
+  );
 };
 
-const pdfVerdict = (ports: RegistryPorts, file: Uint8Array): Verdict => {
+/** The Checks beyond what the file alone shows: none offline, the Registry's with a vault. */
+type Beyond = {
+  readonly pdf: (embedded: EmbeddedProof | undefined) => readonly Check[];
+  readonly paper: (facts: PaperFacts | undefined) => readonly Check[];
+};
+
+const pdfVerdict = (
+  ports: OfflinePorts,
+  beyond: Beyond,
+  file: Uint8Array,
+): Verdict => {
   const facts = fileFacts(ports, file);
   return verdictOf(
-    [
-      ...offlineChecks(facts),
-      ...registryChecks(
-        facts?.embedded,
-        facts && registryFacts(ports, facts.embedded),
-      ),
-    ],
-    facts?.embedded,
+    [...offlineChecks(facts, ports.clock()), ...beyond.pdf(facts?.embedded)],
+    facts,
   );
 };
 
 const paperVerdict = async (
-  ports: RegistryPorts,
+  ports: OfflinePorts,
+  beyond: Beyond,
   image: Uint8Array,
 ): Promise<Verdict> => {
   const facts = await paperFacts(ports, image);
-  return paperVerdictOf(paperChecks(facts), facts);
+  return paperVerdictOf(
+    [...paperChecks(facts, ports.clock()), ...beyond.paper(facts)],
+    facts,
+  );
 };
 
-export const verifyOffline =
-  (ports: OfflinePorts) =>
-  (file: Uint8Array): Verdict => {
-    const facts = fileFacts(ports, file);
-    return verdictOf(offlineChecks(facts), facts?.embedded);
-  };
-
-/**
- * Verifies an issued PDF by its embedded proof, or a photo or scan of a
- * printed copy by its Digital seal against what this vault issued.
- */
-export const verifyWithRegistry =
-  (ports: RegistryPorts) =>
+/** An issued PDF is checked by its embedded proof, a photo or scan of a printed copy by its Digital seal. */
+const verify =
+  (ports: OfflinePorts, beyond: Beyond) =>
   async (file: Uint8Array): Promise<Verdict> =>
-    isPdf(file) ? pdfVerdict(ports, file) : paperVerdict(ports, file);
+    isPdf(file)
+      ? pdfVerdict(ports, beyond, file)
+      : paperVerdict(ports, beyond, file);
+
+/** Needs no vault, no key and no network, so anyone can run it on any copy. */
+export const verifyOffline = (ports: OfflinePorts) =>
+  verify(ports, { pdf: () => [], paper: () => [] });
+
+/** Offline verification, then what this vault's records say about the copy. */
+export const verifyWithRegistry = (ports: RegistryPorts) =>
+  verify(ports, {
+    pdf: (embedded) =>
+      registryChecks(embedded, embedded && registryFacts(ports, embedded)),
+    paper: (facts) =>
+      paperRegistryChecks(
+        facts,
+        facts && {
+          vaultKey: ports.registry.vaultKey,
+          issuance: ports.registry.issuance(
+            facts.digitalSeal.message.issuanceId,
+          ),
+        },
+      ),
+  });

@@ -3,8 +3,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./env": "./env.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@hono/node-server": "catalog:",

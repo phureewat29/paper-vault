@@ -20,19 +20,17 @@ export type Ports = {
   readonly verification: RegistryPorts;
 };
 
-export const createTRPCContext = (opts: {
-  readonly headers: Headers;
-  readonly ports: Ports;
-}) => opts;
+/** What each procedure gets: the request's headers and the vault's ports. */
+type Context = { readonly headers: Headers; readonly ports: Ports };
 
-const t = initTRPC.context<typeof createTRPCContext>().create({
+const t = initTRPC.context<Context>().create({
   errorFormatter: ({ shape, error }) => ({
     ...shape,
     data: { ...shape.data, rejection: rejectionOf(error.cause) },
   }),
 });
 
-export const createTRPCRouter = t.router;
+export const router = t.router;
 
 const signedIn = (
   headers: Headers,

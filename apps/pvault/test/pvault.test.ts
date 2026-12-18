@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -145,6 +145,89 @@ test("a failure is JSON on stderr with exit code 1", () => {
   );
 });
 
+test("a command reports every path absolute, however it was given", () => {
+  assert.deepEqual(pvault(["verify", "--offline", "nope.pdf"]).err, {
+    kind: "file_unreadable",
+    path: resolve("nope.pdf"),
+  });
+  const given = relative(process.cwd(), file("relative.key"));
+  assert.equal(
+    z.object({ path: z.string() }).parse(pvault(["keygen", "--out", given]).out)
+      .path,
+    file("relative.key"),
+  );
+  assert.deepEqual(pvault(["keygen", "--out", given]).err, {
+    kind: "agent_key_exists",
+    path: file("relative.key"),
+  });
+});
+
+test("the signature pad serves one page under a secret path and captures one drawing", async () => {
+  const home = { ...environment, PVAULT_HOME: file("pad-vault") };
+  assert.equal(pvault(["init"], home).status, 0);
+  const principal = idOf(
+    pvault(
+      ["principal", "add", "--kind", "person", "--name", "Malee Sukjai"],
+      home,
+    ).out,
+  );
+  const pad = spawn(
+    process.execPath,
+    [MAIN, "signature", "pad", "--principal", principal, "--label", "Pad"],
+    { env: home },
+  );
+  const told = createInterface({ input: pad.stderr })[Symbol.asyncIterator]();
+  const { open: url } = z
+    .object({ open: z.url() })
+    .parse(read(String((await told.next()).value)));
+  const post = (to: string, body: unknown) =>
+    fetch(to, { method: "POST", body: JSON.stringify(body) });
+
+  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f]{32}$/);
+  const page = await fetch(url);
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /<canvas/);
+  assert.equal((await fetch(new URL("/", url))).status, 404);
+  assert.equal(
+    (await post(new URL("/guess", url).href, { paths: [[[1, 2]]] })).status,
+    404,
+  );
+  assert.equal((await post(url, { paths: [[]] })).status, 422);
+  assert.equal(
+    (await post(url, { paths: [[]], padding: "x".repeat(3_000_000) })).status,
+    413,
+  );
+  assert.equal(
+    (await post(url, { image: "data:image/png;base64,AAAA" })).status,
+    422,
+  );
+
+  const stdout: unknown[] = [];
+  pad.stdout.on("data", (chunk: unknown) => stdout.push(chunk));
+  const exited = once(pad, "exit");
+  const paths = [
+    [
+      [1, 2],
+      [3, 4],
+    ],
+  ];
+  assert.equal((await post(url, { paths })).status, 204);
+  assert.deepEqual(await exited, [0, null]);
+  assert.equal(
+    z.object({ label: z.string() }).parse(read(stdout.map(String).join("")))
+      .label,
+    "Pad",
+  );
+  await assert.rejects(fetch(url));
+  assert.deepEqual(
+    z
+      .array(z.object({ label: z.string() }))
+      .parse(pvault(["signature", "list", "--principal", principal], home).out)
+      .map(({ label }) => label),
+    ["Pad"],
+  );
+});
+
 test("the operator sets up a vault, an agent certifies a copy, and anyone verifies it", async () => {
   const vault = z
     .object({ vaultKeyId: z.string() })
@@ -265,7 +348,7 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     .parse(pvault(["keygen"]).out);
   assert.equal(JSON.stringify(key).includes("privateKey"), false);
   assert.equal(statSync(file("agent.key")).mode & 0o777, 0o600);
-  assert.equal(kindOf(pvault(["keygen"]).err), "key_file_exists");
+  assert.equal(kindOf(pvault(["keygen"]).err), "agent_key_exists");
 
   const agent = idOf(
     pvault(["agent", "add", "--name", "assistant", `--key=${key.publicKey}`])
@@ -379,8 +462,24 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       "%PDF-",
     );
 
-    assert.equal(pvault(["verify", "--offline", file("copy.pdf")]).status, 0);
+    const offline = pvault(["verify", "--offline", file("copy.pdf")]);
+    assert.equal(offline.status, 0);
+    assert.equal(
+      z.object({ vaultKeyId: z.string() }).parse(offline.out).vaultKeyId,
+      vault.vaultKeyId,
+      "the check names the vault whose countersignature verifies",
+    );
     assert.equal(pvault(["verify", file("copy.pdf")]).status, 0);
+    const unsealed = pvault(["verify", "--offline", file("dot.png")]);
+    assert.equal(unsealed.status, 1);
+    assert.deepEqual(
+      z
+        .object({ checks: z.array(z.object({ name: z.string() })) })
+        .parse(unsealed.out)
+        .checks.map(({ name }) => name),
+      ["digital_seal_found", "digital_seal_valid", "not_expired"],
+      "a photo is checked by its Digital seal",
+    );
     assert.equal(
       pvault(["remote", "verify", file("copy.pdf")], remote).status,
       0,
@@ -548,8 +647,8 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     );
     assert.match(
       describing.verify_copy ?? "",
-      /^Checks a certified copy on this machine against the vault: an issued PDF, or a photo or scan of a printed copy as PNG or JPEG, read by the Digital seal in its QR code\. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy\. Returns valid, .*digitalSeal, what this vault issued under it: principalName, kind, purpose, recipient, issuedAt, expiresAt and vaultKeyId; and checks, a list of \{name, passed\}, with passed true or false\. A PDF gets these checks: .*attestation_valid \(the agent's attestation over the statement verifies\);.* A photo or scan gets these: digital_seal_found .*digital_seal_valid \(the seal's MAC is the one this vault makes, with its own key, over what it issued for that issuance\); recorded .*not that the picture on the paper is unaltered: tell the user to hold the name, document, purpose and recipient printed on the paper against digitalSeal/,
-      "verify_copy waits for the copy it checks, names its result's fields, and says what a seal does not prove",
+      /^Checks a certified copy: an issued PDF, or a photo or scan of a printed copy as PNG or JPEG, read by the Digital seal in its QR code\. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy\. Returns valid, true only when every check passes; issuanceId, the issuance the copy names; vaultKeyId, the key id of the vault whose signature on the copy verifies, absent when none does; for a photo or scan whose seal verifies, digitalSeal: principalName, kind, purpose, recipient, issuedAt and expiresAt; and checks, a list of \{name, passed\}\. A PDF gets these checks: .*attestation_valid \(the agent's attestation over the statement verifies\);.* A photo or scan gets these: digital_seal_found .*digital_seal_valid \(the seal's signature verifies\); not_expired .* the seal covers those words only, so for the picture, ask for the PDF\. A copy from another vault fails issued_by_this_vault: say so, give its vaultKeyId for the user to compare with a key id they trust, and say that only that vault can tell whether it was revoked\.$/,
+      "verify_copy waits for the copy it checks, names its result's fields, and says what a seal covers",
     );
     assert.match(
       describing.certify_copy ?? "",
@@ -785,10 +884,18 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     assert.equal(await issuedSoFar(), before + 1);
     assert.deepEqual(
       z
-        .object({ valid: z.boolean(), issuanceId: z.string() })
+        .object({
+          valid: z.boolean(),
+          issuanceId: z.string(),
+          vaultKeyId: z.string(),
+        })
         .parse((await call("verify_copy", { path: file("tool.pdf") })).value),
-      { valid: true, issuanceId: certifiedByTool.issuanceId },
-      "verify_copy names the issuance the PDF's proof names",
+      {
+        valid: true,
+        issuanceId: certifiedByTool.issuanceId,
+        vaultKeyId: vault.vaultKeyId,
+      },
+      "verify_copy names the issuance the PDF's proof names, and the vault that countersigned it",
     );
     assert.equal(
       kindOf((await call("verify_copy", { path: "tool.pdf" })).value),
@@ -1304,6 +1411,14 @@ test("a hint states the failure's values and who acts, and a failure without a v
     [
       { kind: "agent_key_unreadable", path: "/keys/agent.key" },
       "The file at /keys/agent.key is not a key file that `pvault keygen` wrote. Ask the user to point PVAULT_AGENT_KEY (or --agent-key of pvault remote mcp) at the right file.",
+    ],
+    [
+      { kind: "funnel_refused" },
+      "The vault refused the request because it came in through Tailscale Funnel, from the internet. Ask the user to stop Tailscale Funnel on the vault's port and to reach the vault inside their tailnet with tailscale serve.",
+    ],
+    [
+      { kind: "too_large" },
+      "The vault refused the request as too large, so nothing was deposited or issued: it takes at most 25 MB of files for one document. Ask the user for smaller files; the agent never shrinks or converts a file.",
     ],
     [
       { kind: "unknown_key" },

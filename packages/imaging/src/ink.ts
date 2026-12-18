@@ -1,6 +1,6 @@
 import type { Labels, Mask, Plane } from "./pixels.ts";
 import type { Raster } from "./raster.ts";
-import { areas, close, dilate, erode, label, otsu, smooth } from "./pixels.ts";
+import { areas, close, label, maskOf, otsu, smooth } from "./pixels.ts";
 import { channelOf } from "./raster.ts";
 
 /**
@@ -52,17 +52,6 @@ type Line = {
   readonly half: number;
   readonly thickness: number;
 };
-
-const maskOf = (
-  plane: Plane,
-  on: (value: number, pixel: number) => boolean,
-): Mask => ({
-  width: plane.width,
-  height: plane.height,
-  on: Uint8Array.from(plane.values, (value, pixel) =>
-    on(value, pixel) ? 1 : 0,
-  ),
-});
 
 const pixelsOn = (on: Uint8Array): Int32Array => {
   const pixels = new Int32Array(on.reduce((sum, value) => sum + value, 0));
@@ -413,10 +402,7 @@ export const inkOf = (raster: Raster): Mask => {
   );
   const { mask: kept, penWidth } = unruled(joined(weak, strong));
   const span = Math.max(3, 2 * penWidth + 1) | 1;
-  const closed = erode(
-    dilate({ ...kept, values: Float32Array.from(kept.on) }, span),
-    span,
-  );
+  const closed = close({ ...kept, values: Float32Array.from(kept.on) }, span);
   const bridged: Mask = {
     ...kept,
     on: Uint8Array.from(kept.on, (value, pixel) =>

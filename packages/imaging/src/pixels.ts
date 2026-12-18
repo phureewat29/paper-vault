@@ -12,6 +12,17 @@ export type Mask = {
   readonly on: Uint8Array;
 };
 
+export const maskOf = (
+  plane: Plane,
+  on: (value: number, pixel: number) => boolean,
+): Mask => ({
+  width: plane.width,
+  height: plane.height,
+  on: Uint8Array.from(plane.values, (value, pixel) =>
+    on(value, pixel) ? 1 : 0,
+  ),
+});
+
 type Pick = (a: number, b: number) => number;
 
 /** Slides a window of `size` along `lines` lines of `length` pixels, `step` apart within a line and `stride` apart between lines. */

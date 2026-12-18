@@ -18,13 +18,13 @@ import {
   KeyId,
   MAX_SIDES,
   OFFLINE_CHECKS,
+  PAPER_CHECKS,
+  PAPER_REGISTRY_CHECKS,
   PrincipalId,
   PublicKey,
   Recipient,
   REGISTRY_CHECKS,
   RevokeInput,
-  SEAL_CHECKS,
-  SEAL_REGISTRY_CHECKS,
   Side,
   SourceDocumentId,
   SourceDocumentKind,
@@ -116,15 +116,14 @@ const outboxOnly = (outboxPath: string): string =>
 const CHECK_MEANINGS: Readonly<Record<CheckName, string>> = {
   digital_seal_found:
     "the photo or scan shows a QR code that holds a Digital seal",
-  digital_seal_valid:
-    "the seal's MAC is the one this vault makes, with its own key, over what it issued for that issuance",
+  digital_seal_valid: "the seal's signature verifies",
   proof_well_formed: "the PDF carries a statement and proof that can be read",
   file_unmodified: "the file is byte for byte what was issued",
   attestation_valid: "the agent's attestation over the statement verifies",
   countersignature_valid: "the vault's countersignature verifies",
-  issued_by_this_vault: "this vault's key countersigned it",
+  issued_by_this_vault: "this vault signed the copy",
   signer_registered:
-    "the signing agent was registered and not revoked when the copy was issued",
+    "the signing agent was registered when the copy was issued",
   recorded:
     "this vault holds the issuance the copy names, and for a PDF with this statement",
   anchored: "this vault's audit ledger holds the entry the proof points to",
@@ -174,7 +173,7 @@ export const TOOLS: readonly McpTool[] = [
     fields: { principalId: PRINCIPAL_ID },
     output: z.object({ sourceDocuments: z.array(SourceDocument) }),
     run: async (agent, { principalId }) =>
-      map(await agent.listDocuments(principalId), (sourceDocuments) => ({
+      map(await agent.listSourceDocuments(principalId), (sourceDocuments) => ({
         sourceDocuments,
       })),
   }),
@@ -189,9 +188,12 @@ export const TOOLS: readonly McpTool[] = [
     fields: { principalId: PRINCIPAL_ID },
     output: z.object({ handwrittenSignatures: z.array(HandwrittenSignature) }),
     run: async (agent, { principalId }) =>
-      map(await agent.listSignatures(principalId), (handwrittenSignatures) => ({
-        handwrittenSignatures,
-      })),
+      map(
+        await agent.listHandwrittenSignatures(principalId),
+        (handwrittenSignatures) => ({
+          handwrittenSignatures,
+        }),
+      ),
   }),
   defineTool({
     name: "deposit_document",
@@ -205,7 +207,7 @@ export const TOOLS: readonly McpTool[] = [
     }),
     fields: {
       principalId: PRINCIPAL_ID,
-      kind: "What the original is: national_id, driving_license, passport, house_registration, land_title_deed, bank_passbook, company_certificate or other. It decides the sides and their real size.",
+      kind: `What the original is: ${SourceDocumentKind.options.slice(0, -1).join(", ")} or ${SourceDocumentKind.options.at(-1) ?? ""}. It decides the sides and their real size.`,
       label:
         "A short name for the document, for example 'ID card': one line, at most 100 characters, no space at either end.",
       paths: `1 to ${String(MAX_SIDES)} absolute paths of files on this machine, one per side in order. '~' is not expanded.`,
@@ -317,7 +319,7 @@ export const TOOLS: readonly McpTool[] = [
   defineTool({
     name: "verify_copy",
     title: "Verify a copy",
-    description: `Checks a certified copy on this machine against the vault: an issued PDF, or a photo or scan of a printed copy as PNG or JPEG, read by the Digital seal in its QR code. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy. Returns valid, true only when every check passes; issuanceId, the issuance the copy names, left out when nothing can be read; for a photo or scan whose Digital seal verifies, digitalSeal, what this vault issued under it: principalName, kind, purpose, recipient, issuedAt, expiresAt and vaultKeyId; and checks, a list of {name, passed}, with passed true or false. A PDF gets these checks: ${inWords([...OFFLINE_CHECKS, ...REGISTRY_CHECKS])}. A photo or scan gets these: ${inWords([...SEAL_CHECKS, ...SEAL_REGISTRY_CHECKS])}. A valid Digital seal proves that this vault issued a copy for that principal, kind of document, purpose and recipient, not that the picture on the paper is unaltered: tell the user to hold the name, document, purpose and recipient printed on the paper against digitalSeal, and to ask the sender for the PDF when the picture itself matters.`,
+    description: `Checks a certified copy: an issued PDF, or a photo or scan of a printed copy as PNG or JPEG, read by the Digital seal in its QR code. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy. Returns valid, true only when every check passes; issuanceId, the issuance the copy names; vaultKeyId, the key id of the vault whose signature on the copy verifies, absent when none does; for a photo or scan whose seal verifies, digitalSeal: principalName, kind, purpose, recipient, issuedAt and expiresAt; and checks, a list of {name, passed}. A PDF gets these checks: ${inWords([...OFFLINE_CHECKS, ...REGISTRY_CHECKS])}. A photo or scan gets these: ${inWords([...PAPER_CHECKS, ...PAPER_REGISTRY_CHECKS])}. For a photo or scan, give the user digitalSeal to compare with the paper: the seal covers those words only, so for the picture, ask for the PDF. A copy from another vault fails issued_by_this_vault: say so, give its vaultKeyId for the user to compare with a key id they trust, and say that only that vault can tell whether it was revoked.`,
     hints: READS,
     need: "any",
     input: z.strictObject({ path: AbsolutePath }),

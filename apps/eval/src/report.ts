@@ -5,7 +5,7 @@ import { PDFDocument, rgb } from "@cantoo/pdf-lib";
 import { groupBy, mean, sumBy } from "es-toolkit";
 import { z } from "zod";
 
-import type { Ink, Typesetter } from "@paper-vault/pdf";
+import type { Rgb, Typesetter } from "@paper-vault/pdf";
 import { typesetter } from "@paper-vault/pdf";
 
 import type { Size } from "./candidates.ts";
@@ -109,21 +109,21 @@ const WIDTH = A4.width - 2 * MARGIN;
 const FOOTER = 18;
 const ROOM = A4.height - 2 * MARGIN - FOOTER;
 
-const TEXT: Ink = [0.11, 0.11, 0.12];
-const MUTED: Ink = [0.42, 0.42, 0.45];
-const PASS: Ink = [0.1, 0.5, 0.22];
-const FAIL: Ink = [0.78, 0.16, 0.16];
-const NOT_RUN: Ink = [0.7, 0.7, 0.72];
+const TEXT: Rgb = [0.11, 0.11, 0.12];
+const MUTED: Rgb = [0.42, 0.42, 0.45];
+const PASS: Rgb = [0.1, 0.5, 0.22];
+const FAIL: Rgb = [0.78, 0.16, 0.16];
+const NOT_RUN: Rgb = [0.7, 0.7, 0.72];
 const RULE = rgb(0.86, 0.86, 0.88);
 
-const INKS: Readonly<Record<Outcome, Ink>> = {
+const INKS: Readonly<Record<Outcome, Rgb>> = {
   passed: PASS,
   failed: FAIL,
   error: NOT_RUN,
   skipped: NOT_RUN,
 };
 
-const inkOf = (outcome: Outcome | undefined): Ink =>
+const inkOf = (outcome: Outcome | undefined): Rgb =>
   outcome === undefined ? NOT_RUN : INKS[outcome];
 
 const Kept = z.object({
@@ -183,10 +183,10 @@ const write = (
   size: number,
   x: number,
   y: number,
-  ink: Ink = TEXT,
+  ink: Rgb = TEXT,
 ) => setter.line(page, text, size, x, y, ink);
 
-const dot = (page: PDFPage, x: number, y: number, ink: Ink) =>
+const dot = (page: PDFPage, x: number, y: number, ink: Rgb) =>
   page.drawCircle({ x, y, size: 3.4, color: rgb(...ink) });
 
 const lineHeight = (size: number) => size * 1.45;
@@ -196,7 +196,7 @@ const paragraph = (
   setter: Typesetter,
   lines: readonly string[],
   size: number,
-  ink: Ink = TEXT,
+  ink: Rgb = TEXT,
   indent = 0,
   after = 4,
 ): Block => ({

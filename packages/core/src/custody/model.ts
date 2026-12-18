@@ -46,22 +46,6 @@ export type HandwrittenSignatureCaptured = {
   };
 };
 
-export type Pen = {
-  readonly paths: readonly Path[];
-  readonly cursor: Point;
-  readonly start: Point;
-  readonly cubic: Point | undefined;
-  readonly quadratic: Point | undefined;
-  readonly broken: boolean;
-};
-
-export type Segment = {
-  readonly letter: string;
-  readonly args: readonly number[];
-};
-
-export type Stroke = (pen: Pen, origin: Point, args: readonly number[]) => Pen;
-
 export type Principal = {
   readonly id: PrincipalId;
   readonly kind: PrincipalKind;
@@ -98,7 +82,7 @@ export type SourceDocument = {
   readonly depositedAt: Instant;
 };
 
-/** The side of an original that shows its holder's face. */
+/** Which half of a Side shows its holder's face. */
 export type Portrait = "left" | "right";
 
 export type RealSide = {
@@ -106,7 +90,7 @@ export type RealSide = {
   readonly widthMm: number;
   readonly heightMm: number;
   /** How far an image's proportions may be from these and still show this Side. */
-  readonly tolerance: number;
+  readonly allowance: number;
   readonly portrait?: Portrait;
 };
 
