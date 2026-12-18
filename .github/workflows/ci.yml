@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm format
+      - run: pnpm test
+
+  install:
+    name: Install on ${{ matrix.os }} with Node ${{ matrix.node }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, node: 24 }
+          - { os: ubuntu-latest, node: 26 }
+          - { os: ubuntu-24.04-arm, node: 24 }
+          - { os: macos-latest, node: 24 }
+          - { os: macos-latest, node: 26 }
+          - { os: macos-15-intel, node: 24 }
+          - { os: windows-latest, node: 24 }
+          - { os: windows-latest, node: 26 }
+          - { os: windows-11-arm, node: 24 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: npm pack ./apps/pvault/dist
+      # The package installs as a user would, on the Node they have.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install --global ./paper-vault-*.tgz
+      - run: pvault connect
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: pvault connect
+      - name: Test the installed package
+        run: PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts
+
+  alpine:
+    name: Install on Alpine Linux (musl)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: npm pack ./apps/pvault/dist
+      - name: Install and test in node:24-alpine
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo node:24-alpine sh -c
+          'npm install --global ./paper-vault-*.tgz && pvault connect &&
+          PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts'
