@@ -97,7 +97,13 @@ export const drawOnPad = (
         }),
       );
     const server = serve(
-      { fetch: pad.fetch, hostname: "127.0.0.1", port: 0 },
+      {
+        fetch: pad.fetch,
+        hostname: "127.0.0.1",
+        port: 0,
+        // As the vault: Node, not a half-second timer, ends a refused body.
+        autoCleanupIncoming: false,
+      },
       (bound) => {
         announce(`http://127.0.0.1:${bound.port}${path}`);
       },

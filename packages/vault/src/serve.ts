@@ -72,7 +72,13 @@ export const serve = (
 
   return new Promise((resolve, reject) => {
     const server = listen(
-      { fetch: apiOf(ports).fetch, hostname: host, port },
+      {
+        fetch: apiOf(ports).fetch,
+        hostname: host,
+        port,
+        // Node reads the rest of a refused body before it reuses the socket; Hono would close it after half a second, which a client still sending one on a slow machine meets as a reset.
+        autoCleanupIncoming: false,
+      },
       (bound) => {
         resolve({ server, url: urlOf(host, bound.port) });
       },
