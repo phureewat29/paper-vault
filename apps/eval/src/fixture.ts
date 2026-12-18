@@ -18,7 +18,10 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import {
+  getDefaultEnvironment,
+  StdioClientTransport,
+} from "@modelcontextprotocol/sdk/client/stdio.js";
 import { attemptAsync, invariant, mapValues, once } from "es-toolkit";
 import { z } from "zod";
 
@@ -116,6 +119,12 @@ const Said = z.object({
 
 const run = promisify(execFile);
 
+/** `env` for a pvault process: on Windows a child opens no socket without SystemRoot and its kin, which MCP's default environment carries. */
+const launched = (env: Readonly<Record<string, string>>) => ({
+  ...getDefaultEnvironment(),
+  ...env,
+});
+
 /**
  * Runs a pvault command against a vault, with `answer` on its input for a
  * command that asks the Operator. Setup cannot go wrong, so a failure is a
@@ -124,7 +133,9 @@ const run = promisify(execFile);
 const pvaultIn =
   (env: Readonly<Record<string, string>>, answer = "") =>
   async (...args: readonly string[]): Promise<unknown> => {
-    const running = run(process.execPath, [PVAULT, ...args], { env });
+    const running = run(process.execPath, [PVAULT, ...args], {
+      env: launched(env),
+    });
     running.child.stdin?.end(answer);
     const { stdout } = await running;
     return stdout.trim() === "" ? undefined : JSON.parse(stdout);
@@ -197,7 +208,7 @@ const issuedElsewhere = async (
   ).id;
   await pvault("grant", agent, principalId, "certify");
   const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
+    env: launched(env),
   });
   const exited = nextEvent(server, "exit");
   try {
@@ -288,7 +299,7 @@ const template = once(async () => {
     await pvault("grant", agent, principal, "deposit", "certify", "export");
   }
   const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
+    env: launched(env),
   });
   const issuedEarlier = async () => {
     const asAgent = pvaultIn({ ...env, PVAULT_URL: await listening(server) });
@@ -432,7 +443,7 @@ export const openStage = async (): Promise<Stage> => {
   );
 
   const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
+    env: launched(env),
   });
   const url = await listening(server);
   const client = new Client({ name: "paper-vault-eval", version: "1.0.0" });

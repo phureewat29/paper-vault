@@ -17,7 +17,10 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import {
+  getDefaultEnvironment,
+  StdioClientTransport,
+} from "@modelcontextprotocol/sdk/client/stdio.js";
 import { invariant } from "es-toolkit";
 import { z } from "zod";
 
@@ -30,6 +33,8 @@ const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "pvault-test-"));
 const file = (name: string) => join(scratch, name);
 const environment = {
+  // A child on Windows opens no socket without SystemRoot and its kin, which MCP's default environment carries, as clients pass it.
+  ...getDefaultEnvironment(),
   // init seeds the vault's time zone from this, which the expiry line is written in.
   TZ: "Asia/Bangkok",
   PVAULT_HOME: file("vault"),
