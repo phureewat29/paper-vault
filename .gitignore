@@ -11,3 +11,6 @@ docs/
 
 # A run in progress, or one that stopped before it ended.
 apps/eval/runs/*.running/
+
+# The npm package pnpm build makes.
+dist/

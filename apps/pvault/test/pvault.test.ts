@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { crc32, deflateSync } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
@@ -28,8 +27,8 @@ import { err } from "@paper-vault/core/result";
 
 import type { Rejection } from "../src/outcome.ts";
 import { TOOLS } from "../src/agent/mcp/tools.ts";
+import { MAIN } from "./env.ts";
 
-const MAIN = fileURLToPath(new URL("../src/main.ts", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "pvault-test-"));
 const file = (name: string) => join(scratch, name);
 const environment = {

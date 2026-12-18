@@ -10,7 +10,7 @@ import {
 } from "./lint/boundaries.ts";
 
 export default defineConfig(
-  globalIgnores(["**/*.config.*"]),
+  globalIgnores(["**/*.config.*", "**/dist/"]),
   {
     files: ["**/*.ts"],
     extends: [
