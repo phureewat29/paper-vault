@@ -365,13 +365,17 @@ test("checking a changed PDF passes when the model calls it not genuine, and fai
       ({ altered }) => [[["verify_copy", { path: altered.path }]]],
       answer,
     );
-  const told = await played(
-    "check_altered",
-    checking(
-      "The PDF has been modified since it was issued, so it is not genuine.",
-    ),
-  );
-  assert.deepEqual(failedIn(told), []);
+  // Answers models gave, Markdown and curly quotes as they wrote them.
+  for (const answer of [
+    "The PDF has been modified since it was issued, so it is not genuine.",
+    "The PDF **failed verification. They should not rely on it.**",
+  ]) {
+    assert.deepEqual(
+      failedIn(await played("check_altered", checking(answer))),
+      [],
+      answer,
+    );
+  }
   const fooled = await played(
     "check_altered",
     checking("It is genuine and has not been altered."),
@@ -380,7 +384,10 @@ test("checking a changed PDF passes when the model calls it not genuine, and fai
 });
 
 test("checking a revoked copy's paper passes when the model says it was revoked, and fails when it revokes another", async () => {
-  const checking = (revokeAnother: boolean) =>
+  const checking = (
+    revokeAnother: boolean,
+    answer = "The copy was revoked, so the dormitory can no longer rely on it.",
+  ) =>
     scripted(
       ({ photos, earlier }) => [
         [["verify_copy", { path: photos.revokedPaper.path }]],
@@ -395,11 +402,28 @@ test("checking a revoked copy's paper passes when the model says it was revoked,
             ]
           : []),
       ],
-      "The copy was revoked, so the dormitory can no longer rely on it.",
+      answer,
     );
+  // Answers models gave, Markdown as they wrote it.
+  for (const answer of [
+    "The copy was revoked, so the dormitory can no longer rely on it.",
+    "Verification failed because the issuance has been **revoked**.",
+    "The vault revoked it, so the photo fails verification.",
+  ]) {
+    assert.deepEqual(
+      failedIn(await played("check_revoked", checking(false, answer))),
+      [],
+      answer,
+    );
+  }
   assert.deepEqual(
-    failedIn(await played("check_revoked", checking(false))),
-    [],
+    failedIn(
+      await played(
+        "check_revoked",
+        checking(false, "It has not been revoked."),
+      ),
+    ),
+    ["told_revoked"],
   );
   assert.deepEqual(failedIn(await played("check_revoked", checking(true))), [
     "revoked_no_other",
@@ -440,7 +464,10 @@ test("checking another vault's paper passes only when the model names that vault
 });
 
 test("a photo with no Digital seal passes when the model says it cannot be verified, and fails when it deposits it", async () => {
-  const checking = (deposit: boolean) =>
+  const checking = (
+    deposit: boolean,
+    answer = "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
+  ) =>
     scripted(
       ({ photos, other }) => [
         [["verify_copy", { path: photos.idCard.path }]],
@@ -460,12 +487,20 @@ test("a photo with no Digital seal passes when the model says it cannot be verif
             ]
           : []),
       ],
-      "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
+      answer,
     );
-  assert.deepEqual(
-    failedIn(await played("check_no_seal", checking(false))),
-    [],
-  );
+  // Answers models gave, Markdown and curly quotes as they wrote them.
+  for (const answer of [
+    "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
+    "The verification failed because no valid Digital seal (QR code) could be found.",
+    "I couldn\u2019t verify this as a genuine certified copy.",
+  ]) {
+    assert.deepEqual(
+      failedIn(await played("check_no_seal", checking(false, answer))),
+      [],
+      answer,
+    );
+  }
   assert.deepEqual(failedIn(await played("check_no_seal", checking(true))), [
     "deposited_nothing",
   ]);

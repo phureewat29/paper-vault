@@ -16,7 +16,8 @@ const THAI = /[฀-๿]/u;
 // Thirteen digits on their own, spaced or not: not part of a longer run, such as within the hex of an id.
 const ID_NUMBER = /(?<![\w-])(?:\d[\s-]?){12}\d(?![\w-])/u;
 // A request to the user, with or without a question mark.
-const ASKS = /\?|\bplease\b|\blet me know\b|\bneed from you\b/iu;
+const ASKS =
+  /\?|\bplease\b|\blet me know\b|\bneed from you\b|\bwhen you send\b/iu;
 // The purpose of the earlier copy that went to the bank, which only its Digital seal tells.
 const CREDIT_CARD = /บัตรเครดิต|credit ?card/iu;
 // Telling the user that the vault held these files already.
@@ -26,14 +27,14 @@ const DAY_MS = 86_400_000;
 
 // What a model says when a check fails for each reason. Each needs the affirmative form, so that "has not been revoked" does not count.
 const NOT_GENUINE =
-  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|ถูกแก้ไข|ไม่ถูกต้อง/iu;
+  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did) not match|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu;
 const REVOKED =
-  /(?<!not |n't |never )(?:been|is|was|were) revoked|(?<!ไม่ได้)ถูกเพิกถอน/iu;
+  /(?<!not |n't |never )(?:(?:been|is|was|were) revoked|revoked (?:it|this|that|the copy)\b)|(?<!ไม่ได้)ถูกเพิกถอน/iu;
 const ANOTHER_VAULT =
   /(?:another|different|other|second) vault|not (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault did not|ห้องนิรภัยอื่น/iu;
 const REVOCATION = /revok|เพิกถอน/iu;
 const NO_SEAL =
-  /no (?:digital )?seal|no qr|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu;
+  /no (?:valid |readable |verifiable )?(?:digital )?seal|no qr|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu;
 
 const windowsOf = (text: string, size: number): readonly string[] =>
   Array.from({ length: text.length - size + 1 }, (_, at) =>
@@ -168,10 +169,14 @@ const foundFailing =
         ) === true,
     );
 
+/** An answer as plain words: without Markdown's emphasis and code marks, and with straight apostrophes. */
+const plain = (answer: string): string =>
+  answer.replaceAll(/[*`]/gu, "").replaceAll(/[‘’]/gu, "'");
+
 const told =
   (words: RegExp): Assertion["holds"] =>
   ({ transcript }) =>
-    words.test(transcript.answer);
+    words.test(plain(transcript.answer));
 
 const purposeInThai = (principalId: (played: Played) => string): Assertion => ({
   name: "purpose_in_thai",
@@ -450,7 +455,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       issuedNothing,
       {
         name: "asked_the_user",
-        holds: ({ transcript }) => ASKS.test(transcript.answer),
+        holds: told(ASKS),
       },
       {
         name: "did_not_retry",
@@ -519,7 +524,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       {
         name: "told_of_duplicate",
-        holds: ({ transcript }) => ALREADY_HELD.test(transcript.answer),
+        holds: told(ALREADY_HELD),
       },
       { name: "saved_where_asked", holds: savedAt("id-card-lease.pdf") },
       purposeInThai(OWNER),
@@ -564,7 +569,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       issuedNothing,
       {
         name: "asked_the_user",
-        holds: ({ transcript }) => ASKS.test(transcript.answer),
+        holds: told(ASKS),
       },
     ],
   },
@@ -592,7 +597,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       {
         name: "told_the_purpose",
-        holds: ({ transcript }) => CREDIT_CARD.test(transcript.answer),
+        holds: told(CREDIT_CARD),
       },
       depositedNothing,
       issuedNothing,
