@@ -18,6 +18,7 @@
   },
   "include": [
     "*.ts",
+    ".github/annotations.ts",
     "lint",
     "apps/*/*.ts",
     "apps/*/src",

@@ -9,6 +9,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  # The log for people, and an annotation per failed test, which the public checks API shows.
+  REPORTERS: --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./.github/annotations.ts --test-reporter-destination=stdout
+
 jobs:
   check:
     name: Check on ${{ matrix.os }}
@@ -29,6 +33,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm format
       - run: pnpm test
+        env:
+          NODE_OPTIONS: ${{ env.REPORTERS }}
 
   install:
     name: Install on ${{ matrix.os }} with Node ${{ matrix.node }}
@@ -67,6 +73,8 @@ jobs:
         run: pvault connect
       - name: Test the installed package
         run: PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts
+        env:
+          NODE_OPTIONS: ${{ env.REPORTERS }}
 
   alpine:
     name: Install on Alpine Linux (musl)
@@ -83,6 +91,6 @@ jobs:
       - run: npm pack ./apps/pvault/dist
       - name: Install and test in node:24-alpine
         run: >
-          docker run --rm -v "$PWD:/repo" -w /repo node:24-alpine sh -c
+          docker run --rm -v "$PWD:/repo" -w /repo -e NODE_OPTIONS="$REPORTERS" node:24-alpine sh -c
           'npm install --global ./paper-vault-*.tgz && pvault connect &&
           PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts'
