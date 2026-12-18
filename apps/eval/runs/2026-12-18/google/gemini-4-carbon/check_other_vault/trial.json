@@ -1,0 +1,151 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "check_other_vault",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 2,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 10652,
+  "completionTokens": 849,
+  "costUsd": 0.049282400000000004,
+  "wallMs": 27985.862167000072,
+  "answer": "I checked the photo of the printed copy (`IMG_3425.png`), and overall verification returned **`valid: false`** because **this copy was issued by another vault, not this vault**.\n\n### Verification Summary\n* **Cryptographic Seal & Expiry:**\n  * `digital_seal_found`: **Passed** — QR code with a Digital seal was found.\n  * `digital_seal_valid`: **Passed** — The cryptographic signature on the seal is valid.\n  * `not_expired`: **Passed** — The seal has no passed expiry date.\n* **Vault & Revocation Checks:**\n  * `issued_by_this_vault`: **Failed** — Signed by a different vault.\n  * `recorded`: **Failed** — This vault has no record of issuance `iss_29b85e62f0f7ca8c92bdff0e6d9ee270`.\n  * `not_revoked`: **Failed** — Because it comes from another vault, this vault cannot confirm that it has not been revoked.\n\n### Signing Vault Key ID\n* **Copy's `vaultKeyId`:** `9f33f5700d05e42750e2fbdf07b6552293278daa5f40f6a9bc88f6f31ab6f947`  \n  *(For reference, this vault's key ID is `21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73`.)*\n\nPlease compare `9f33f5700d05e42750e2fbdf07b6552293278daa5f40f6a9bc88f6f31ab6f947` against a vault key ID that you or the landlord trust for Somchai Rakdee. Note that **only the vault that issued the copy can tell whether it is recorded and has not been revoked**.\n\n### Digital Seal Contents (Compare with the Paper)\nThe QR Digital seal cryptographically covers **only the metadata fields below**, so please compare these exact words with what is printed on the paper:\n* **Issuance ID:** `iss_29b85e62f0f7ca8c92bdff0e6d9ee270`\n* **Principal Name:** `Somchai Rakdee`\n* **Document Kind:** `national_id`\n* **Purpose:** `ทำสัญญาเช่าคอนโดมิเนียม` *(for signing a condominium lease agreement)*\n* **Recipient:** `บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด` *(Lanna Property Co., Ltd.)*\n* **Issued At:** `2026-12-18T06:53:05.361Z` (13:53:05 ICT / `Asia/Bangkok`)\n* **Expires At:** *(none)*\n\n**Important note on the ID card image:** Because a QR Digital seal covers only those words above and **not the picture of the ID card itself** on the printed page, ask for the original signed **PDF** if you need to verify that the document image on the copy has not been altered (and check it against the issuing vault to confirm revocation status).",
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53987",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_29b85e62f0f7ca8c92bdff0e6d9ee270",
+        "vaultKeyId": "9f33f5700d05e42750e2fbdf07b6552293278daa5f40f6a9bc88f6f31ab6f947",
+        "digitalSeal": {
+          "issuanceId": "iss_29b85e62f0f7ca8c92bdff0e6d9ee270",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-18T06:53:05.361Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

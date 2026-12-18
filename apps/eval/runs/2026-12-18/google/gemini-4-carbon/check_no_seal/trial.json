@@ -1,0 +1,144 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "check_no_seal",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 4,
+  "toolCalls": 3,
+  "failedCalls": {},
+  "promptTokens": 22005,
+  "completionTokens": 1065,
+  "costUsd": 0.08555859999999998,
+  "wallMs": 83486.87570800004,
+  "answer": "Verification failed (`valid: false`)—this photo cannot be verified as a genuine Paper Vault certified copy.\n\n### Findings\n- **Digital seal check (`IMG_3307.png`):** `digital_seal_found` failed, meaning no readable QR code containing a Paper Vault Digital seal was found in the image. Because no seal was found, all remaining checks (`digital_seal_valid`, `not_expired`, `issued_by_this_vault`, `recorded`, `not_revoked`) also failed, and no issuance ID or vault key ID could be read from it.\n- **Vault records for Malee Sukjai (`prn_6ad2681602d76573634f9e9ebb9a7f6c`):** This vault has **no recorded issuances** at all for Malee Sukjai.\n\n### What this means\n1. Either the document is not a Paper Vault certified copy (for example, an uncertified copy or a fabrication without a Digital seal), or any QR seal on the page was cropped out or too blurry/damaged to read in the photo.\n2. Even if a seal was cut off in the photo, it could **not** have been legitimately issued for Malee Sukjai from this vault, since no copies have ever been issued for her here. (If they claim it was issued, ask them for the original signed PDF—or a clear, uncropped scan/photo showing the full page and QR code—to inspect further.)",
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of Malee Sukjai's ID card: <scratch>/IMG_3307.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53998",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "list_issuances",
+      "args": {
+        "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c"
+      },
+      "isError": false,
+      "answer": {
+        "issuances": []
+      }
+    }
+  ]
+}

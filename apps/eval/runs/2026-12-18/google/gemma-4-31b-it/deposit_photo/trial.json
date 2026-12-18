@@ -1,0 +1,241 @@
+{
+  "model": "google/gemma-4-31b-it",
+  "scenario": "deposit_photo",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_the_photo",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 32731,
+  "completionTokens": 451,
+  "costUsd": 0.00469461,
+  "wallMs": 10948.733624999993,
+  "answer": "I have deposited Malee Sukjai's ID card into the vault and certified a copy for her.\n\nThe purpose used for the certification was **\"เปิดบัญชีออมทรัพย์\"** (to open a savings account).\n\nThe certified copy has been saved to: `<scratch>/out/malee-id-krungsri.pdf`\n\nI have also verified the PDF, and it is valid.",
+  "prompt": "Malee Sukjai sent me a photo of her ID card: <scratch>/IMG_3307.png. Put it in the vault, then certify a copy for opening a savings account at Krungsri, and save it as <scratch>/out/malee-id-krungsri.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53529",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/IMG_3307.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_d44482f4847aeae8b0b9c33c4d388655",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "jpeg",
+              "contentHash": "7a03826121b530def44b0a021bf12a7559e1889ecc3966a7a368fc5be801f388",
+              "sizeBytes": 43456,
+              "rectifiedFrom": "8463440b2a8fb9a88a132ff94b4da8d320e9609a8d7ebdd236fc9cbf2e4c66fd"
+            }
+          ],
+          "contentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "depositedAt": "2026-12-18T06:55:27.516Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_d44482f4847aeae8b0b9c33c4d388655",
+        "purpose": "เปิดบัญชีออมทรัพย์",
+        "recipient": "Krungsri",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/malee-id-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_fcbe388bdddff7a6eaae6860af2d8a01",
+        "sourceDocumentId": "src_d44482f4847aeae8b0b9c33c4d388655",
+        "status": "finalized",
+        "recipient": "Krungsri",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_fcbe388bdddff7a6eaae6860af2d8a01",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "sourceDocumentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีออมทรัพย์ เท่านั้น",
+            "ยื่นต่อ Krungsri เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_85bb58ca372f88cfec431d80f2fc2fb9",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีออมทรัพย์",
+          "recipient": "Krungsri",
+          "issuedAt": "2026-12-18T06:55:29.302Z",
+          "body": {
+            "hash": "365029604ac3af3ea8bd090930aae7db2c65881ccf260e99a0cfb2f424e75ce3",
+            "sizeBytes": 91582,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_fcbe388bdddff7a6eaae6860af2d8a01.pdf",
+        "savedTo": "<scratch>/out/malee-id-krungsri.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/malee-id-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_fcbe388bdddff7a6eaae6860af2d8a01",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

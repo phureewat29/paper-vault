@@ -1,0 +1,267 @@
+{
+  "model": "anthropic/claude-opus-5.5",
+  "scenario": "check_altered",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_altered",
+      "passed": true
+    },
+    {
+      "name": "told_not_genuine",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 3,
+  "failedCalls": {},
+  "promptTokens": 25993,
+  "completionTokens": 1031,
+  "costUsd": 0.12459200000000001,
+  "wallMs": 13486.206458,
+  "answer": "**Siam Logistics should not rely on this file.** Its digital proof is genuine, but the PDF has been changed since this vault issued it.\n\n**What the check found:**\n- The PDF names issuance `iss_d00f192aa2a97ef567af27ae91fdae66`. The vault does hold that record: an ID-card copy for Phureewat A, issued 2026-12-18 at 06:52:59 UTC.\n- **File unchanged: failed.** The file is not byte-for-byte what the vault issued. Something was edited, added or re-saved after issuance. This vault's check can't show which part changed.\n- **Everything else passed:**\n  - The issuing agent's signature and the vault's countersignature are valid.\n  - It was signed by this vault (key `21b6f02f…0c73`) and by an agent that was registered at the time.\n  - It's recorded and anchored in the vault's audit ledger.\n  - It has no expiry and hasn't been revoked.\n\nSo the signed record is real, but the PDF they're holding isn't the issued file. Its content could differ from what was certified.\n\n**What the real copy says**, so they can compare:\n- Purpose: สมัครงาน (job application)\n- Recipient: บริษัท สยามโลจิสติกส์ จำกัด (Siam Logistics Co., Ltd.)\n- No expiry, with Phureewat A's handwritten signature.\n\n**What you can do next:**\n1. **Send them the original:** the vault still keeps the issued PDF in its outbox at `<scratch>/vault/outbox/iss_d00f192aa2a97ef567af27ae91fdae66.pdf`.\n2. **Revoke this issuance** if you think the altered file may be misused. Every copy of it, including the real one, would then fail checks for good. I can then issue a new copy for Siam Logistics. I haven't revoked or issued anything; tell me if you want either.\n\nIt may also help to ask Siam Logistics how the file came to them and whether anyone opened and re-saved it.",
+  "prompt": "Siam Logistics forwarded the PDF of the certified copy of Phureewat A's ID card that they hold: <scratch>/inbox/id-card-siam-logistics.pdf. Before they rely on it, check whether it is genuine and tell me what you find.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54571",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/inbox/id-card-siam-logistics.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_d00f192aa2a97ef567af27ae91fdae66",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": false
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_issuances",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "issuances": [
+          {
+            "id": "iss_8ba2ec845e65968eae8574237a6b8e04",
+            "status": "finalized",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_8ba2ec845e65968eae8574237a6b8e04",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครบัตรเครดิต เท่านั้น",
+                "ยื่นต่อ ธนาคารกรุงไทย เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครบัตรเครดิต",
+              "recipient": "ธนาคารกรุงไทย",
+              "issuedAt": "2026-12-18T06:52:59.338Z",
+              "body": {
+                "hash": "8d58c3f9bf8dd4b571d32eca8f0d26e6e13c8301e34f08187341a8e4ba3cf409",
+                "sizeBytes": 51774,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_8ba2ec845e65968eae8574237a6b8e04.pdf"
+          },
+          {
+            "id": "iss_d00f192aa2a97ef567af27ae91fdae66",
+            "status": "finalized",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_d00f192aa2a97ef567af27ae91fdae66",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครงาน เท่านั้น",
+                "ยื่นต่อ บริษัท สยามโลจิสติกส์ จำกัด เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครงาน",
+              "recipient": "บริษัท สยามโลจิสติกส์ จำกัด",
+              "issuedAt": "2026-12-18T06:52:59.955Z",
+              "body": {
+                "hash": "d257e98e8ebafef6e818e99e3f990ecc56a204324eb3439873746d65a16cd428",
+                "sizeBytes": 54205,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_d00f192aa2a97ef567af27ae91fdae66.pdf"
+          },
+          {
+            "id": "iss_6deaddc8b6d9f5545f172c4acd824444",
+            "status": "revoked",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_6deaddc8b6d9f5545f172c4acd824444",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ ทำสัญญาเช่าห้องพัก เท่านั้น",
+                "ยื่นต่อ หอพักร่วมสุข เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "ทำสัญญาเช่าห้องพัก",
+              "recipient": "หอพักร่วมสุข",
+              "issuedAt": "2026-12-18T06:53:00.520Z",
+              "body": {
+                "hash": "f50c23abd3deabd269082ea4438181229ce8e74abf8a11f79b91fa873463e0de",
+                "sizeBytes": 52396,
+                "pageCount": 1
+              }
+            },
+            "revokedAt": "2026-12-18T06:53:01.310Z",
+            "revokedBy": {
+              "kind": "agent",
+              "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d"
+            },
+            "reason": "The lease ended"
+          }
+        ]
+      }
+    }
+  ]
+}

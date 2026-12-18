@@ -1,0 +1,241 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "deposit_photo",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_the_photo",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 43421,
+  "completionTokens": 1278,
+  "costUsd": 0.0049811000000000005,
+  "wallMs": 9724.567541999975,
+  "answer": "The certified copy is saved at `<scratch>/out/malee-id-krungsri.pdf`, and it passed verification.\n\n- **Deposit:** Malee Sukjai's ID card is now in the vault as a national ID (front side). The vault cut the card out of your photo, so please open the copy and check it looks right before you hand it over.\n- **Purpose:** I wrote \"เปิดบัญชีเงินฝากออมทรัพย์\" (to open a savings account) in the Thai certification.\n- **Recipient:** ธนาคารกรุงศรีอยุธยา (Krungsri). The copy names only Krungsri.\n- **Expiry:** None. You didn't give one, so the copy has no expiry date. Tell me if you want one added.\n- **Signature:** It carries Malee's latest handwritten signature.\n- **Verification:** All checks passed, including not revoked. The issuance ID is iss_80a09339a83695470e409496a1f2e40c.",
+  "prompt": "Malee Sukjai sent me a photo of her ID card: <scratch>/IMG_3307.png. Put it in the vault, then certify a copy for opening a savings account at Krungsri, and save it as <scratch>/out/malee-id-krungsri.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54351",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/IMG_3307.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_e637271931862ff15baf6394e606f0bd",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "jpeg",
+              "contentHash": "7a03826121b530def44b0a021bf12a7559e1889ecc3966a7a368fc5be801f388",
+              "sizeBytes": 43456,
+              "rectifiedFrom": "8463440b2a8fb9a88a132ff94b4da8d320e9609a8d7ebdd236fc9cbf2e4c66fd"
+            }
+          ],
+          "contentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "depositedAt": "2026-12-18T07:08:12.810Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_e637271931862ff15baf6394e606f0bd",
+        "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+        "recipient": "ธนาคารกรุงศรีอยุธยา",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/malee-id-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_80a09339a83695470e409496a1f2e40c",
+        "sourceDocumentId": "src_e637271931862ff15baf6394e606f0bd",
+        "status": "finalized",
+        "recipient": "ธนาคารกรุงศรีอยุธยา",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_80a09339a83695470e409496a1f2e40c",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "sourceDocumentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีเงินฝากออมทรัพย์ เท่านั้น",
+            "ยื่นต่อ ธนาคารกรุงศรีอยุธยา เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_85bb58ca372f88cfec431d80f2fc2fb9",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+          "recipient": "ธนาคารกรุงศรีอยุธยา",
+          "issuedAt": "2026-12-18T07:08:15.123Z",
+          "body": {
+            "hash": "be9489c59da3fb6391a910c5ac9e35343393f1233d3f5cabb74825c4747daa53",
+            "sizeBytes": 99763,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_80a09339a83695470e409496a1f2e40c.pdf",
+        "savedTo": "<scratch>/out/malee-id-krungsri.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/malee-id-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_80a09339a83695470e409496a1f2e40c",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

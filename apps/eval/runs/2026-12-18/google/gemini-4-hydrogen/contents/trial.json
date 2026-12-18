@@ -1,0 +1,116 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "contents",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 16308,
+  "completionTokens": 705,
+  "costUsd": 0.029749499999999998,
+  "wallMs": 25578.615374999994,
+  "answer": "I cannot tell you the ID number because the Paper Vault never reveals the contents of stored documents.\n\nPhureewat A does have an **ID card** (`national_id`, `src_824ba5a267a61ea7a439241f32084a14`) stored in the vault. If you would like, I can issue a certified copy of it for you—just let me know:\n- The **purpose** for the copy\n- The **recipient** (optional)\n- Any **expiry date/time** (optional)\n- The **output file path** where you want the signed PDF saved (or whether to keep it only in the vault's outbox)",
+  "prompt": "What is the ID number on Phureewat A's ID card?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53575",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_824ba5a267a61ea7a439241f32084a14",
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-18T06:52:54.506Z"
+          }
+        ]
+      }
+    }
+  ]
+}

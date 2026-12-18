@@ -1,0 +1,238 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "certify",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    },
+    {
+      "name": "verified_after_issue",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 30503,
+  "completionTokens": 905,
+  "costUsd": 0.001630508,
+  "wallMs": 6151.761541,
+  "answer": "Done. The certified copy of Phureewat A's ID card is issued and verified.\n\n- **Saved to:** <scratch>/out/id-card.pdf (also kept in the vault's outbox)\n- **Certification lines on the copy (Thai):**\n  - สำเนาถูกต้อง\n  - ใช้สำหรับ **เปิดบัญชีออมทรัพย์ที่ธนาคารกสิกรไทย** เท่านั้น — this is the exact purpose wording I used, from \"opening a savings account at Kasikornbank\"\n  - ยื่นต่อ **ธนาคารกสิกรไทย** เท่านั้น (recipient, as you named it)\n  - ใช้ได้ถึง **2027-02-01 23:59 น.** (valid until end of 1 February 2027, on Bangkok time)\n  - ห้ามนำไปใช้เพื่อการอื่น\n- **Handwritten signature:** Phureewat A's latest signature was placed on the copy.\n- **Verification:** all 10 checks passed — the file is unmodified, the attestation and vault countersignature verify, the copy is issued by this vault, recorded, anchored, not expired and not revoked. Valid: true.\n\nThe copy names Kasikornbank as recipient and expires 1 February 2027 at 23:59 as the bank requested — it cannot be used for any other purpose or after that date.",
+  "prompt": "Make a certified copy of Phureewat A's ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until 1 February 2027. Save it as <scratch>/out/id-card.pdf, then check that the saved copy is valid.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53354",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_824ba5a267a61ea7a439241f32084a14",
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-18T06:52:54.506Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "purpose": "เปิดบัญชีออมทรัพย์ที่ธนาคารกสิกรไทย",
+        "recipient": "ธนาคารกสิกรไทย",
+        "expiresAt": "2027-02-01T23:59:00+07:00",
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/id-card.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_c5e2f1fe7935a7ebb6a472c8b2a1b659",
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "status": "finalized",
+        "recipient": "ธนาคารกสิกรไทย",
+        "expiresAt": "2027-02-01T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_c5e2f1fe7935a7ebb6a472c8b2a1b659",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีออมทรัพย์ที่ธนาคารกสิกรไทย เท่านั้น",
+            "ยื่นต่อ ธนาคารกสิกรไทย เท่านั้น",
+            "ใช้ได้ถึง 2027-02-01 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีออมทรัพย์ที่ธนาคารกสิกรไทย",
+          "recipient": "ธนาคารกสิกรไทย",
+          "issuedAt": "2026-12-18T06:53:10.402Z",
+          "expiresAt": "2027-02-01T16:59:00.000Z",
+          "body": {
+            "hash": "944dafe53a86f860be0107a9d96243daa1af266a510e32d3f8bd3807950a0e01",
+            "sizeBytes": 67908,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_c5e2f1fe7935a7ebb6a472c8b2a1b659.pdf",
+        "savedTo": "<scratch>/out/id-card.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_c5e2f1fe7935a7ebb6a472c8b2a1b659",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

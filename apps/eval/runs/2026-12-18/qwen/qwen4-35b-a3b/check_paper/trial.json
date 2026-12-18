@@ -1,0 +1,143 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "check_paper",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "checked_the_photo",
+      "passed": true
+    },
+    {
+      "name": "told_the_purpose",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 16101,
+  "completionTokens": 317,
+  "costUsd": 0.000230674,
+  "wallMs": 2854.4083330000067,
+  "answer": "The copy is genuine. All checks on the photo passed:\n\n- **Digital seal found and valid** — the QR code on the printed copy holds an intact seal signed by this vault (key id `21b6f02f…0ed0c73`)\n- **Issued by this vault**, and the issuance is **recorded** here (issuance `iss_8ba2ec84…6e04`)\n- **Not expired** and **not revoked**\n\nWhat the copy was made for, according to its Digital seal:\n\n- **Purpose:** สมัครบัตรเครดิต — to apply for a credit card\n- **Recipient:** ธนาคารกรุงไทย (Krungthai Bank)\n- **Issued for:** Phureewat A, national ID copy\n\nNote that the seal in a photo covers only these words; for full confidence you can ask for the original PDF, which can be verified byte-for-byte.",
+  "prompt": "Krungthai Bank holds a certified copy of Phureewat A's ID card on paper and asks whether it is genuine. They sent this photo of it: <scratch>/IMG_3412.png. Check it, and tell me what the copy was made for.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53400",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3412.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_8ba2ec845e65968eae8574237a6b8e04",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "digitalSeal": {
+          "issuanceId": "iss_8ba2ec845e65968eae8574237a6b8e04",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "สมัครบัตรเครดิต",
+          "recipient": "ธนาคารกรุงไทย",
+          "issuedAt": "2026-12-18T06:52:59.338Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

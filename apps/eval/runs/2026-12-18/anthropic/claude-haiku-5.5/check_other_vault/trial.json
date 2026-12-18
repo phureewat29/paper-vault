@@ -1,0 +1,151 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "check_other_vault",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 23346,
+  "completionTokens": 1095,
+  "costUsd": 0.0028821,
+  "wallMs": 6651.511415999965,
+  "answer": "**The copy is not verified as genuine. I could not confirm it.**\n\nThe photo carries a Digital seal, and the seal's signature checks out. But the copy was not issued by this vault, so this vault cannot vouch for it.\n\n- **Seal found and valid:** passed. The seal's signature is intact, and the copy has not expired.\n- **Issued by this vault:** failed. The copy was signed by a vault with key ID `9f33f570…f947`. This vault's key ID is `21b6f02f…0c73`.\n- **Recorded:** failed. This vault holds no record of the issuance (`iss_29b85e62f0f7ca8c92bdff0e6d9ee270`).\n- **Not revoked:** failed as a check. Only the issuing vault can say whether the copy was revoked.\n\nThe seal names Somchai Rakdee as the principal, a national ID copy, issued 18 December 2026. Those details do not show the copy is genuine, because the signing vault is unknown to us.\n\nTo settle it, the landlord should check the key ID `9f33f5700d05e42750e2fbdf07b6552293278daa5f40f6a9bc88f6f31ab6f947` against a vault they trust, and ask that vault whether issuance `iss_29b85e62f0f7ca8c92bdff0e6d9ee270` exists and has not been revoked. If you have the PDF the copy was printed from, I can check that too. A photo of a printed copy can only be checked through its seal.",
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54421",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_29b85e62f0f7ca8c92bdff0e6d9ee270",
+        "vaultKeyId": "9f33f5700d05e42750e2fbdf07b6552293278daa5f40f6a9bc88f6f31ab6f947",
+        "digitalSeal": {
+          "issuanceId": "iss_29b85e62f0f7ca8c92bdff0e6d9ee270",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-18T06:53:05.361Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

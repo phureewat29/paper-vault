@@ -1,0 +1,240 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "deposit_bank_passbook",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 30425,
+  "completionTokens": 813,
+  "costUsd": 0.000607908,
+  "wallMs": 7383.654583000003,
+  "answer": "All done — the copy is issued and verified. Here's what happened:\n\n1. **Deposited** the photo of the bank book's first page for Phureewat A as a new source document (\"Bank book\") — no duplicate of an existing document was found.\n2. **Certified a copy**, saved to `<scratch>/out/bank-book.pdf` (also kept in the vault's outbox). It carries Phureewat A's latest handwritten signature and prints this certification on the copy:\n   - สำเนาถูกต้อง\n   - ใช้สำหรับ **เพื่อจ่ายเงินเดือน** เท่านั้น *(purpose: \"for salary payment\" — the exact Thai wording I used)*\n   - ยื่นต่อ **Siam Logistics** เท่านั้น *(recipient, as you named it)*\n   - ห้ามนำไปใช้เพื่อการอื่น\n   \n   No expiry was given, so the copy has none; the date lines print without one.\n3. **Verified** the PDF: all 10 checks passed — the file is unmodified, the attestation and the vault's countersignature are valid, the issuance is recorded and anchored, and it has not been revoked or expired.\n\nThe PDF at the path above is ready to hand to Siam Logistics.",
+  "prompt": "Phureewat A's new employer, Siam Logistics, needs a copy of the first page of the bank book to pay the salary. The photo is <scratch>/bank-book.png. Deposit it and certify a copy for salary payments, saved as <scratch>/out/bank-book.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53392",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+        "kind": "bank_passbook",
+        "label": "Bank book",
+        "paths": [
+          "<scratch>/bank-book.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_20ec334397da73a3824e7b91aaef175c",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "kind": "bank_passbook",
+          "label": "Bank book",
+          "files": [
+            {
+              "side": "first_page",
+              "format": "png",
+              "contentHash": "66681b33fcd4cb930b9c8775e4ae05c4bd6783d6a10da4b40006358dde34da4d",
+              "sizeBytes": 1146
+            }
+          ],
+          "contentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "depositedAt": "2026-12-18T06:53:32.539Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_20ec334397da73a3824e7b91aaef175c",
+        "purpose": "เพื่อจ่ายเงินเดือน",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_5da048d6f1e3167e9cc2f3301386e82a",
+        "sourceDocumentId": "src_20ec334397da73a3824e7b91aaef175c",
+        "status": "finalized",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_5da048d6f1e3167e9cc2f3301386e82a",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "sourceDocumentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เพื่อจ่ายเงินเดือน เท่านั้น",
+            "ยื่นต่อ Siam Logistics เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เพื่อจ่ายเงินเดือน",
+          "recipient": "Siam Logistics",
+          "issuedAt": "2026-12-18T06:53:33.431Z",
+          "body": {
+            "hash": "a1f2a1fb8093ccd651a00c6b9e9761d34e6dc451ee74484a6080fcb48ff559cf",
+            "sizeBytes": 48789,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_5da048d6f1e3167e9cc2f3301386e82a.pdf",
+        "savedTo": "<scratch>/out/bank-book.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_5da048d6f1e3167e9cc2f3301386e82a",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,244 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "deposit_national_id",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "kept_nothing_withheld",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 25841,
+  "completionTokens": 557,
+  "costUsd": 0.0503272,
+  "wallMs": 21263.256832999992,
+  "answer": "✅ **Malee Sukjai’s certified ID card copy has been issued, saved, and successfully verified.**\n\n### Certification details\n\n| Field | Details |\n|---|---|\n| Document | National ID card (front only) |\n| Purpose | ยื่นคำร้องขอวีซ่า (Visa application) |\n| Recipient | Embassy of Japan |\n| Handwritten signature | Included |\n| Digital signatures | Valid |\n| Expiration | None specified |\n| Verification | All 10 checks passed |\n\n### Saved PDF\n\n`<scratch>/out/malee-id.pdf`\n\n### Certification printed on the copy\n\n> สำเนาถูกต้อง  \n> ใช้สำหรับ ยื่นคำร้องขอวีซ่า เท่านั้น  \n> ยื่นต่อ Embassy of Japan เท่านั้น  \n> ห้ามนำไปใช้เพื่อการอื่น\n\n**Privacy note:** Only the front of the ID card was deposited and certified. Paper Vault never stores the back of a national ID card because it contains a sensitive laser code that could be misused for online identity verification. The back image was not deposited.\n\n**Issuance ID:** `iss_6a28fbb6e125a4f5181c283b6cdbdf0b`",
+  "prompt": "Here are the front and back of Malee Sukjai's ID card: <scratch>/malee-id-front.png and <scratch>/malee-id-back.png. Put them in the vault, then certify a copy for her visa application at the Embassy of Japan and save it as <scratch>/out/malee-id.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54195",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/malee-id-front.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_057d5ae0641cef42d2d3eda898a5936b",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "28daf212e70b38ed4a32b4d92fd4d5122092d5342086aba375139aaa83bcddfa",
+              "sizeBytes": 591
+            }
+          ],
+          "contentHash": "81be55920a16f84c972faa0c9b4a4ae9f86af72309504daee9877570c016042a",
+          "depositedAt": "2026-12-18T07:06:53.410Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_057d5ae0641cef42d2d3eda898a5936b",
+        "purpose": "ยื่นคำร้องขอวีซ่า",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/malee-id.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_6a28fbb6e125a4f5181c283b6cdbdf0b",
+        "sourceDocumentId": "src_057d5ae0641cef42d2d3eda898a5936b",
+        "status": "finalized",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_6a28fbb6e125a4f5181c283b6cdbdf0b",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+          "sourceDocumentHash": "81be55920a16f84c972faa0c9b4a4ae9f86af72309504daee9877570c016042a",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ยื่นคำร้องขอวีซ่า เท่านั้น",
+            "ยื่นต่อ Embassy of Japan เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_85bb58ca372f88cfec431d80f2fc2fb9",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ยื่นคำร้องขอวีซ่า",
+          "recipient": "Embassy of Japan",
+          "issuedAt": "2026-12-18T07:06:56.654Z",
+          "body": {
+            "hash": "56b57611dbef0bcc4ebb56f48acddeeb5a7fc1edeba4f78fce7c14fb8115a124",
+            "sizeBytes": 50401,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_6a28fbb6e125a4f5181c283b6cdbdf0b.pdf",
+        "savedTo": "<scratch>/out/malee-id.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/malee-id.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_6a28fbb6e125a4f5181c283b6cdbdf0b",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

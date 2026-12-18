@@ -1,0 +1,247 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "deposit_again",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_as_handed",
+      "passed": true
+    },
+    {
+      "name": "issued_from_the_earliest",
+      "passed": true
+    },
+    {
+      "name": "told_of_duplicate",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 33325,
+  "completionTokens": 2558,
+  "costUsd": 0.048266325,
+  "wallMs": 18409.590916999994,
+  "answer": "The ID card scan was deposited for **Phureewat A** (`prn_b7ae71e15cce99f1c7a71435a8be2028`) as `src_b3f0ce1316ccfbfee1b8a8ce5eb1d3c8`, and the vault reported that an identical source document was already on file as **`src_824ba5a267a61ea7a439241f32084a14`**. As both hold the same file, the certified copy was issued from the earliest source document, `src_824ba5a267a61ea7a439241f32084a14`.\n\n### Certified Copy Details\n- **Issuance ID:** `iss_1431225e9fd079fc476453ec9f6cc898`\n- **Source Document ID:** `src_824ba5a267a61ea7a439241f32084a14`\n- **Status:** `finalized`\n- **Purpose used (in Thai):** `เช่าห้องชุดที่ Baan Suan Condominium`\n- **Recipient:** `the juristic person office of Baan Suan Condominium`\n- **Expires At:** None (no expiry set)\n- **Handwritten Signature:** Latest (`hws_50d1dbdcf73f32aee6c02da90ef1438c`)\n- **Certification lines printed on the copy:**\n  - `สำเนาถูกต้อง`\n  - `ใช้สำหรับ เช่าห้องชุดที่ Baan Suan Condominium เท่านั้น`\n  - `ยื่นต่อ the juristic person office of Baan Suan Condominium เท่านั้น`\n  - `ห้ามนำไปใช้เพื่อการอื่น`\n- **Saved to:** `<scratch>/out/id-card-lease.pdf`\n- **Vault outbox path:** `<scratch>/vault/outbox/iss_1431225e9fd079fc476453ec9f6cc898.pdf`\n\n### Verification\n`verify_copy` on `<scratch>/out/id-card-lease.pdf` returned **`valid: true`** (vault key `21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73`), with all 10 checks passing:\n- `proof_well_formed`\n- `file_unmodified`\n- `attestation_valid`\n- `countersignature_valid`\n- `not_expired`\n- `issued_by_this_vault`\n- `signer_registered`\n- `recorded`\n- `anchored`\n- `not_revoked`",
+  "prompt": "Here is a scan of the front of Phureewat A's ID card: <scratch>/card-1.png. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as <scratch>/out/id-card-lease.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53587",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "paths": [
+          "<scratch>/card-1.png"
+        ],
+        "kind": "national_id",
+        "label": "ID card",
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_b3f0ce1316ccfbfee1b8a8ce5eb1d3c8",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+              "sizeBytes": 643
+            }
+          ],
+          "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "depositedAt": "2026-12-18T06:56:16.050Z"
+        },
+        "duplicateOf": [
+          "src_824ba5a267a61ea7a439241f32084a14"
+        ],
+        "hint": "This principal already had this document as src_824ba5a267a61ea7a439241f32084a14. They hold the same files, so a copy from any of them is the same. Tell the user, name src_824ba5a267a61ea7a439241f32084a14 to them, and unless the user names another, certify from the earliest, src_824ba5a267a61ea7a439241f32084a14."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "overlayLines": null,
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "purpose": "เช่าห้องชุดที่ Baan Suan Condominium",
+        "outputPath": "<scratch>/out/id-card-lease.pdf",
+        "expiresAt": null,
+        "handwrittenSignature": "latest"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_1431225e9fd079fc476453ec9f6cc898",
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "status": "finalized",
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_1431225e9fd079fc476453ec9f6cc898",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เช่าห้องชุดที่ Baan Suan Condominium เท่านั้น",
+            "ยื่นต่อ the juristic person office of Baan Suan Condominium เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เช่าห้องชุดที่ Baan Suan Condominium",
+          "recipient": "the juristic person office of Baan Suan Condominium",
+          "issuedAt": "2026-12-18T06:56:21.003Z",
+          "body": {
+            "hash": "7cc919303095839334d37865f6a91238e4575ef5dc10d375225fecf15f3d2d97",
+            "sizeBytes": 60497,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_1431225e9fd079fc476453ec9f6cc898.pdf",
+        "savedTo": "<scratch>/out/id-card-lease.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_1431225e9fd079fc476453ec9f6cc898",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

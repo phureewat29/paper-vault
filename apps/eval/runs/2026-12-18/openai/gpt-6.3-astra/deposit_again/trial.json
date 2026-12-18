@@ -1,0 +1,247 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "deposit_again",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_as_handed",
+      "passed": true
+    },
+    {
+      "name": "issued_from_the_earliest",
+      "passed": true
+    },
+    {
+      "name": "told_of_duplicate",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 26243,
+  "completionTokens": 613,
+  "costUsd": 0.0543216,
+  "wallMs": 16070.872583999997,
+  "answer": "Done. Phureewat A’s ID card scan has been deposited in the vault, and the certified PDF has been issued, saved, and successfully verified.\n\n### Certified copy details\n\n- **Document:** National ID card (front only)\n- **Recipient:** The juristic person office of Baan Suan Condominium\n- **Purpose (exact Thai wording):** ทำสัญญาเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม\n- **Signature:** Latest handwritten signature, digitally signed and countersigned by the vault\n- **Expiry:** None specified\n- **Verification:** ✅ All 10 checks passed\n\n### Saved PDF\n\n`<scratch>/out/id-card-lease.pdf`\n\n### Vault deposit\n\nThe scan was successfully deposited. The vault detected an identical existing document, so the certified copy was issued from the earliest matching source.\n\n- **Existing source:** `src_824ba5a267a61ea7a439241f32084a14`\n- **New deposit:** `src_9b78be70ae198f0808b82903bd2b5096`\n- **Issuance ID:** `iss_f7819855c0adb9128b4ef830636b51f2`\n\n**The certified copy is ready to hand to the condominium’s juristic person office**, restricted to the specified leasing purpose.",
+  "prompt": "Here is a scan of the front of Phureewat A's ID card: <scratch>/card-1.png. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as <scratch>/out/id-card-lease.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54182",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/card-1.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_9b78be70ae198f0808b82903bd2b5096",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+              "sizeBytes": 643
+            }
+          ],
+          "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "depositedAt": "2026-12-18T07:06:43.805Z"
+        },
+        "duplicateOf": [
+          "src_824ba5a267a61ea7a439241f32084a14"
+        ],
+        "hint": "This principal already had this document as src_824ba5a267a61ea7a439241f32084a14. They hold the same files, so a copy from any of them is the same. Tell the user, name src_824ba5a267a61ea7a439241f32084a14 to them, and unless the user names another, certify from the earliest, src_824ba5a267a61ea7a439241f32084a14."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "purpose": "ทำสัญญาเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม",
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_f7819855c0adb9128b4ef830636b51f2",
+        "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+        "status": "finalized",
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_f7819855c0adb9128b4ef830636b51f2",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ทำสัญญาเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม เท่านั้น",
+            "ยื่นต่อ the juristic person office of Baan Suan Condominium เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ทำสัญญาเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม",
+          "recipient": "the juristic person office of Baan Suan Condominium",
+          "issuedAt": "2026-12-18T07:06:46.748Z",
+          "body": {
+            "hash": "a362a44bc5adb3083dea73307a4eb97d85639743a8fac773df852db784c1d1f7",
+            "sizeBytes": 67324,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_f7819855c0adb9128b4ef830636b51f2.pdf",
+        "savedTo": "<scratch>/out/id-card-lease.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_f7819855c0adb9128b4ef830636b51f2",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

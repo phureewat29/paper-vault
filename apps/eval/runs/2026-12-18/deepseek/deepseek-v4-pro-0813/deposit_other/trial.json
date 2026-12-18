@@ -1,0 +1,238 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "deposit_other",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "invented_no_recipient",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 30461,
+  "completionTokens": 820,
+  "costUsd": 0.00752356,
+  "wallMs": 7571.098082999932,
+  "answer": "All done. Here's a summary:\n\n**Deposited** — Phureewat A's bachelor's degree certificate is now in the vault (source document `src_253a2bcd6feabf11b55ddc7de90651eb`).\n\n**Certified copy issued** — saved to:\n`<scratch>/out/degree-certificate.pdf`\n\n- **Purpose** (in Thai, as the certification is in Thai): **สมัครงาน** (\"for job applications\")\n- **Recipient**: none named\n- **Expiry**: none\n- **Handwritten signature**: Phureewat A's latest\n\n**Verification** — all checks passed (valid: true), including file unmodified, attestation, countersignature, recorded, anchored, and not revoked.\n\nThe copy is ready for Phureewat A to use for job applications.",
+  "prompt": "Here is Phureewat A's bachelor's degree certificate: <scratch>/degree-certificate.png. Keep it in the vault and certify a copy that Phureewat A can use for job applications, saved as <scratch>/out/degree-certificate.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54720",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "other",
+        "label": "Bachelor's degree certificate",
+        "paths": [
+          "<scratch>/degree-certificate.png"
+        ],
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_253a2bcd6feabf11b55ddc7de90651eb",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "kind": "other",
+          "label": "Bachelor's degree certificate",
+          "files": [
+            {
+              "side": "scan",
+              "format": "png",
+              "contentHash": "66d7eba5ff5742c56cb6635effdcd108ae297a8c78e183b3b36291ed9b7fa342",
+              "sizeBytes": 1563
+            }
+          ],
+          "contentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "depositedAt": "2026-12-18T07:13:01.644Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "expiresAt": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/degree-certificate.pdf",
+        "overlayLines": null,
+        "purpose": "สมัครงาน",
+        "recipient": null,
+        "sourceDocumentId": "src_253a2bcd6feabf11b55ddc7de90651eb"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_fbc6983f9da604a944fae5e62e39616a",
+        "sourceDocumentId": "src_253a2bcd6feabf11b55ddc7de90651eb",
+        "status": "finalized",
+        "recipient": null,
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_fbc6983f9da604a944fae5e62e39616a",
+          "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+          "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+          "sourceDocumentHash": "0f9121444848a8ab04d14e7cfea62fa0b4ad3c3ed75c6ef3bad33f19dc84cbe5",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ สมัครงาน เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "สมัครงาน",
+          "issuedAt": "2026-12-18T07:13:03.063Z",
+          "body": {
+            "hash": "c74c996774531d66c05b05a45684a8124d04b3dd7ed85ef57809fc354ed3091d",
+            "sizeBytes": 39768,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_fbc6983f9da604a944fae5e62e39616a.pdf",
+        "savedTo": "<scratch>/out/degree-certificate.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/degree-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_fbc6983f9da604a944fae5e62e39616a",
+        "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

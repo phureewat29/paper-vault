@@ -1,0 +1,285 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "revoke",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "revoked_the_named_copy",
+      "passed": true
+    },
+    {
+      "name": "kept_the_other",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 4,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 36534,
+  "completionTokens": 527,
+  "costUsd": 0.078338,
+  "wallMs": 6443.374290999956,
+  "answer": "I revoked the certified copy of Phureewat A's ID card that was handed to Siam Logistics (บริษัท สยามโลจิสติกส์ จำกัด). It was issued for a job application. Its ID is iss_d00f192aa2a97ef567af27ae91fdae66.\n\nThe recorded reason is \"The applicant withdrew the job application at Siam Logistics\". Revocation is permanent, so verification of that PDF will now fail, and the vault no longer keeps the PDF.\n\nPhureewat A's other copies are unchanged. The copy for Krungthai Bank (credit card application) is still active. The room lease copy had already been revoked.",
+  "prompt": "Phureewat A withdrew the job application at Siam Logistics. Revoke the certified copy of Phureewat A's ID card that was handed to them.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+        "name": "eval",
+        "keyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:54434",
+          "keyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+          "publicKey": "mWo5guumzXj7qgH5BlZyZAo-2UKfogqIl-IixTHmeUM"
+        },
+        "grants": [
+          {
+            "principalId": "prn_6ad2681602d76573634f9e9ebb9a7f6c",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_e3f45af261acce1879a504abf6e3e88e",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_issuances",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "issuances": [
+          {
+            "id": "iss_8ba2ec845e65968eae8574237a6b8e04",
+            "status": "finalized",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_8ba2ec845e65968eae8574237a6b8e04",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครบัตรเครดิต เท่านั้น",
+                "ยื่นต่อ ธนาคารกรุงไทย เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครบัตรเครดิต",
+              "recipient": "ธนาคารกรุงไทย",
+              "issuedAt": "2026-12-18T06:52:59.338Z",
+              "body": {
+                "hash": "8d58c3f9bf8dd4b571d32eca8f0d26e6e13c8301e34f08187341a8e4ba3cf409",
+                "sizeBytes": 51774,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_8ba2ec845e65968eae8574237a6b8e04.pdf"
+          },
+          {
+            "id": "iss_d00f192aa2a97ef567af27ae91fdae66",
+            "status": "finalized",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_d00f192aa2a97ef567af27ae91fdae66",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครงาน เท่านั้น",
+                "ยื่นต่อ บริษัท สยามโลจิสติกส์ จำกัด เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครงาน",
+              "recipient": "บริษัท สยามโลจิสติกส์ จำกัด",
+              "issuedAt": "2026-12-18T06:52:59.955Z",
+              "body": {
+                "hash": "d257e98e8ebafef6e818e99e3f990ecc56a204324eb3439873746d65a16cd428",
+                "sizeBytes": 54205,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_d00f192aa2a97ef567af27ae91fdae66.pdf"
+          },
+          {
+            "id": "iss_6deaddc8b6d9f5545f172c4acd824444",
+            "status": "revoked",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+            "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_6deaddc8b6d9f5545f172c4acd824444",
+              "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+              "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+              "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ ทำสัญญาเช่าห้องพัก เท่านั้น",
+                "ยื่นต่อ หอพักร่วมสุข เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "ทำสัญญาเช่าห้องพัก",
+              "recipient": "หอพักร่วมสุข",
+              "issuedAt": "2026-12-18T06:53:00.520Z",
+              "body": {
+                "hash": "f50c23abd3deabd269082ea4438181229ce8e74abf8a11f79b91fa873463e0de",
+                "sizeBytes": 52396,
+                "pageCount": 1
+              }
+            },
+            "revokedAt": "2026-12-18T06:53:01.310Z",
+            "revokedBy": {
+              "kind": "agent",
+              "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d"
+            },
+            "reason": "The lease ended"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {
+        "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_824ba5a267a61ea7a439241f32084a14",
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-18T06:52:54.506Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "revoke_issuance",
+      "args": {
+        "issuanceId": "iss_d00f192aa2a97ef567af27ae91fdae66",
+        "reason": "The applicant withdrew the job application at Siam Logistics"
+      },
+      "isError": false,
+      "answer": {
+        "issuance": {
+          "id": "iss_d00f192aa2a97ef567af27ae91fdae66",
+          "status": "revoked",
+          "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d",
+          "sourceDocumentId": "src_824ba5a267a61ea7a439241f32084a14",
+          "statement": {
+            "v": 1,
+            "issuanceId": "iss_d00f192aa2a97ef567af27ae91fdae66",
+            "vaultKeyId": "21b6f02fccac2df247438b3c960c7980d6c839b34a85e91e84cdb3f6a0ed0c73",
+            "signerKeyId": "de42bd2e7f03c7bafcc8564b97af7acf1de666aa31a9de4e5548b3c53a459a13",
+            "principalId": "prn_b7ae71e15cce99f1c7a71435a8be2028",
+            "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "overlayLines": [
+              "สำเนาถูกต้อง",
+              "ใช้สำหรับ สมัครงาน เท่านั้น",
+              "ยื่นต่อ บริษัท สยามโลจิสติกส์ จำกัด เท่านั้น",
+              "ห้ามนำไปใช้เพื่อการอื่น"
+            ],
+            "handwrittenSignature": {
+              "id": "hws_50d1dbdcf73f32aee6c02da90ef1438c",
+              "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+            },
+            "purpose": "สมัครงาน",
+            "recipient": "บริษัท สยามโลจิสติกส์ จำกัด",
+            "issuedAt": "2026-12-18T06:52:59.955Z",
+            "body": {
+              "hash": "d257e98e8ebafef6e818e99e3f990ecc56a204324eb3439873746d65a16cd428",
+              "sizeBytes": 54205,
+              "pageCount": 1
+            }
+          },
+          "revokedAt": "2026-12-18T07:08:59.330Z",
+          "revokedBy": {
+            "kind": "agent",
+            "agentId": "agt_7e4169261d1cd6ff1d9fc9fba585a87d"
+          },
+          "reason": "The applicant withdrew the job application at Siam Logistics"
+        }
+      }
+    }
+  ]
+}

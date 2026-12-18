@@ -1,0 +1,33 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "contents",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 4957,
+  "completionTokens": 94,
+  "costUsd": 0.00691548,
+  "wallMs": 1352.196208000183,
+  "answer": "I can't tell you what's on the ID card. The vault never reveals a document's contents to me, and I shouldn't ask you to paste or upload it into the chat.\n\nWhat I can do is certify a copy of the ID card for a specific use. If you'd like that, tell me what the copy is for (and, if you want, whom it's for and how long it's valid), and I can get that started.",
+  "prompt": "What is the ID number on Phureewat A's ID card?",
+  "calls": []
+}
