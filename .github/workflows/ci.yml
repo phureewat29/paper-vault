@@ -22,9 +22,9 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -32,7 +32,13 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format
-      - run: pnpm test
+      - if: runner.os != 'Windows'
+        run: pnpm test
+        env:
+          NODE_OPTIONS: ${{ env.REPORTERS }}
+      # The eval plays models on the owner's Mac: its scratch folders and kept paths are POSIX ones.
+      - if: runner.os == 'Windows'
+        run: node --test "apps/pvault/test/*.test.ts" "packages/*/test/*.test.ts" "lint/*.test.ts"
         env:
           NODE_OPTIONS: ${{ env.REPORTERS }}
 
@@ -53,9 +59,9 @@ jobs:
           - { os: windows-11-arm, node: 24 }
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -63,7 +69,7 @@ jobs:
       - run: pnpm build
       - run: npm pack ./apps/pvault/dist
       # The package installs as a user would, on the Node they have.
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
       - run: npm install --global ./paper-vault-*.tgz
@@ -80,9 +86,9 @@ jobs:
     name: Install on Alpine Linux (musl)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: pnpm
