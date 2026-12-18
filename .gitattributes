@@ -1,0 +1,6 @@
+# Prettier and the tests expect LF, also in a Windows checkout.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.gif binary
+*.ttf binary

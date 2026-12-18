@@ -125,6 +125,9 @@ after(() => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
+// Windows keeps no Unix permission bits: Node reports a file it can write as 0o666, and the user profile's ACL guards it.
+const OWNER_ONLY = process.platform === "win32" ? 0o666 : 0o600;
+
 test("a failure is JSON on stderr with exit code 1", () => {
   const uninitialised = pvault(["info"]);
   assert.equal(uninitialised.status, 1);
@@ -233,7 +236,7 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     .object({ vaultKeyId: z.string() })
     .parse(pvault(["init"]).out);
   assert.equal(kindOf(pvault(["init"]).err), "already_initialized");
-  assert.equal(statSync(file("vault/vault.key")).mode & 0o777, 0o600);
+  assert.equal(statSync(file("vault/vault.key")).mode & 0o777, OWNER_ONLY);
 
   const principal = idOf(
     pvault(["principal", "add", "--kind", "person", "--name", "Phureewat A"])
@@ -347,7 +350,7 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     .object({ publicKey: z.string(), keyId: z.string() })
     .parse(pvault(["keygen"]).out);
   assert.equal(JSON.stringify(key).includes("privateKey"), false);
-  assert.equal(statSync(file("agent.key")).mode & 0o777, 0o600);
+  assert.equal(statSync(file("agent.key")).mode & 0o777, OWNER_ONLY);
   assert.equal(kindOf(pvault(["keygen"]).err), "agent_key_exists");
 
   const agent = idOf(
