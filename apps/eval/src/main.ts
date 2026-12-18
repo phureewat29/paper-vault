@@ -1,5 +1,11 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { attempt, attemptAsync, sortBy } from "es-toolkit";
@@ -28,14 +34,8 @@ import { SCENARIOS } from "./scenarios.ts";
 import { summaryOf, unplayed } from "./services.ts";
 import { playTrial } from "./usecases.ts";
 
-/** Every run keeps its results here, in a folder named by the day it started, unless `--out` names another. */
+/** Every run keeps its results here, in a folder named by the day it started, unless `--out` names another. A day holds one run: the latest. */
 const RUNS = fileURLToPath(new URL("../runs/", import.meta.url));
-
-/** The day's folder, or for a later run that day the first of `<day>-2` to `<day>-99` that does not exist yet. */
-const runFolder = (day: string): string =>
-  [day, ...Array.from({ length: 98 }, (_, at) => `${day}-${String(at + 2)}`)]
-    .map((name) => join(RUNS, name))
-    .find((folder) => !existsSync(folder)) ?? join(RUNS, day);
 
 const Options = z.object({
   model: z
@@ -76,7 +76,10 @@ const inTurn = async <Item, Done>(
 
 const evaluate = async (options: Options, apiKey: string) => {
   const startedAt = new Date().toISOString().replace(/\.\d+Z$/u, "Z");
-  const folder = options.out ?? runFolder(startedAt.slice(0, 10));
+  const final = options.out ?? join(RUNS, startedAt.slice(0, 10));
+  // The run writes beside its folder and takes its place only once it ends, so a run that stops halfway leaves the day's last one whole.
+  const folder = `${final}.running`;
+  rmSync(folder, { recursive: true, force: true });
   mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
   const play = playTrial({
@@ -114,7 +117,13 @@ const evaluate = async (options: Options, apiKey: string) => {
     { flag: "wx" },
   );
   const pdf = await writeReport(folder, report);
-  printed("stdout", { folder, pdf, ...report });
+  rmSync(final, { recursive: true, force: true });
+  renameSync(folder, final);
+  printed("stdout", {
+    folder: final,
+    pdf: join(final, basename(pdf)),
+    ...report,
+  });
 };
 
 /** Why a run did not start. */

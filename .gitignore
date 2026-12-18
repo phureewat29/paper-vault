@@ -8,3 +8,6 @@ CLAUDE.md
 AGENTS.md
 .claude/
 docs/
+
+# A run in progress, or one that stopped before it ended.
+apps/eval/runs/*.running/
