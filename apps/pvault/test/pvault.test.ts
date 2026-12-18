@@ -20,7 +20,7 @@ import {
   getDefaultEnvironment,
   StdioClientTransport,
 } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { invariant } from "es-toolkit";
+import { attempt, invariant } from "es-toolkit";
 import { z } from "zod";
 
 import { err } from "@paper-vault/core/result";
@@ -754,6 +754,11 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       ).issuances.length;
     const before = await issuedSoFar();
     mkdirSync(file("locked"), { mode: 0o555 });
+    // A folder's mode keeps out neither Windows users nor root, so a locked folder is checked only where it refuses a new file.
+    const locks =
+      attempt(() =>
+        writeFileSync(file("locked/probe"), "", { flag: "wx" }),
+      )[0] !== null;
     const certifying = {
       sourceDocumentId: document,
       purpose: "ขอวีซ่า",
@@ -775,7 +780,10 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       [{ expiresAt: "2099-06-30T23:59:00" }, "invalid_input"],
       [{ colour: "red" }, "invalid_input"],
     ] as const;
-    for (const [change, kind] of refusals) {
+    for (const [change, kind] of refusals.filter(
+      ([change]) =>
+        locks || !Object.values(change).includes(file("locked/tool.pdf")),
+    )) {
       const refused = await call("certify_copy", { ...certifying, ...change });
       assert.equal(refused.failed, true, JSON.stringify(change));
       assert.equal(kindOf(refused.value), kind, JSON.stringify(change));
@@ -792,12 +800,18 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     assert.deepEqual(
       [
         folderMissing.hint,
-        (await refusedWith({ outputPath: file("locked/tool.pdf") })).hint,
+        ...(locks
+          ? [(await refusedWith({ outputPath: file("locked/tool.pdf") })).hint]
+          : []),
         (await refusedWith({ outputPath: file("kept.txt") })).hint,
       ],
       [
         `Nothing was issued: the folder ${file("missing")} does not exist. The agent's answer asks the user: which path, in a folder that exists, should the copy be saved at? ${onlyTheUsers(`looks at, creates or changes ${file("missing")} or any other folder`)}`,
-        `Nothing was issued: Paper Vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
+        ...(locks
+          ? [
+              `Nothing was issued: Paper Vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
+            ]
+          : []),
         `Nothing was issued: a file is already at ${file("kept.txt")}, and Paper Vault never overwrites one. The agent's answer asks the user: which new file name should the copy be saved as? ${onlyTheUsers(`looks at, moves, renames or deletes ${file("kept.txt")} or any other file`)}`,
       ],
       "a refused outputPath holds back this step and the steps that use its copy only, and the answer asks the user a question: no shell, no path of the agent's own, no outbox-only copy, no other copy verified in its place",
