@@ -26,6 +26,7 @@ import {
   Reason,
   strings,
 } from "../outcome.ts";
+import { mcpServerConfiguration } from "./connect.ts";
 import { DateTime } from "./date-time.ts";
 import { createAgentKey } from "./key.ts";
 import { serveMcp } from "./mcp/server.ts";
@@ -47,6 +48,17 @@ export const agentCommands: Readonly<Record<string, Command>> = {
     strings("out"),
     z.object({ out: z.string().default(env.PVAULT_AGENT_KEY) }),
     ({ out }) => outcomeOf(createAgentKey(out)),
+  ),
+  connect: command({}, None, () =>
+    done(
+      mcpServerConfiguration({
+        url: env.PVAULT_URL,
+        agentKeyPath: env.PVAULT_AGENT_KEY,
+        path: env.PATH,
+        execPath: process.execPath,
+        script: process.argv[1] ?? "",
+      }),
+    ),
   ),
 
   "remote whoami": command({}, None, () =>

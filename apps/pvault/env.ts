@@ -17,5 +17,7 @@ export const env = z
       .string()
       .min(1)
       .default(join(homedir(), ".paper-vault", "agent.key")),
+    PATH: z.string().default(""),
   })
-  .parse(givenEnv);
+  // Windows names it Path: process.env finds it in any case, a copy of its entries does not.
+  .parse({ ...givenEnv, PATH: process.env.PATH });

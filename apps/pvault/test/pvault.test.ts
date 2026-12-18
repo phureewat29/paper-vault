@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -1152,6 +1152,30 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       "the flags win over PVAULT_URL and PVAULT_AGENT_KEY",
     );
     assert.equal(viaFlags.value.agentId, agent);
+
+    // What `pvault connect` prints is all an MCP client needs: started from another folder with none of the vault's settings, it reaches the vault.
+    const printed = z
+      .object({
+        mcpServers: z.object({
+          "paper-vault": z.object({
+            command: z.string(),
+            args: z.array(z.string()),
+          }),
+        }),
+      })
+      .parse(pvault(["connect"], remote).out).mcpServers["paper-vault"];
+    assert.ok(isAbsolute(printed.command), printed.command);
+    const configured = new Client({ name: "test", version: "1.0.0" });
+    clients.push(configured);
+    await configured.connect(
+      new StdioClientTransport({
+        command: printed.command,
+        args: printed.args,
+        cwd: tmpdir(),
+        env: getDefaultEnvironment(),
+      }),
+    );
+    assert.equal((await caller(configured)("whoami")).value.agentId, agent);
 
     const unreachable = await connected(MAIN, {
       ...remote,
