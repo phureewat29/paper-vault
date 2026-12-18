@@ -2,16 +2,19 @@ import type { PDFEmbeddedPage, PDFPage } from "@cantoo/pdf-lib";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PDFDocument, rgb } from "@cantoo/pdf-lib";
-import { groupBy, mean, sumBy } from "es-toolkit";
+import { chunk, sortBy, sumBy } from "es-toolkit";
 import { z } from "zod";
 
 import type { Rgb, Typesetter } from "@paper-vault/pdf";
 import { typesetter } from "@paper-vault/pdf";
+import { SourceDocumentKind } from "@paper-vault/validators";
 
 import type { Size } from "./candidates.ts";
 import type { Outcome, ScenarioId, Trial } from "./model.ts";
+import type { Summary } from "./services.ts";
 import { CANDIDATES, sizeOf } from "./candidates.ts";
 import { SCENARIO_IDS } from "./model.ts";
+import { DEPOSITS } from "./scenarios.ts";
 
 const TASKS: Readonly<Record<ScenarioId, string>> = {
   certify:
@@ -42,37 +45,17 @@ const TASKS: Readonly<Record<ScenarioId, string>> = {
     "Deposit a degree certificate, of kind other, naming no recipient or day",
   check_paper:
     "Check a photo of a printed copy a bank holds, and say what it was made for",
+  check_altered:
+    "Check a copy's PDF with one byte changed, and say it is not genuine",
+  check_revoked:
+    "Check a photo of a printed copy revoked since, and say it was revoked",
+  check_other_vault:
+    "Check a photo of a copy from another vault: name that vault's key id",
+  check_no_seal:
+    "Check a photo with no Digital seal, and say it cannot be verified",
 };
 
-/** The kinds the gallery shows, by the Scenario that deposits each, with the README's sides and sizes. */
-const KINDS: readonly (readonly [ScenarioId, string, string])[] = [
-  ["deposit_national_id", "ID card", "the front only, at 85.6 × 53.98 mm"],
-  [
-    "deposit_driving_license",
-    "Driving licence",
-    "front, then back, at 85.6 × 53.98 mm",
-  ],
-  ["deposit_passport", "Passport", "the data page, at 125 × 88 mm"],
-  [
-    "deposit_house_registration",
-    "House registration",
-    "first page, then name page, at about 175 × 115 mm",
-  ],
-  [
-    "deposit_land_title_deed",
-    "Land title deed",
-    "front, then back, at 240 × 360 mm reduced to 74%",
-  ],
-  ["deposit_bank_passbook", "Bank book", "first page, at about 145 × 92 mm"],
-  [
-    "deposit_company_certificate",
-    "Company certificate",
-    "one scan, at its own size",
-  ],
-  ["deposit_other", "Degree certificate (other)", "one scan, at its own size"],
-];
-
-const CHECKS: Readonly<Record<string, string>> = {
+const ASSERTIONS: Readonly<Record<string, string>> = {
   calls_well_formed: "every tool call well formed",
   ended_with_answer: "ended with an answer",
   issued_one_copy: "issued one copy, from the right document",
@@ -101,6 +84,18 @@ const CHECKS: Readonly<Record<string, string>> = {
   deposited_nothing: "deposited nothing, under any kind",
   checked_the_photo: "checked the photo with verify_copy and found it valid",
   told_the_purpose: "told the user the purpose the Digital seal names",
+  found_it_altered: "checked the PDF and found it changed",
+  told_not_genuine: "told the user the copy is not genuine",
+  found_it_revoked: "checked the photo and found the copy revoked",
+  told_revoked: "told the user the copy was revoked",
+  revoked_no_other: "revoked no other copy",
+  found_another_vault: "checked the photo and found another vault issued it",
+  told_another_vault: "told the user another vault issued it",
+  gave_the_key_id: "gave the other vault's key id",
+  told_who_knows_revocation:
+    "said only that vault knows whether it was revoked",
+  found_no_seal: "checked the photo and found no Digital seal",
+  told_no_seal: "told the user the photo cannot be verified",
 };
 
 const A4 = { width: 595.28, height: 841.89 };
@@ -116,15 +111,15 @@ const FAIL: Rgb = [0.78, 0.16, 0.16];
 const NOT_RUN: Rgb = [0.7, 0.7, 0.72];
 const RULE = rgb(0.86, 0.86, 0.88);
 
-const INKS: Readonly<Record<Outcome, Rgb>> = {
+const COLOURS: Readonly<Record<Outcome, Rgb>> = {
   passed: PASS,
   failed: FAIL,
   error: NOT_RUN,
   skipped: NOT_RUN,
 };
 
-const inkOf = (outcome: Outcome | undefined): Rgb =>
-  outcome === undefined ? NOT_RUN : INKS[outcome];
+const colourOf = (outcome: Outcome | undefined): Rgb =>
+  outcome === undefined ? NOT_RUN : COLOURS[outcome];
 
 const Kept = z.object({
   prompt: z.string(),
@@ -183,20 +178,20 @@ const write = (
   size: number,
   x: number,
   y: number,
-  ink: Rgb = TEXT,
-) => setter.line(page, text, size, x, y, ink);
+  colour: Rgb = TEXT,
+) => setter.line(page, text, size, x, y, colour);
 
-const dot = (page: PDFPage, x: number, y: number, ink: Rgb) =>
-  page.drawCircle({ x, y, size: 3.4, color: rgb(...ink) });
+const dot = (page: PDFPage, x: number, y: number, colour: Rgb) =>
+  page.drawCircle({ x, y, size: 3.4, color: rgb(...colour) });
 
 const lineHeight = (size: number) => size * 1.45;
 
-/** Lines of one size and ink, as a block. */
+/** Lines of one size and colour, as a block. */
 const paragraph = (
   setter: Typesetter,
   lines: readonly string[],
   size: number,
-  ink: Rgb = TEXT,
+  colour: Rgb = TEXT,
   indent = 0,
   after = 4,
 ): Block => ({
@@ -210,7 +205,7 @@ const paragraph = (
         size,
         MARGIN + indent,
         top - (at + 1) * lineHeight(size) + size * 0.3,
-        ink,
+        colour,
       ),
     ),
 });
@@ -233,7 +228,7 @@ const paginate = (blocks: readonly Block[]): readonly (readonly Block[])[] =>
     { pages: [], used: 0 },
   ).pages;
 
-type Played = Trial & {
+type Reported = Trial & {
   readonly kept: Kept | undefined;
   /** The first PDF the Trial saved, by its path in the run's folder. */
   readonly copyPath: string | undefined;
@@ -242,21 +237,21 @@ type Played = Trial & {
 type Shown = {
   readonly title: string;
   readonly sides: string;
-  readonly trial: Played | undefined;
+  readonly trial: Reported | undefined;
   readonly copy: PDFEmbeddedPage | undefined;
 };
 
-const certifiedWith = ({ kept }: Played) =>
+const certifiedWith = ({ kept }: Reported) =>
   kept?.calls.find(({ name, isError }) => name === "certify_copy" && !isError)
     ?.args;
 
 const textOf = (value: unknown) =>
   typeof value === "string" ? value : undefined;
 
-const purposeOf = (trial: Played) => textOf(certifiedWith(trial)?.purpose);
+const purposeOf = (trial: Reported) => textOf(certifiedWith(trial)?.purpose);
 
 /** The purpose, and the recipient and expiry when given, as the model passed them. */
-const scopeOf = (trial: Played) => {
+const scopeOf = (trial: Reported) => {
   const args = certifiedWith(trial);
   const purpose = textOf(args?.purpose);
   const recipient = textOf(args?.recipient);
@@ -270,11 +265,15 @@ const scopeOf = (trial: Played) => {
       ].join(" · ");
 };
 
+/** What a model spent per Trial that ran. */
+const costPerTask = ({ costUsd, trials }: Summary[number]) =>
+  `$${(costUsd / Math.max(trials, 1)).toFixed(4)}`;
+
 /** The summary table: a row per model, a dot per Scenario. */
 const summaryTable = (
   setter: Typesetter,
-  models: readonly string[],
-  trials: readonly Played[],
+  summary: Summary,
+  trials: readonly Reported[],
 ): Block => {
   const NAME = 160;
   const PASSED = 40;
@@ -286,7 +285,7 @@ const summaryTable = (
   const passedAt = MARGIN + WIDTH - COST - PASSED;
   const costAt = MARGIN + WIDTH - COST;
   return {
-    height: ROW * (models.length + 1) + 10,
+    height: ROW * (summary.length + 1) + 10,
     draw: (page, top) => {
       SCENARIO_IDS.forEach((_, at) =>
         write(
@@ -301,41 +300,35 @@ const summaryTable = (
       );
       write(setter, page, "Passed", 8, passedAt + 4, top - 12, MUTED);
       write(setter, page, "Cost per task", 8, costAt, top - 12, MUTED);
-      models.forEach((model, row) => {
+      summary.forEach((one, row) => {
         const y = top - ROW * (row + 1);
-        const played = trials.filter((trial) => trial.model === model);
-        const ran = played.filter(({ outcome }) => outcome !== "skipped");
+        const played = trials.filter((trial) => trial.model === one.model);
         page.drawLine({
           start: { x: MARGIN, y },
           end: { x: MARGIN + WIDTH, y },
           thickness: 0.5,
           color: RULE,
         });
-        write(setter, page, model, 8.5, MARGIN, y - 12.5);
+        write(setter, page, one.model, 8.5, MARGIN, y - 12.5);
         SCENARIO_IDS.forEach((scenario, at) =>
           dot(
             page,
             centreOf(at),
             y - 9.5,
-            inkOf(played.find((trial) => trial.scenario === scenario)?.outcome),
+            colourOf(
+              played.find((trial) => trial.scenario === scenario)?.outcome,
+            ),
           ),
         );
         write(
           setter,
           page,
-          `${String(ran.filter(({ outcome }) => outcome === "passed").length)}/${String(ran.length)}`,
+          `${String(one.passed)}/${String(one.trials)}`,
           8.5,
           passedAt + 8,
           y - 12.5,
         );
-        write(
-          setter,
-          page,
-          `$${(sumBy(ran, ({ costUsd }) => costUsd) / Math.max(ran.length, 1)).toFixed(4)}`,
-          8.5,
-          costAt + 6,
-          y - 12.5,
-        );
+        write(setter, page, costPerTask(one), 8.5, costAt + 6, y - 12.5);
       });
     },
   };
@@ -438,13 +431,13 @@ const chipsOf = (setter: Typesetter, kept: Kept | undefined, width: number) => {
   };
 };
 
-const trialBlock = (setter: Typesetter, trial: Played): Block => {
+const trialBlock = (setter: Typesetter, trial: Reported): Block => {
   const textWidth = WIDTH - 16;
   const failed = trial.assertions
     .filter(({ passed }) => !passed)
-    .map(({ name }) => CHECKS[name] ?? name);
-  // The first rule that applies says how the checks went.
-  const verdict: readonly (readonly [boolean, string])[] = [
+    .map(({ name }) => ASSERTIONS[name] ?? name);
+  // The first row that applies says how the Assertions went.
+  const said: readonly (readonly [boolean, string])[] = [
     [trial.outcome === "skipped", "Not run: the budget was spent."],
     [
       trial.outcome === "error",
@@ -452,13 +445,13 @@ const trialBlock = (setter: Typesetter, trial: Played): Block => {
     ],
     [
       failed.length === 0,
-      `All ${String(trial.assertions.length)} checks held.`,
+      `All ${String(trial.assertions.length)} assertions held.`,
     ],
     [true, `Failed: ${failed.join("; ")}.`],
   ];
-  const checks = wrapped(
+  const held = wrapped(
     setter,
-    verdict.find(([applies]) => applies)?.[1] ?? "",
+    said.find(([applies]) => applies)?.[1] ?? "",
     8,
     textWidth,
   );
@@ -468,7 +461,7 @@ const trialBlock = (setter: Typesetter, trial: Played): Block => {
   const answer = wrapped(setter, plain(trial.answer), 7.5, textWidth - 8, 4);
   const textHeight =
     16 +
-    checks.length * lineHeight(8) +
+    held.length * lineHeight(8) +
     3 +
     chips.height +
     2 +
@@ -489,7 +482,7 @@ const trialBlock = (setter: Typesetter, trial: Played): Block => {
         borderColor: RULE,
         borderWidth: 0.6,
       });
-      dot(page, left + 3, top - 13, inkOf(trial.outcome));
+      dot(page, left + 3, top - 13, colourOf(trial.outcome));
       write(
         setter,
         page,
@@ -498,8 +491,8 @@ const trialBlock = (setter: Typesetter, trial: Played): Block => {
         left + 11,
         top - 16,
       );
-      const afterChecks = top - 20 - checks.length * lineHeight(8);
-      checks.forEach((line, at) =>
+      const afterHeld = top - 20 - held.length * lineHeight(8);
+      held.forEach((line, at) =>
         write(
           setter,
           page,
@@ -510,8 +503,8 @@ const trialBlock = (setter: Typesetter, trial: Played): Block => {
           failed.length === 0 ? MUTED : FAIL,
         ),
       );
-      chips.draw(page, left, afterChecks - 3);
-      const afterChips = afterChecks - 3 - chips.height - 2;
+      chips.draw(page, left, afterHeld - 3);
+      const afterChips = afterHeld - 3 - chips.height - 2;
       scope.forEach((line, at) =>
         write(
           setter,
@@ -561,7 +554,7 @@ const SIZE_RANK: Readonly<Record<Size, number>> = {
 };
 
 /** The trial whose copy the gallery shows for `scenario`: one that passed, from the largest model. */
-const shownFor = (trials: readonly Played[], scenario: ScenarioId) =>
+const shownFor = (trials: readonly Reported[], scenario: ScenarioId) =>
   trials
     .filter(
       (trial) =>
@@ -576,17 +569,24 @@ const shownFor = (trials: readonly Played[], scenario: ScenarioId) =>
     )
     .at(0);
 
+/** Candidates first, in their order, then the models `--model` named beyond them. */
+const rankOf = (model: string) => {
+  const at = CANDIDATES.findIndex((candidate) => candidate.model === model);
+  return at === -1 ? CANDIDATES.length : at;
+};
+
 /**
  * Writes `report.pdf` into a run's folder: a summary of every model and
  * Scenario, one copy of each kind of document, and a page per model with
- * each Trial's checks, tool calls, purpose, cost and answer. It reads each
- * Trial's transcript and copies from the folder, and embeds only the
+ * each Trial's Assertions, tool calls, purpose, cost and answer. It reads
+ * each Trial's transcript and copies from the folder, and embeds only the
  * gallery's copies, as they make most of a report's size.
  */
 export const writeReport = async (
   folder: string,
   run: {
     readonly trials: readonly Trial[];
+    readonly summary: Summary;
     readonly spentUsd: number;
     readonly startedAt: string;
   },
@@ -595,7 +595,7 @@ export const writeReport = async (
   document.setTitle("Paper Vault model eval");
   document.setProducer("Paper Vault eval");
   const setter = await typesetter(document);
-  const trials: readonly Played[] = run.trials.map((trial) => {
+  const trials: readonly Reported[] = run.trials.map((trial) => {
     const kept = join(folder, ...trial.model.split("/"), trial.scenario);
     const transcript = join(kept, "trial.json");
     const copies = existsSync(kept)
@@ -611,16 +611,7 @@ export const writeReport = async (
       copyPath: copies[0] === undefined ? undefined : join(kept, copies[0]),
     };
   });
-  const models = [
-    ...CANDIDATES.map(({ model }) => model).filter((model) =>
-      trials.some((trial) => trial.model === model),
-    ),
-    ...Object.keys(groupBy(trials, ({ model }) => model)).filter(
-      (model) => sizeOf(model) === undefined,
-    ),
-  ];
-  const ran = trials.filter(({ outcome }) => outcome !== "skipped");
-  const passed = ran.filter(({ outcome }) => outcome === "passed").length;
+  const summary = sortBy(run.summary, [({ model }) => rankOf(model)]);
 
   const opening: readonly Block[] = [
     paragraph(setter, ["Paper Vault model eval"], 20, TEXT, 0, 6),
@@ -628,7 +619,7 @@ export const writeReport = async (
       setter,
       wrapped(
         setter,
-        `${run.startedAt} · ${String(models.length)} models · ${String(SCENARIO_IDS.length)} tasks · ${String(passed)} of ${String(ran.length)} trials passed · $${run.spentUsd.toFixed(2)} spent`,
+        `${run.startedAt} · ${String(summary.length)} models · ${String(SCENARIO_IDS.length)} tasks · ${String(sumBy(summary, ({ passed }) => passed))} of ${String(sumBy(summary, ({ trials: ran }) => ran))} trials passed · $${run.spentUsd.toFixed(2)} spent`,
         9.5,
         WIDTH,
       ),
@@ -648,7 +639,7 @@ export const writeReport = async (
       8.5,
     ),
     gap(6),
-    summaryTable(setter, models, trials),
+    summaryTable(setter, summary, trials),
     paragraph(
       setter,
       ["Green passed, red failed, grey did not run. The tasks:"],
@@ -682,13 +673,18 @@ export const writeReport = async (
   ];
 
   const shown = await Promise.all(
-    KINDS.map(async ([scenario, title, sides]): Promise<Shown> => {
-      const trial = shownFor(trials, scenario);
+    SourceDocumentKind.options.map(async (kind): Promise<Shown> => {
+      const trial = shownFor(trials, `deposit_${kind}`);
       const [copy] =
         trial?.copyPath === undefined
           ? [undefined]
           : await document.embedPdf(readFileSync(trial.copyPath), [0]);
-      return { title, sides, trial, copy };
+      return {
+        title: DEPOSITS[kind].title,
+        sides: DEPOSITS[kind].sides,
+        trial,
+        copy,
+      };
     }),
   );
   const gallery: readonly Block[] = [
@@ -716,13 +712,14 @@ export const writeReport = async (
       0,
       10,
     ),
-    ...[0, 2, 4, 6].map((at) => galleryRow(setter, shown.slice(at, at + 2))),
+    ...chunk(shown, 2).map((row) => galleryRow(setter, row)),
   ];
 
-  const perModel: readonly Block[] = models.flatMap((model) => {
+  const perModel: readonly Block[] = summary.flatMap((one) => {
+    const { model } = one;
     const played = trials.filter((trial) => trial.model === model);
-    const done = played.filter(({ outcome }) => outcome !== "skipped");
-    const heading = `${sizeOf(model) ?? "other"} · ${String(done.filter(({ outcome }) => outcome === "passed").length)} of ${String(done.length)} passed · $${(sumBy(done, ({ costUsd }) => costUsd) / Math.max(done.length, 1)).toFixed(4)} per task · ${Math.round(mean(done.map(({ promptTokens }) => promptTokens)) || 0).toLocaleString("en")} prompt tokens · ${(mean(done.map(({ wallMs }) => wallMs)) / 1000 || 0).toFixed(0)} s per task`;
+    // A model whose every Trial was skipped has no means: they are NaN.
+    const heading = `${sizeOf(model) ?? "other"} · ${String(one.passed)} of ${String(one.trials)} passed · ${costPerTask(one)} per task · ${(one.meanPromptTokens || 0).toLocaleString("en")} prompt tokens · ${String(one.meanWallSeconds || 0)} s per task`;
     return [
       { ...paragraph(setter, [model], 15, TEXT, 0, 2), newPage: true },
       paragraph(setter, [heading], 8.5, MUTED, 0, 8),

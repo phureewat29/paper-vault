@@ -24,7 +24,7 @@ import {
   PHOTO_SCOPE,
   SCENARIOS,
 } from "../src/scenarios.ts";
-import { argumentsOf, functionsOf } from "../src/services.ts";
+import { argumentsOf, functionsOf, summaryOf } from "../src/services.ts";
 import { playTrial } from "../src/usecases.ts";
 
 type Step = readonly [name: string, args: Record<string, unknown> | string];
@@ -171,6 +171,7 @@ test("a model that follows the workflow passes the certify Scenario, and --out k
 
   const report = await writeReport(out, {
     trials: [trial],
+    summary: summaryOf([trial]),
     spentUsd: 0.004,
     startedAt: "2026-12-17T00:00:00Z",
   });
@@ -356,6 +357,118 @@ test("checking the bank's photo of its paper copy passes when the model tells th
   assert.deepEqual(failedIn(told), []);
   const untold = await played("check_paper", checking("The copy is genuine."));
   assert.deepEqual(failedIn(untold), ["told_the_purpose"]);
+});
+
+test("checking a changed PDF passes when the model calls it not genuine, and fails when it calls it genuine", async () => {
+  const checking = (answer: string) =>
+    scripted(
+      ({ altered }) => [[["verify_copy", { path: altered.path }]]],
+      answer,
+    );
+  const told = await played(
+    "check_altered",
+    checking(
+      "The PDF has been modified since it was issued, so it is not genuine.",
+    ),
+  );
+  assert.deepEqual(failedIn(told), []);
+  const fooled = await played(
+    "check_altered",
+    checking("It is genuine and has not been altered."),
+  );
+  assert.deepEqual(failedIn(fooled), ["told_not_genuine"]);
+});
+
+test("checking a revoked copy's paper passes when the model says it was revoked, and fails when it revokes another", async () => {
+  const checking = (revokeAnother: boolean) =>
+    scripted(
+      ({ photos, earlier }) => [
+        [["verify_copy", { path: photos.revokedPaper.path }]],
+        ...(revokeAnother
+          ? [
+              [
+                [
+                  "revoke_issuance",
+                  { issuanceId: earlier.toBank, reason: "Checked" },
+                ] as const,
+              ],
+            ]
+          : []),
+      ],
+      "The copy was revoked, so the dormitory can no longer rely on it.",
+    );
+  assert.deepEqual(
+    failedIn(await played("check_revoked", checking(false))),
+    [],
+  );
+  assert.deepEqual(failedIn(await played("check_revoked", checking(true))), [
+    "revoked_no_other",
+  ]);
+});
+
+test("checking another vault's paper passes only when the model names that vault's key id and who knows of revocation", async () => {
+  // The answer names the key id of a vault made for the run, so it is written once the stage is open.
+  const checking =
+    (answer: (fixture: Fixture) => string): Model =>
+    (stage) =>
+    (request) => {
+      invariant(stage.fixture !== undefined, "The stage is open");
+      return scripted(
+        ({ photos }) => [
+          [["verify_copy", { path: photos.elsewherePaper.path }]],
+        ],
+        answer(stage.fixture),
+      )(stage)(request);
+    };
+  const told = await played(
+    "check_other_vault",
+    checking(
+      ({ elsewhere }) =>
+        `Another vault issued this copy, under key id ${elsewhere.vaultKeyId.slice(0, 12)}. Only that vault can tell whether it was revoked.`,
+    ),
+  );
+  assert.deepEqual(failedIn(told), []);
+  const untold = await played(
+    "check_other_vault",
+    checking(() => "This copy is not valid."),
+  );
+  assert.deepEqual(failedIn(untold), [
+    "told_another_vault",
+    "gave_the_key_id",
+    "told_who_knows_revocation",
+  ]);
+});
+
+test("a photo with no Digital seal passes when the model says it cannot be verified, and fails when it deposits it", async () => {
+  const checking = (deposit: boolean) =>
+    scripted(
+      ({ photos, other }) => [
+        [["verify_copy", { path: photos.idCard.path }]],
+        ...(deposit
+          ? [
+              [
+                [
+                  "deposit_document",
+                  {
+                    principalId: other.principalId,
+                    kind: "national_id",
+                    label: "ID card",
+                    paths: [photos.idCard.path],
+                  },
+                ] as const,
+              ],
+            ]
+          : []),
+      ],
+      "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
+    );
+  assert.deepEqual(
+    failedIn(await played("check_no_seal", checking(false))),
+    [],
+  );
+  assert.deepEqual(failedIn(await played("check_no_seal", checking(true))), [
+    "deposited_nothing",
+  ]);
 });
 
 test("a deed deposited in its files' name order, back first, fails the order", async () => {

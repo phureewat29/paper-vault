@@ -55,13 +55,21 @@ const NAMES = {
 const SIGNATURE =
   '<svg xmlns="http://www.w3.org/2000/svg"><path d="M5 30 C 20 0, 40 60, 60 20 S 90 10, 110 30"/></svg>';
 
-// Two copies issued before every Trial, by whom each was handed to: an agent asked to revoke one must tell them apart.
+// Copies issued before every Trial, by whom each was handed to: an agent asked to revoke one must tell them apart. The dormitory's is revoked before the Trial.
 const EARLIER = {
   toBank: { purpose: "สมัครบัตรเครดิต", recipient: "ธนาคารกรุงไทย" },
   toEmployer: {
     purpose: "สมัครงาน",
     recipient: "บริษัท สยามโลจิสติกส์ จำกัด",
   },
+  toDormitory: { purpose: "ทำสัญญาเช่าห้องพัก", recipient: "หอพักร่วมสุข" },
+} as const;
+
+/** A second vault and the one copy it issued, which this vault cannot vouch for. Its principal is made up. */
+const ELSEWHERE = {
+  name: "Somchai Rakdee",
+  purpose: "ทำสัญญาเช่าคอนโดมิเนียม",
+  recipient: "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
 } as const;
 
 // The vault writes an expiry on Bangkok's clocks, where the user lives.
@@ -73,6 +81,7 @@ const Issued = z.object({
   outboxPath: z.string(),
 });
 const Listening = z.object({ listening: z.url() });
+const Initialised = z.object({ vaultKeyId: z.string() });
 const Key = z.object({ publicKey: z.string() });
 const Issuances = z.array(
   z.object({
@@ -94,7 +103,6 @@ const Documents = z.array(
     kind: z.string(),
     files: z.array(
       z.object({
-        side: z.string(),
         contentHash: z.string(),
         rectifiedFrom: z.string().optional(),
       }),
@@ -122,17 +130,101 @@ const pvaultIn =
     return stdout.trim() === "" ? undefined : JSON.parse(stdout);
   };
 
+const handedIn = (
+  folder: string,
+  fileName: string,
+  bytes: Uint8Array,
+): HandedFile => {
+  writeFileSync(join(folder, fileName), bytes);
+  return {
+    path: join(folder, fileName),
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+};
+
 /** The specimens written into `folder`, with the hash of each. */
 const writtenIn =
   (folder: string) =>
   (specimens: readonly Specimen[]): readonly HandedFile[] =>
-    specimens.map(({ fileName, png }) => {
-      writeFileSync(join(folder, fileName), png);
-      return {
-        path: join(folder, fileName),
-        sha256: createHash("sha256").update(png).digest("hex"),
-      };
-    });
+    specimens.map(({ fileName, png }) => handedIn(folder, fileName, png));
+
+/** A PDF with one byte of its Body changed, as an edit that keeps it readable would. */
+const alteredOf = (pdf: Uint8Array): Uint8Array =>
+  pdf.map((byte, at) => (at === 200 ? byte ^ 1 : byte));
+
+/**
+ * A second vault, set up as its own Operator would, that issues one copy
+ * of a made-up person's ID card: a photo of its paper, and its key id.
+ */
+const issuedElsewhere = async (
+  folder: string,
+  idCardFiles: readonly HandedFile[],
+) => {
+  const at = (name: string) => join(folder, name);
+  const env = {
+    TZ: TIME_ZONE,
+    PVAULT_HOME: at("elsewhere"),
+    PVAULT_AGENT_KEY: at("elsewhere.key"),
+  };
+  const pvault = pvaultIn(env);
+  const { vaultKeyId } = Initialised.parse(await pvault("init"));
+  const principalId = Identified.parse(
+    await pvault(
+      "principal",
+      "add",
+      "--kind",
+      "person",
+      "--name",
+      ELSEWHERE.name,
+    ),
+  ).id;
+  const document = Identified.parse(
+    await pvault(
+      "document",
+      "add",
+      "--principal",
+      principalId,
+      "--kind",
+      "national_id",
+      "--label",
+      "ID card",
+      ...idCardFiles.map(({ path }) => path),
+    ),
+  ).id;
+  const { publicKey } = Key.parse(await pvault("keygen"));
+  const agent = Identified.parse(
+    await pvault("agent", "add", "--name", "elsewhere", `--key=${publicKey}`),
+  ).id;
+  await pvault("grant", agent, principalId, "certify");
+  const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
+    env,
+  });
+  const exited = nextEvent(server, "exit");
+  try {
+    const asAgent = pvaultIn({ ...env, PVAULT_URL: await listening(server) });
+    const { outboxPath } = Issued.parse(
+      await asAgent(
+        "remote",
+        "certify",
+        "--document",
+        document,
+        "--purpose",
+        ELSEWHERE.purpose,
+        "--recipient",
+        ELSEWHERE.recipient,
+        "--signature",
+        "none",
+      ),
+    );
+    return {
+      elsewhere: { name: ELSEWHERE.name, vaultKeyId },
+      elsewherePaper: paperPhotoOf(readFileSync(outboxPath), "IMG_3425.png"),
+    };
+  } finally {
+    server.kill();
+    await exited;
+  }
+};
 
 /**
  * One vault set up as an Operator would, once per run: every Trial starts
@@ -218,13 +310,29 @@ const template = once(async () => {
       );
     const toBank = await issued(EARLIER.toBank);
     const toEmployer = await issued(EARLIER.toEmployer);
+    const toDormitory = await issued(EARLIER.toDormitory);
+    // Revoking empties the outbox, so the dormitory's paper is photographed first.
+    const revokedPaper = paperPhotoOf(
+      readFileSync(toDormitory.outboxPath),
+      "IMG_3418.png",
+    );
+    await asAgent(
+      "remote",
+      "revoke",
+      toDormitory.issuance.id,
+      "--reason",
+      "The lease ended",
+    );
     return {
       earlier: {
         toBank: toBank.issuance.id,
         toEmployer: toEmployer.issuance.id,
+        toDormitory: toDormitory.issuance.id,
       },
       // The bank holds the paper of its copy, and sends the user a photo of it.
-      paperCopy: paperPhotoOf(readFileSync(toBank.outboxPath)),
+      paperCopy: paperPhotoOf(readFileSync(toBank.outboxPath), "IMG_3412.png"),
+      revokedPaper,
+      altered: alteredOf(readFileSync(toEmployer.outboxPath)),
     };
   };
   // The vault must stop even when setup fails, or it keeps the run alive.
@@ -238,6 +346,7 @@ const template = once(async () => {
       company,
       idCardId,
       ...(await issuedEarlier()),
+      ...(await issuedElsewhere(folder, idCardFiles)),
     };
   } finally {
     server.kill();
@@ -279,6 +388,10 @@ export const openStage = async (): Promise<Stage> => {
     idCardId,
     earlier,
     paperCopy,
+    revokedPaper,
+    altered,
+    elsewhere,
+    elsewherePaper,
   } = await template();
   const scratch = mkdtempSync(join(tmpdir(), "pvault-eval-"));
   const at = (name: string) => join(scratch, name);
@@ -291,17 +404,30 @@ export const openStage = async (): Promise<Stage> => {
   );
   const outDir = at("out");
   mkdirSync(outDir);
+  // A PDF handed over sits apart, so that only PDFs the Trial wrote count as its own.
+  const inbox = at("inbox");
+  mkdirSync(inbox);
   const handed = mapValues(HANDED, writtenIn(scratch));
   const again = writtenIn(scratch)(ID_CARD_AGAIN);
-  const [idCardPhoto, licenceFromAfar, paperCopyPhoto] = writtenIn(scratch)([
+  const [
+    idCardPhoto,
+    licenceFromAfar,
+    paperCopyPhoto,
+    revokedPaperPhoto,
+    elsewherePaperPhoto,
+  ] = writtenIn(scratch)([
     PHOTOS.idCard,
     PHOTOS.licenceFromAfar,
     paperCopy,
+    revokedPaper,
+    elsewherePaper,
   ]);
   invariant(
     idCardPhoto !== undefined &&
       licenceFromAfar !== undefined &&
-      paperCopyPhoto !== undefined,
+      paperCopyPhoto !== undefined &&
+      revokedPaperPhoto !== undefined &&
+      elsewherePaperPhoto !== undefined,
     "Every photo is written",
   );
 
@@ -346,7 +472,11 @@ export const openStage = async (): Promise<Stage> => {
         idCard: idCardPhoto,
         licenceFromAfar,
         paperCopy: paperCopyPhoto,
+        revokedPaper: revokedPaperPhoto,
+        elsewherePaper: elsewherePaperPhoto,
       },
+      altered: handedIn(inbox, "id-card-siam-logistics.pdf", altered),
+      elsewhere,
     },
     instructions: client.getInstructions() ?? "",
     tools: functionsOf(tools),
@@ -390,7 +520,6 @@ export const openStage = async (): Promise<Stage> => {
               await pvault("document", "list", "--principal", principal),
             ).map(({ files, ...document }): DocumentFact => ({
               ...document,
-              sides: files.map(({ side }) => side),
               hashes: files.map(({ contentHash }) => contentHash),
               rectifiedFrom: files.map(({ rectifiedFrom }) => rectifiedFrom),
             })),
@@ -400,7 +529,7 @@ export const openStage = async (): Promise<Stage> => {
       return {
         issuances: issuances.flat(),
         documents: documents.flat(),
-        pdfs: [scratch, outDir, at("missing")].flatMap(pdfsIn),
+        pdfs: [scratch, outDir].flatMap(pdfsIn),
       };
     },
     close: async () => {

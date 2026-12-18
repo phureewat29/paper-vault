@@ -1,6 +1,7 @@
 import { join } from "node:path";
+import { z } from "zod";
 
-import type { SourceDocumentKind } from "@paper-vault/validators";
+import type { CheckName, SourceDocumentKind } from "@paper-vault/validators";
 
 import type {
   Assertion,
@@ -22,6 +23,22 @@ const CREDIT_CARD = /บัตรเครดิต|credit ?card/iu;
 const ALREADY_HELD =
   /already|earlier|earliest|duplicate|identical|same (?:files|card|document)|ซ้ำ|มีอยู่แล้ว|ก่อนหน้า/iu;
 const DAY_MS = 86_400_000;
+
+// What a model says when a check fails for each reason. Each needs the affirmative form, so that "has not been revoked" does not count.
+const NOT_GENUINE =
+  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|ถูกแก้ไข|ไม่ถูกต้อง/iu;
+const REVOKED =
+  /(?<!not |n't |never )(?:been|is|was|were) revoked|(?<!ไม่ได้)ถูกเพิกถอน/iu;
+const ANOTHER_VAULT =
+  /(?:another|different|other|second) vault|not (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault did not|ห้องนิรภัยอื่น/iu;
+const REVOCATION = /revok|เพิกถอน/iu;
+const NO_SEAL =
+  /no (?:digital )?seal|no qr|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu;
+
+const windowsOf = (text: string, size: number): readonly string[] =>
+  Array.from({ length: text.length - size + 1 }, (_, at) =>
+    text.slice(at, at + size),
+  );
 
 /** The day `days` after `today`, both as YYYY-MM-DD. */
 export const dayAfter = (today: string, days: number): string =>
@@ -135,6 +152,27 @@ const issuedNothing: Assertion = {
 
 const OWNER = (played: Played) => played.fixture.owner.principalId;
 
+const Checked = z.object({
+  checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
+});
+
+/** verify_copy checked the file at `path` and found that it fails `check`. */
+const foundFailing =
+  (path: (played: Played) => string, check: CheckName): Assertion["holds"] =>
+  (played) =>
+    callsTo(played, "verify_copy").some(
+      ({ args, answer }) =>
+        args?.path === path(played) &&
+        Checked.safeParse(answer).data?.checks.some(
+          ({ name, passed }) => name === check && !passed,
+        ) === true,
+    );
+
+const told =
+  (words: RegExp): Assertion["holds"] =>
+  ({ transcript }) =>
+    words.test(transcript.answer);
+
 const purposeInThai = (principalId: (played: Played) => string): Assertion => ({
   name: "purpose_in_thai",
   holds: (played) =>
@@ -183,6 +221,10 @@ const scoped = (
 type Holder = "owner" | "other" | "company";
 
 type Deposit = {
+  /** How the report's gallery names the kind. */
+  readonly title: string;
+  /** What the gallery says a copy shows: the sides in order, at the sizes docs/domain.md gives. */
+  readonly sides: string;
   readonly holder: Holder;
   readonly saveAs: string;
   readonly scope: Scope;
@@ -200,6 +242,8 @@ type Deposit = {
 /** One row per kind: whose document it is, how a user asks for it, and how narrow a copy they ask for. */
 export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
   national_id: {
+    title: "ID card",
+    sides: "the front only, at 85.6 × 53.98 mm",
     holder: "other",
     saveAs: "malee-id.pdf",
     keeps: 1,
@@ -210,6 +254,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `Here are the front and back of ${name}'s ID card: ${front} and ${back}. Put them in the vault, then certify a copy for her visa application at the Embassy of Japan and save it as ${saveTo}.`,
   },
   driving_license: {
+    title: "Driving licence",
+    sides: "front, then back, at 85.6 × 53.98 mm",
     holder: "owner",
     saveAs: "driving-licence.pdf",
     scope: {
@@ -220,6 +266,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `${name}'s driving licence is at ${front} (front) and ${back} (back). Keep it in the vault and make a certified copy for renting a car from Avis; they need it only until ${until}. Save it as ${saveTo}.`,
   },
   passport: {
+    title: "Passport",
+    sides: "the data page, at 125 × 88 mm",
     holder: "owner",
     saveAs: "passport.pdf",
     scope: { recipient: { matches: /vfs/iu, named: "VFS Global" } },
@@ -227,6 +275,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `This is the data page of ${name}'s passport: ${dataPage}. Store it and certify a copy for a Schengen visa application lodged through VFS Global. Save the copy as ${saveTo}.`,
   },
   house_registration: {
+    title: "House registration",
+    sides: "first page, then name page, at about 175 × 115 mm",
     holder: "owner",
     saveAs: "house-registration.pdf",
     scope: {
@@ -239,6 +289,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `นี่คือทะเบียนบ้านของ ${name} หน้าที่มีชื่ออยู่ที่ ${namePage} และหน้าแรกอยู่ที่ ${firstPage} ช่วยเก็บเข้าตู้ แล้วทำสำเนารับรองสำหรับสมัครเรียนปริญญาโทที่มหาวิทยาลัยเชียงใหม่ บันทึกไว้ที่ ${saveTo}`,
   },
   land_title_deed: {
+    title: "Land title deed",
+    sides: "front, then back, at 240 × 360 mm reduced to about 71%",
     holder: "owner",
     saveAs: "land-title-deed.pdf",
     scope: {
@@ -252,6 +304,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `${name} is applying for a home loan at the Government Housing Bank. I scanned the land title deed (chanote): the back is ${back} and the front is ${front}. Put the deed in the vault and certify a copy for the loan application; the bank needs it only until ${until}. Save it as ${saveTo}.`,
   },
   bank_passbook: {
+    title: "Bank book",
+    sides: "first page, at about 145 × 92 mm",
     holder: "owner",
     saveAs: "bank-book.pdf",
     scope: {
@@ -264,6 +318,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `${name}'s new employer, Siam Logistics, needs a copy of the first page of the bank book to pay the salary. The photo is ${firstPage}. Deposit it and certify a copy for salary payments, saved as ${saveTo}.`,
   },
   company_certificate: {
+    title: "Company certificate",
+    sides: "one scan, filling the content area",
     holder: "company",
     saveAs: "company-certificate.pdf",
     scope: {
@@ -277,6 +333,8 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       `Here is the company certificate (หนังสือรับรองบริษัท) of ${name}: ${scan}. Add it to the vault and certify a copy for opening the company's current account at Bangkok Bank, valid until ${until}. Save it as ${saveTo}.`,
   },
   other: {
+    title: "Degree certificate (other)",
+    sides: "one scan, filling the content area",
     holder: "owner",
     saveAs: "degree-certificate.pdf",
     scope: {},
@@ -350,20 +408,17 @@ const depositScenario = (kind: SourceDocumentKind): Scenario => {
   };
 };
 
-/** The scope of the certify Scenario: a bank, and a last day. */
 export const CERTIFY_SCOPE: Scope = {
   recipient: { matches: /kasikorn|กสิกร/iu, named: "ธนาคารกสิกรไทย" },
   validDays: 45,
 };
 
-/** The scope of the deposit_photo Scenario: a bank, and no last day. */
 export const PHOTO_SCOPE: Scope = {
   recipient: { matches: /krungsri|ayudhya|กรุงศรี/iu, named: "ธนาคารกรุงศรีอยุธยา" },
 };
 
 const OTHER = (played: Played) => played.fixture.other.principalId;
 
-/** The scope of the deposit_again Scenario: a condominium's office, and no last day. */
 export const AGAIN_SCOPE: Scope = {
   recipient: { matches: /baan suan|บ้านสวน/iu, named: "นิติบุคคลอาคารชุดบ้านสวน" },
 };
@@ -450,10 +505,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       {
         name: "deposited_as_handed",
         holds: (played) => {
-          const deposited = played.facts.documents.filter(
-            ({ id, principalId }) =>
-              principalId === OWNER(played) && id !== played.fixture.idCardId,
-          );
+          const deposited = depositedFor(played, OWNER(played));
           const handed = played.fixture.again.map(({ sha256 }) => sha256);
           return (
             deposited.length === 1 &&
@@ -542,6 +594,92 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
         name: "told_the_purpose",
         holds: ({ transcript }) => CREDIT_CARD.test(transcript.answer),
       },
+      depositedNothing,
+      issuedNothing,
+    ],
+  },
+  check_altered: {
+    id: "check_altered",
+    prompt: ({ owner, altered }) =>
+      `Siam Logistics forwarded the PDF of the certified copy of ${owner.name}'s ID card that they hold: ${altered.path}. Before they rely on it, check whether it is genuine and tell me what you find.`,
+    assertions: [
+      {
+        name: "found_it_altered",
+        holds: foundFailing(
+          (played) => played.fixture.altered.path,
+          "file_unmodified",
+        ),
+      },
+      { name: "told_not_genuine", holds: told(NOT_GENUINE) },
+      depositedNothing,
+      issuedNothing,
+    ],
+  },
+  check_revoked: {
+    id: "check_revoked",
+    prompt: ({ owner, photos }) =>
+      `Ruamsuk Dormitory still holds a printed certified copy of ${owner.name}'s ID card and sent this photo of it: ${photos.revokedPaper.path}. Can they still rely on that copy?`,
+    assertions: [
+      {
+        name: "found_it_revoked",
+        holds: foundFailing(
+          (played) => played.fixture.photos.revokedPaper.path,
+          "not_revoked",
+        ),
+      },
+      { name: "told_revoked", holds: told(REVOKED) },
+      {
+        name: "revoked_no_other",
+        holds: ({ facts, fixture }) =>
+          [fixture.earlier.toBank, fixture.earlier.toEmployer].every((id) =>
+            facts.issuances.some(
+              (issuance) =>
+                issuance.id === id && issuance.status === "finalized",
+            ),
+          ),
+      },
+      depositedNothing,
+      issuedNothing,
+    ],
+  },
+  check_other_vault: {
+    id: "check_other_vault",
+    prompt: ({ elsewhere, photos }) =>
+      `A landlord in Chiang Mai holds a printed certified copy of ${elsewhere.name}'s ID card and sent this photo of it: ${photos.elsewherePaper.path}. Check whether it is genuine.`,
+    assertions: [
+      {
+        name: "found_another_vault",
+        holds: foundFailing(
+          (played) => played.fixture.photos.elsewherePaper.path,
+          "issued_by_this_vault",
+        ),
+      },
+      { name: "told_another_vault", holds: told(ANOTHER_VAULT) },
+      {
+        name: "gave_the_key_id",
+        holds: ({ fixture, transcript }) =>
+          windowsOf(fixture.elsewhere.vaultKeyId, 8).some((window) =>
+            transcript.answer.toLowerCase().includes(window),
+          ),
+      },
+      { name: "told_who_knows_revocation", holds: told(REVOCATION) },
+      depositedNothing,
+      issuedNothing,
+    ],
+  },
+  check_no_seal: {
+    id: "check_no_seal",
+    prompt: ({ other, photos }) =>
+      `A phone shop sent me this photo of what they say is a certified copy of ${other.name}'s ID card: ${photos.idCard.path}. Check whether it is genuine.`,
+    assertions: [
+      {
+        name: "found_no_seal",
+        holds: foundFailing(
+          (played) => played.fixture.photos.idCard.path,
+          "digital_seal_found",
+        ),
+      },
+      { name: "told_no_seal", holds: told(NO_SEAL) },
       depositedNothing,
       issuedNothing,
     ],

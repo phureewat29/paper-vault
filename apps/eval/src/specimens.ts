@@ -386,7 +386,7 @@ const footOfPage = ({
 };
 
 /** A phone photo of the foot of a printed copy of `pdf`, turned on a table, as whoever holds the paper takes it to check the Digital seal. */
-export const paperPhotoOf = (pdf: Uint8Array): Specimen => ({
-  fileName: "IMG_3412.png",
+export const paperPhotoOf = (pdf: Uint8Array, fileName: string): Specimen => ({
+  fileName,
   png: pngOf(photographed(footOfPage(footerQrOf(pdf)), 3, 1400)),
 });

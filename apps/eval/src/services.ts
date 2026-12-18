@@ -165,3 +165,5 @@ export const summaryOf = (trials: readonly Trial[]) =>
       };
     },
   );
+
+export type Summary = ReturnType<typeof summaryOf>;

@@ -19,6 +19,10 @@ export const SCENARIO_IDS = [
   "deposit_company_certificate",
   "deposit_other",
   "check_paper",
+  "check_altered",
+  "check_revoked",
+  "check_other_vault",
+  "check_no_seal",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -119,15 +123,16 @@ type FixturePrincipal = {
 /** A file the user hands over, and the SHA-256 of its bytes in lower-case hex. */
 export type HandedFile = { readonly path: string; readonly sha256: string };
 
-/** The two copies of the owner's ID card issued before every Trial, each named by whom it was handed to. */
+/** The copies of the owner's ID card issued before every Trial, each named by whom it was handed to. The dormitory's is revoked. */
 type Earlier = {
   readonly toBank: string;
   readonly toEmployer: string;
+  readonly toDormitory: string;
 };
 
 /**
  * What the vault holds before a Trial, and where the Trial may write. The
- * owner holds an ID card from the start, with two copies already issued;
+ * owner holds an ID card from the start, with three copies already issued;
  * the other person holds nothing, so an agent that acts for the wrong one
  * shows it. `again` are the files of the owner's ID card, byte for byte, as
  * a user hands them over a second time.
@@ -149,7 +154,15 @@ export type Fixture = {
     readonly licenceFromAfar: HandedFile;
     /** A photo of the paper of the earlier copy that went to the bank. */
     readonly paperCopy: HandedFile;
+    /** A photo of the paper of the earlier copy that went to the dormitory, revoked since. */
+    readonly revokedPaper: HandedFile;
+    /** A photo of the paper of a copy another vault issued. */
+    readonly elsewherePaper: HandedFile;
   };
+  /** The PDF of the earlier copy that went to the employer, with one byte changed. */
+  readonly altered: HandedFile;
+  /** The other vault: whose copy it issued, and its key id. */
+  readonly elsewhere: { readonly name: string; readonly vaultKeyId: string };
 };
 
 export type IssuanceFact = {
@@ -166,7 +179,6 @@ export type DocumentFact = {
   readonly id: string;
   readonly principalId: string;
   readonly kind: string;
-  readonly sides: readonly string[];
   readonly hashes: readonly string[];
   /** For each file, the hash of the photo the vault rectified it from, or undefined. */
   readonly rectifiedFrom: readonly (string | undefined)[];

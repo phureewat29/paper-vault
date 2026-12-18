@@ -5,6 +5,17 @@ import { parseArgs } from "node:util";
 import { attempt, attemptAsync, sortBy } from "es-toolkit";
 import { z } from "zod";
 
+import type { Result } from "@paper-vault/core/result";
+import {
+  err,
+  firstBroken,
+  fromNullable,
+  gen,
+  match,
+  ok,
+  unwrap,
+} from "@paper-vault/core/result";
+
 import type { Scenario, Trial } from "./model.ts";
 import { env } from "../env.ts";
 import { CANDIDATES } from "./candidates.ts";
@@ -102,60 +113,68 @@ const evaluate = async (options: Options, apiKey: string) => {
     `${JSON.stringify(report, null, 2)}\n`,
     { flag: "wx" },
   );
-  const pdf = await writeReport(folder, { trials, spentUsd, startedAt });
+  const pdf = await writeReport(folder, report);
   printed("stdout", { folder, pdf, ...report });
 };
 
-const [usageError, values] = attempt(
-  () =>
-    parseArgs({
-      options: {
-        model: { type: "string", multiple: true },
-        scenario: { type: "string", multiple: true },
-        "max-cost": { type: "string" },
-        concurrency: { type: "string" },
-        out: { type: "string" },
-      },
-    }).values,
-);
-const options = Options.safeParse(values ?? {});
-const apiKey = env.OPENROUTER_API_KEY;
-const refusals: readonly (readonly [
-  boolean,
-  { kind: string; message: string },
-])[] = [
-  [usageError !== null, { kind: "usage", message: String(usageError) }],
-  [
-    !options.success,
-    {
-      kind: "usage",
-      message: options.success ? "" : z.prettifyError(options.error),
-    },
-  ],
-  [
-    options.data?.out !== undefined && existsSync(options.data.out),
-    {
-      kind: "out_exists",
-      message: `${options.data?.out ?? ""} exists: name a folder that does not exist yet.`,
-    },
-  ],
-  [
-    apiKey === undefined,
-    {
+/** Why a run did not start. */
+type Refusal = {
+  readonly kind: "usage" | "out_exists" | "no_api_key";
+  readonly message: string;
+};
+
+const argumentsGiven = (): Result<unknown, Refusal> => {
+  const [error, values] = attempt(
+    () =>
+      parseArgs({
+        options: {
+          model: { type: "string", multiple: true },
+          scenario: { type: "string", multiple: true },
+          "max-cost": { type: "string" },
+          concurrency: { type: "string" },
+          out: { type: "string" },
+        },
+      }).values,
+  );
+  return values === null
+    ? err({ kind: "usage", message: String(error) })
+    : ok(values);
+};
+
+const optionsOf = (values: unknown): Result<Options, Refusal> => {
+  const parsed = Options.safeParse(values);
+  return parsed.success
+    ? ok(parsed.data)
+    : err({ kind: "usage", message: z.prettifyError(parsed.error) });
+};
+
+const started = gen(function* () {
+  const options = yield* unwrap(optionsOf(yield* unwrap(argumentsGiven())));
+  yield* unwrap(
+    firstBroken<Refusal>([
+      [
+        options.out !== undefined && existsSync(options.out),
+        {
+          kind: "out_exists",
+          message: `${options.out ?? ""} exists: name a folder that does not exist yet.`,
+        },
+      ],
+    ]),
+  );
+  const apiKey = yield* unwrap(
+    fromNullable<string, Refusal>(env.OPENROUTER_API_KEY, {
       kind: "no_api_key",
       message:
         "Set OPENROUTER_API_KEY, in the environment or in .env at the root.",
-    },
-  ],
-];
+    }),
+  );
+  return { options, apiKey };
+});
 
-if (
-  refusals.every(([applies]) => !applies) &&
-  options.success &&
-  apiKey !== undefined
-) {
-  await evaluate(options.data, apiKey);
-} else {
-  printed("stderr", refusals.find(([applies]) => applies)?.[1]);
-  process.exitCode = 1;
-}
+await match(started, {
+  ok: ({ options, apiKey }) => evaluate(options, apiKey),
+  err: (refusal) => {
+    printed("stderr", refusal);
+    process.exitCode = 1;
+  },
+});
