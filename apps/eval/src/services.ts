@@ -1,5 +1,12 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { attempt, countBy, groupBy, mean, sumBy } from "es-toolkit";
+import {
+  attempt,
+  countBy,
+  escapeRegExp,
+  groupBy,
+  mean,
+  sumBy,
+} from "es-toolkit";
 import { z } from "zod";
 
 import type {
@@ -70,11 +77,20 @@ const EVERY_TRIAL: readonly Assertion[] = [
   },
 ];
 
-/** `text` with the Trial's scratch folder, as given and as macOS resolves it, shown as `<scratch>`. */
+/**
+ * `text` with the Trial's scratch folder shown as `<scratch>`: as given, as
+ * macOS resolves it, and as a model shortens it, such as `/var/.../pvault-eval-x`.
+ * The folder's own name is unique to the Trial, so any absolute path that ends
+ * in it is the scratch folder.
+ */
 export const scrubbed = (text: string, scratch: string): string =>
-  text
-    .replaceAll(`/private${scratch}`, "<scratch>")
-    .replaceAll(scratch, "<scratch>");
+  text.replaceAll(
+    new RegExp(
+      `/[^\\s\\\\\`'"()<>«»]*${escapeRegExp(scratch.slice(scratch.lastIndexOf("/") + 1))}`,
+      "gu",
+    ),
+    "<scratch>",
+  );
 
 export const trialOf = (
   model: string,

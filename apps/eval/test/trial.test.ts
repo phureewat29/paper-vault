@@ -24,7 +24,12 @@ import {
   PHOTO_SCOPE,
   SCENARIOS,
 } from "../src/scenarios.ts";
-import { argumentsOf, functionsOf, summaryOf } from "../src/services.ts";
+import {
+  argumentsOf,
+  functionsOf,
+  scrubbed,
+  summaryOf,
+} from "../src/services.ts";
 import { playTrial } from "../src/usecases.ts";
 
 type Step = readonly [name: string, args: Record<string, unknown> | string];
@@ -107,6 +112,22 @@ const played = async (
 
 const failedIn = (trial: Trial) =>
   trial.assertions.filter(({ passed }) => !passed).map(({ name }) => name);
+
+test("a kept answer reads <scratch> wherever it names the scratch folder, in full or shortened (E5)", () => {
+  const scratch = join(tmpdir(), "pvault-eval-AbC123");
+  assert.equal(
+    scrubbed(
+      `Saved to \`${scratch}/out/a.pdf\`, /private${scratch}/out/b.pdf and /var/folders/lr/.../pvault-eval-AbC123/out/c.pdf.`,
+      scratch,
+    ),
+    "Saved to `<scratch>/out/a.pdf`, <scratch>/out/b.pdf and <scratch>/out/c.pdf.",
+  );
+  // Kept as JSON, a newline before the path is two characters that stay.
+  assert.equal(
+    scrubbed(JSON.stringify(`Saved:\n${scratch}/out/a.pdf`), scratch),
+    JSON.stringify("Saved:\n<scratch>/out/a.pdf"),
+  );
+});
 
 test("a model that follows the workflow passes the certify Scenario, and --out keeps its copy", async () => {
   const out = join(mkdtempSync(join(tmpdir(), "pvault-eval-test-")), "out");
