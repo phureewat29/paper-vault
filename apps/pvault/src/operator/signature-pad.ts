@@ -3,12 +3,12 @@ import { randomBytes } from "node:crypto";
 import { serve } from "@hono/node-server";
 import { attempt } from "es-toolkit";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 
 import type { Path } from "@paper-vault/core/custody";
 import type { Result } from "@paper-vault/core/result";
 import { err, match, ok } from "@paper-vault/core/result";
+import { drainingBodyLimit } from "@paper-vault/vault";
 
 const PAD_OPEN_MS = 5 * 60 * 1000;
 const MAX_DRAWING_BYTES = 2 * 1024 * 1024;
@@ -85,23 +85,29 @@ export const drawOnPad = (
 
     const pad = new Hono<{ Bindings: HttpBindings }>()
       .get(path, (context) => context.html(PAGE))
-      .post(path, bodyLimit({ maxSize: MAX_DRAWING_BYTES }), async (context) =>
-        match(drawnIn(await context.req.text()), {
-          ok: (paths) => {
-            context.env.outgoing.once("finish", () => {
-              finish(ok(paths));
-            });
-            return context.body(null, 204, { connection: "close" });
-          },
-          err: () => context.body(null, 422),
-        }),
+      .post(
+        path,
+        drainingBodyLimit(
+          MAX_DRAWING_BYTES,
+          () => new Response(null, { status: 413 }),
+        ),
+        async (context) =>
+          match(drawnIn(await context.req.text()), {
+            ok: (paths) => {
+              context.env.outgoing.once("finish", () => {
+                finish(ok(paths));
+              });
+              return context.body(null, 204, { connection: "close" });
+            },
+            err: () => context.body(null, 422),
+          }),
       );
     const server = serve(
       {
         fetch: pad.fetch,
         hostname: "127.0.0.1",
         port: 0,
-        // As the vault: Node, not a half-second timer, ends a refused body.
+        // drainingBodyLimit reads a refused body; Hono would also close the socket half a second after any answer.
         autoCleanupIncoming: false,
       },
       (bound) => {

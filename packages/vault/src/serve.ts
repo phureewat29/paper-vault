@@ -1,4 +1,5 @@
 import type { ServerType } from "@hono/node-server";
+import type { MiddlewareHandler } from "hono";
 import { serve as listen } from "@hono/node-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
@@ -15,6 +16,26 @@ const isLoopback = (host: string): boolean =>
 
 const urlOf = (host: string, port: number): string =>
   `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
+
+/**
+ * Refuses a body over `maxBytes`. Hono checks a declared length before it
+ * reads anything, and once it has opened the body Node no longer drops what
+ * is left: a client that sent all of it would reuse a socket whose next
+ * request is never read. So the refusal first reads the body to its end.
+ */
+export const drainingBodyLimit = (
+  maxBytes: number,
+  refusal: () => Response,
+): MiddlewareHandler =>
+  bodyLimit({
+    maxSize: maxBytes,
+    onError: async (context) => {
+      await context.req.raw.body
+        ?.pipeTo(new WritableStream())
+        .catch(() => undefined);
+      return refusal();
+    },
+  });
 
 /** Tailscale Funnel marks each request it brings in from the internet with this header. */
 const FUNNEL = "Tailscale-Funnel-Request";
@@ -36,10 +57,7 @@ const apiOf = (ports: Ports): Hono =>
           }),
     )
     .use(
-      bodyLimit({
-        maxSize: MAX_BODY_BYTES,
-        onError: () => refusalOf({ kind: "too_large" }),
-      }),
+      drainingBodyLimit(MAX_BODY_BYTES, () => refusalOf({ kind: "too_large" })),
     )
     .all("*", (context) =>
       fetchRequestHandler({
@@ -76,7 +94,7 @@ export const serve = (
         fetch: apiOf(ports).fetch,
         hostname: host,
         port,
-        // Node reads the rest of a refused body before it reuses the socket; Hono would close it after half a second, which a client still sending one on a slow machine meets as a reset.
+        // A refused body is read to its end by drainingBodyLimit; Hono would also close the socket half a second after any answer, which a client still sending meets as a reset.
         autoCleanupIncoming: false,
       },
       (bound) => {
