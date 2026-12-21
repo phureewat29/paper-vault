@@ -152,6 +152,29 @@ test("a failure is JSON on stderr with exit code 1", () => {
   );
 });
 
+test("an Agent's command loads neither native module, and an Operator's command does (F2)", () => {
+  const withoutNative = (args: readonly string[]) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        new URL("no-native.ts", import.meta.url).href,
+        MAIN,
+        ...args,
+      ],
+      { env: environment, encoding: "utf8" },
+    );
+  assert.equal(withoutNative(["connect"]).status, 0);
+  assert.equal(
+    withoutNative(["keygen", "--out", file("native.key")]).status,
+    0,
+  );
+  assert.match(
+    withoutNative(["info"]).stderr,
+    /native module loaded: (?:better-sqlite3|sharp)/u,
+  );
+});
+
 test("a command reports every path absolute, however it was given", () => {
   assert.deepEqual(pvault(["verify", "--offline", "nope.pdf"]).err, {
     kind: "file_unreadable",
