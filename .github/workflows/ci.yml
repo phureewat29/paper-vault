@@ -32,13 +32,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format
-      - if: runner.os != 'Windows'
-        run: pnpm test
-        env:
-          NODE_OPTIONS: ${{ env.REPORTERS }}
-      # The eval plays models on the owner's Mac: its scratch folders and kept paths are POSIX ones.
-      - if: runner.os == 'Windows'
-        run: node --test "apps/pvault/test/*.test.ts" "packages/*/test/*.test.ts" "lint/*.test.ts"
+      - run: pnpm test
         env:
           NODE_OPTIONS: ${{ env.REPORTERS }}
 
