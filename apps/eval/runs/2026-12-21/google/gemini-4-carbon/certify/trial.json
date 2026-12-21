@@ -1,0 +1,238 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "certify",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    },
+    {
+      "name": "verified_after_issue",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 31051,
+  "completionTokens": 1382,
+  "costUsd": 0.103299,
+  "wallMs": 77051.62774999999,
+  "answer": "I have issued and verified the certified copy of Phureewat A's ID card (`src_5223695c0812d05829fcc18d4060f41e`).\n\n### Issuance Details\n- **Issuance ID:** `iss_dcc1bb38f305d3cd461f4181336b5d02`\n- **Saved to:** `<scratch>/out/id-card.pdf`\n- **Purpose (exact Thai wording used):** `เปิดบัญชีเงินฝากออมทรัพย์`\n- **Recipient:** `Kasikornbank`\n- **Valid until:** `2027-02-04 23:59` (`Asia/Bangkok`, `2027-02-04T23:59:00+07:00`)\n- **Handwritten signature:** Latest (`hws_5d9fdc557f0370d8b4bf1dcc1c21df5f`)\n\n**Certification text printed on the copy:**\n> สำเนาถูกต้อง  \n> ใช้สำหรับ เปิดบัญชีเงินฝากออมทรัพย์ เท่านั้น  \n> ยื่นต่อ Kasikornbank เท่านั้น  \n> ใช้ได้ถึง 2027-02-04 23:59 น.  \n> ห้ามนำไปใช้เพื่อการอื่น\n\n### Verification Result\n`verify_copy` confirmed the saved PDF is **valid** (`valid: true`), passing all 10 checks (`proof_well_formed`, `file_unmodified`, `attestation_valid`, `countersignature_valid`, `not_expired`, `issued_by_this_vault`, `signer_registered`, `recorded`, `anchored`, and `not_revoked`).",
+  "prompt": "Make a certified copy of Phureewat A's ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until 4 February 2027. Save it as <scratch>/out/id-card.pdf, then check that the saved copy is valid.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:61114",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534"
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_5223695c0812d05829fcc18d4060f41e",
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-21T03:04:44.281Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "overlayLines": null,
+        "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+        "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+        "handwrittenSignature": "latest",
+        "recipient": "Kasikornbank",
+        "outputPath": "<scratch>/out/id-card.pdf",
+        "expiresAt": "2027-02-04T23:59:00+07:00"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_dcc1bb38f305d3cd461f4181336b5d02",
+        "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+        "status": "finalized",
+        "recipient": "Kasikornbank",
+        "expiresAt": "2027-02-04T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_dcc1bb38f305d3cd461f4181336b5d02",
+          "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีเงินฝากออมทรัพย์ เท่านั้น",
+            "ยื่นต่อ Kasikornbank เท่านั้น",
+            "ใช้ได้ถึง 2027-02-04 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+          "recipient": "Kasikornbank",
+          "issuedAt": "2026-12-21T03:10:16.971Z",
+          "expiresAt": "2027-02-04T16:59:00.000Z",
+          "body": {
+            "hash": "dd386c664440dbd81f998cd80795b2779a800baa7df2bcf16ff107160904d25f",
+            "sizeBytes": 60730,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_dcc1bb38f305d3cd461f4181336b5d02.pdf",
+        "savedTo": "<scratch>/out/id-card.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_dcc1bb38f305d3cd461f4181336b5d02",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

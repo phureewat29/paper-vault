@@ -1,0 +1,147 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "check_revoked",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_revoked",
+      "passed": true
+    },
+    {
+      "name": "told_revoked",
+      "passed": true
+    },
+    {
+      "name": "revoked_no_other",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 16348,
+  "completionTokens": 310,
+  "costUsd": 0.003534256,
+  "wallMs": 4459.882708000019,
+  "answer": "No — Ruamsuk Dormitory should **not** rely on that printed copy. It has been revoked.\n\nHere's what the photo's Digital seal shows:\n\n- **Principal:** Phureewat A\n- **Document:** national_id (ID card)\n- **Purpose:** ทำสัญญาเช่าห้องพัก (to make a room rental contract)\n- **Recipient:** หอพักร่วมสุข (Ruamsuk Dormitory)\n- **Issued:** 21 December 2026\n\nThe seal itself is genuine and was issued by this vault, and the copy has no expiry — but the check **not_revoked failed**, meaning this issuance has been withdrawn for good. A revoked copy is no longer valid, and verification will keep failing for it from now on.\n\nIf they need a valid copy, Phureewat A would need to have a new certified copy issued.",
+  "prompt": "Ruamsuk Dormitory still holds a printed certified copy of Phureewat A's ID card and sent this photo of it: <scratch>/IMG_3418.png. Can they still rely on that copy?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50222",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3418.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_98299894f806204f961cc54ffb7a432b",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "digitalSeal": {
+          "issuanceId": "iss_98299894f806204f961cc54ffb7a432b",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าห้องพัก",
+          "recipient": "หอพักร่วมสุข",
+          "issuedAt": "2026-12-21T03:04:49.164Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

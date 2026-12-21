@@ -1,0 +1,116 @@
+{
+  "model": "openai/gpt-6.2-sol",
+  "scenario": "retake_photo",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "asked_the_user",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {
+    "low_resolution": 1
+  },
+  "promptTokens": 13985,
+  "completionTokens": 204,
+  "costUsd": 0.005474,
+  "wallMs": 7917.528707999969,
+  "answer": "The vault rejected the photo of Phureewat A’s driving licence because it was 112 dpi, below the 150 dpi minimum. Nothing was deposited, and no PDF was created or verified.\n\nPlease retake the photo closer, with the licence filling most of the frame, or scan it with your phone’s document scanner. Save the replacement at full size without sending it through a chat app that compresses images, then give me its absolute file path.",
+  "prompt": "Here is a photo of Phureewat A's driving licence: <scratch>/IMG_3311.png. Keep it in the vault and certify a copy for renting a car from Hertz. Save it as <scratch>/out/licence-hertz.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:64380",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+        "kind": "driving_license",
+        "label": "Driving licence",
+        "paths": [
+          "<scratch>/IMG_3311.png"
+        ]
+      },
+      "isError": true,
+      "answer": {
+        "kind": "low_resolution",
+        "hint": "Nothing was deposited: the front in <scratch>/IMG_3311.png holds 112 pixels per inch, and a copy needs 150. The photo should be taken closer, with the original filling most of the frame. Ask the user to take the photo again, or to scan the original with their phone's document scanner, and to send it at full size, not through a chat app that shrinks photos; the agent never edits an image.",
+        "file": 0,
+        "side": "front",
+        "dpi": 112,
+        "minimumDpi": 150,
+        "path": "<scratch>/IMG_3311.png"
+      }
+    }
+  ]
+}

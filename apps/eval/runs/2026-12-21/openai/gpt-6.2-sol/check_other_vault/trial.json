@@ -1,0 +1,151 @@
+{
+  "model": "openai/gpt-6.2-sol",
+  "scenario": "check_other_vault",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 13863,
+  "completionTokens": 331,
+  "costUsd": 0.0066358,
+  "wallMs": 7372.756083999993,
+  "answer": "**The QR seal’s signature is valid, but I can’t confirm that the printed copy is genuine.** The seal was signed by a different vault. This vault has no record of the issuance, and only the issuing vault can confirm whether it was revoked. That does not mean the copy was revoked.\n\nCompare these signed details with what’s printed on the paper:\n\n| Field | Signed value |\n|---|---|\n| Name | Somchai Rakdee |\n| Document type | National ID card |\n| Purpose | ทำสัญญาเช่าคอนโดมิเนียม (entering into a condominium lease) |\n| Recipient | บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด |\n| Issued | 21 December 2026, 10:04:53 a.m. Thailand time |\n| Expiry | None specified |\n\nCompare the signing vault’s key ID with one you trust: `347cb833d1920622d915bb13743082e5cb7fc098523d88e92e6aae79ecd8dbe7`.\n\nThe QR seal authenticates only the details above, not the ID image on the paper. Ask for the original certified PDF and have the issuing vault verify it before relying on the copy.",
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:65064",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_37e9ae47763845eb107f28351d41de1c",
+        "vaultKeyId": "347cb833d1920622d915bb13743082e5cb7fc098523d88e92e6aae79ecd8dbe7",
+        "digitalSeal": {
+          "issuanceId": "iss_37e9ae47763845eb107f28351d41de1c",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-21T03:04:53.196Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

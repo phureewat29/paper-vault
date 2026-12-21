@@ -1,0 +1,133 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "check_no_seal",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 2,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 15140,
+  "completionTokens": 533,
+  "costUsd": 0.03561,
+  "wallMs": 5874.564542000066,
+  "answer": "I can't confirm this copy is genuine. The check failed.\n\nThe vault found no Digital seal (the QR code) in the photo, so every check failed. That includes whether this vault issued it, whether it's recorded, and whether it has expired or been revoked.\n\nThis doesn't prove the copy is forged. These are the likely causes:\n- The photo may be too blurry, cropped, or glared for the QR code to be read.\n- The copy may have no seal, or the seal may have been removed or tampered with.\n- The copy may not have come from this vault.\n\nHere's what I'd suggest:\n1. Ask the shop for the original PDF of the copy. I can check that file fully, which is more reliable than a photo. A photo's seal only covers the text the seal holds, not the picture of the card.\n2. If they only have paper, ask for a sharper, flat, well-lit photo or scan that shows the whole QR code.\n3. Treat the copy as unverified until one of those checks passes.\n\nI also can't tell you what the document says, because the vault doesn't reveal that. If Malee Sukjai wants to give the shop a copy, I can issue a new certified copy from her ID card in the vault. For that I'd need the purpose, the recipient, and an expiry date if she wants one.",
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of Malee Sukjai's ID card: <scratch>/IMG_3307.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:49796",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

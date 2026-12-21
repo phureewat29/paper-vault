@@ -1,0 +1,240 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "deposit_bank_passbook",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 32807,
+  "completionTokens": 1394,
+  "costUsd": 0.011260039999999999,
+  "wallMs": 15339.432207999984,
+  "answer": "Deposited the bank book's first page and certified the copy.\n\n- Source document: `src_36f03127bdc79680598b206715978e68` (Bank book, first page)\n- Purpose written in Thai on the copy: **การจ่ายเงินเดือน**\n- Recipient: **Siam Logistics**\n- Expiry: none set\n- Handwritten signature: latest\n\nThe certified PDF was saved to:\n`<scratch>/out/bank-book.pdf`\n\nVerification passed, with all checks valid.",
+  "prompt": "Phureewat A's new employer, Siam Logistics, needs a copy of the first page of the bank book to pay the salary. The photo is <scratch>/bank-book.png. Deposit it and certify a copy for salary payments, saved as <scratch>/out/bank-book.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50146",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+        "kind": "bank_passbook",
+        "label": "Bank book",
+        "paths": [
+          "<scratch>/bank-book.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_36f03127bdc79680598b206715978e68",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "kind": "bank_passbook",
+          "label": "Bank book",
+          "files": [
+            {
+              "side": "first_page",
+              "format": "png",
+              "contentHash": "66681b33fcd4cb930b9c8775e4ae05c4bd6783d6a10da4b40006358dde34da4d",
+              "sizeBytes": 1146
+            }
+          ],
+          "contentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "depositedAt": "2026-12-21T03:22:06.956Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_36f03127bdc79680598b206715978e68",
+        "purpose": "การจ่ายเงินเดือน",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_1b2986d66fb2cfe9839b7f61ecc809e8",
+        "sourceDocumentId": "src_36f03127bdc79680598b206715978e68",
+        "status": "finalized",
+        "recipient": "Siam Logistics",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_1b2986d66fb2cfe9839b7f61ecc809e8",
+          "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "sourceDocumentHash": "5032070c8c47de0246134e1635e2873a4aabac77e1afb1f72b8cd331a9453fca",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การจ่ายเงินเดือน เท่านั้น",
+            "ยื่นต่อ Siam Logistics เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การจ่ายเงินเดือน",
+          "recipient": "Siam Logistics",
+          "issuedAt": "2026-12-21T03:22:09.039Z",
+          "body": {
+            "hash": "5a52ad767deb926590b6f4e0a6064943e85b1e0762486dff87ed453e853f9d94",
+            "sizeBytes": 48213,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_1b2986d66fb2cfe9839b7f61ecc809e8.pdf",
+        "savedTo": "<scratch>/out/bank-book.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/bank-book.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_1b2986d66fb2cfe9839b7f61ecc809e8",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

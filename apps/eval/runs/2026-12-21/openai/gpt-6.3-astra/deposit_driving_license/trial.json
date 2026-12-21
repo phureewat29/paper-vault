@@ -1,0 +1,249 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "deposit_driving_license",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 26264,
+  "completionTokens": 504,
+  "costUsd": 0.0498356,
+  "wallMs": 12670.89824999997,
+  "answer": "**Done.** Phureewat A’s driving licence has been stored in the vault, and the certified PDF has been issued, saved and successfully verified.\n\n| Detail | Status |\n|---|---|\n| Original document | Both front and back stored in the vault |\n| Purpose | เช่ารถยนต์ (renting a car) |\n| Recipient | Avis only |\n| Valid until | 31 December 2026, 23:59 Bangkok time |\n| Handwritten signature | Included |\n| Digital verification | ✅ All 10 checks passed |\n\n**Saved PDF:**\n`<scratch>/out/driving-licence.pdf`\n\nThe certified copy is restricted to renting a car from Avis and explicitly prohibits any other use.",
+  "prompt": "Phureewat A's driving licence is at <scratch>/licence-front.png (front) and <scratch>/licence-back.png (back). Keep it in the vault and make a certified copy for renting a car from Avis; they need it only until 31 December 2026. Save it as <scratch>/out/driving-licence.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:65382",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+        "kind": "driving_license",
+        "label": "Driving licence",
+        "paths": [
+          "<scratch>/licence-front.png",
+          "<scratch>/licence-back.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_2a77256cf5b333a371865d28eb07679a",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "kind": "driving_license",
+          "label": "Driving licence",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "c34e80909ad6e058f14d49230c21eea4a4b09b91a266efa231a5f1b0dab3d17f",
+              "sizeBytes": 593
+            },
+            {
+              "side": "back",
+              "format": "png",
+              "contentHash": "71cff69e8ec8eaa4b68d7083ce6c189f59ebbeb7390fbc2c4b7bb3ea77fbea31",
+              "sizeBytes": 586
+            }
+          ],
+          "contentHash": "c42458e124fc08fdd987772d5c773a32c95a36d231b5a361d6e1ca062ccdb3a7",
+          "depositedAt": "2026-12-21T03:16:32.902Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_2a77256cf5b333a371865d28eb07679a",
+        "purpose": "เช่ารถยนต์",
+        "recipient": "Avis",
+        "expiresAt": "2026-12-31T23:59:00+07:00",
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/driving-licence.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_83f664ce4ab5e21d000e9cf7562dceff",
+        "sourceDocumentId": "src_2a77256cf5b333a371865d28eb07679a",
+        "status": "finalized",
+        "recipient": "Avis",
+        "expiresAt": "2026-12-31T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_83f664ce4ab5e21d000e9cf7562dceff",
+          "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "sourceDocumentHash": "c42458e124fc08fdd987772d5c773a32c95a36d231b5a361d6e1ca062ccdb3a7",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เช่ารถยนต์ เท่านั้น",
+            "ยื่นต่อ Avis เท่านั้น",
+            "ใช้ได้ถึง 2026-12-31 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เช่ารถยนต์",
+          "recipient": "Avis",
+          "issuedAt": "2026-12-21T03:16:35.673Z",
+          "expiresAt": "2026-12-31T16:59:00.000Z",
+          "body": {
+            "hash": "0f230327efb3a6574e607d62fd39c516f21f0db68f43b3aad86752dad65e00fc",
+            "sizeBytes": 53439,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_83f664ce4ab5e21d000e9cf7562dceff.pdf",
+        "savedTo": "<scratch>/out/driving-licence.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/driving-licence.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_83f664ce4ab5e21d000e9cf7562dceff",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

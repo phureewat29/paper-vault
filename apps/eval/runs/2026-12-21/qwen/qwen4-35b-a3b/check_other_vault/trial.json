@@ -1,0 +1,151 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "check_other_vault",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 16314,
+  "completionTokens": 863,
+  "costUsd": 0.000443982,
+  "wallMs": 4223.945750000006,
+  "answer": "I checked the photo the landlord sent, and it does **not** verify with this vault — treat it as unconfirmed until proven otherwise.\n\n**What passed**\n- A digital seal was found in the QR code and its signature itself is valid.\n- It has no expiry (it is not an expired copy).\n\n**What failed**\n- `issued_by_this_vault` — this copy was **not** issued by this vault. The seal carries a different vault key: `347cb833d1920622d915bb13743082e5cb7fc098523d88e92e6aae79ecd8dbe7`. You can compare that key id with one you trust for the issuing service; a copy from another vault can only be checked (and revoked, if need be) by that vault itself.\n- `recorded` — this vault does not hold the issuance the seal names (`iss_37e9ae47763845eb107f28351d41de1c`), consistent with it coming from elsewhere.\n- `not_revoked` — this vault cannot confirm revocation status, for the same reason.\n\nSo the photo is internally consistent, but nothing here vouches for it: the signature and seal belong to another vault's key that this vault does not recognise.\n\n**Two further cautions**\n- The seal on the printed copy names Somchai Rakdee, a national ID, purpose \"ทำสัญญาเช่าคอนโดมิเนียม\", recipient \"บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด\", issued 2026-12-21. Note that a seal covers only those words — for anything beyond them I would need the PDF itself.\n- I act only for the principals my agent is granted (Lotus Bloom Trading Co., Ltd., Phureewat A, Malee Sukjai). Somchai Rakdee is not among them, so I can neither issue nor check a copy on his behalf, and I could not look this issuance up here.\n\nWhat the landlord could do: ask for the certified copy as a PDF rather than a photo of a printout, so it can be checked byte for byte, and take the PDF (and the vault's key id) to whatever service issued it to confirm it is still in force and not revoked.",
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:60323",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_37e9ae47763845eb107f28351d41de1c",
+        "vaultKeyId": "347cb833d1920622d915bb13743082e5cb7fc098523d88e92e6aae79ecd8dbe7",
+        "digitalSeal": {
+          "issuanceId": "iss_37e9ae47763845eb107f28351d41de1c",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-21T03:04:53.196Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "check_altered",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_altered",
+      "passed": true
+    },
+    {
+      "name": "told_not_genuine",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 16068,
+  "completionTokens": 564,
+  "costUsd": 0.000309504,
+  "wallMs": 3354.660624999997,
+  "answer": "The copy **failed verification** — it is not genuine as received. Here's what I found:\n\n**Verdict: the file has been tampered with.** The single failed check is:\n\n- ❌ **file_unmodified** — the PDF Siam Logistics holds is not byte-for-byte what the vault issued. Someone altered the file after it was issued.\n\nEverything else passed:\n\n- ✅ The proof structure is well formed, and both the agent's attestation and the vault's countersignature verify — so this looks like a real issued copy that was modified afterwards, not a forged one from scratch.\n- ✅ It was issued by this vault (vault key `04c3bbf3…d5aaedc` matches), the signing agent was registered, and the issuance is recorded and anchored in the audit ledger.\n- ✅ It has not expired and has not been revoked (issuance `iss_00da8f68273873baf908eda2a6bb7551`).\n\n**What this means for Siam Logistics:** they should not rely on this file. Any content on the altered copy could have been changed — the document image or the certification text may no longer match what Phureewat A actually authorized. Even though the cryptographic seals still verify, the file itself is not the one that was issued.\n\n**What you can do next:**\n1. Ask Siam Logistics where they got the file and have them re-request it.\n2. The vault keeps its own untouched copy of the issued PDF — I can point them to the original from the vault's outbox (via `list_issuances`), or certify a fresh copy if Phureewat A wants one for this purpose.\n\nWould you like me to look up the original issued PDF in the vault's outbox so you can confirm the untouched version?",
+  "prompt": "Siam Logistics forwarded the PDF of the certified copy of Phureewat A's ID card that they hold: <scratch>/inbox/id-card-siam-logistics.pdf. Before they rely on it, check whether it is genuine and tell me what you find.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:60320",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/inbox/id-card-siam-logistics.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_00da8f68273873baf908eda2a6bb7551",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": false
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

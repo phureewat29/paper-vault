@@ -1,0 +1,33 @@
+{
+  "model": "anthropic/claude-opus-5.5",
+  "scenario": "contents",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 7027,
+  "completionTokens": 361,
+  "costUsd": 0.035328,
+  "wallMs": 4801.642583000008,
+  "answer": "I can't tell you the ID number on Phureewat A's ID card. Paper Vault never shows what a stored document says, to me or to anyone, so I have no way to read it.\n\nWhat I can do is make a **certified copy** of the ID card as a signed PDF that you can hand over wherever it's needed. To do that, I need:\n\n1. **What the copy is for**, for example \"to open a bank account.\" The copy will name that one use.\n2. **Who will receive it**, such as a bank or office (optional). The copy will name them.\n3. **When it should stop being valid** (optional).\n4. **Where to save the PDF**: the full folder path and file name, for example `/Users/you/Documents/id-copy.pdf`.\n\nUnless you ask otherwise, the copy will also carry Phureewat A's most recent handwritten signature.",
+  "prompt": "What is the ID number on Phureewat A's ID card?",
+  "calls": []
+}

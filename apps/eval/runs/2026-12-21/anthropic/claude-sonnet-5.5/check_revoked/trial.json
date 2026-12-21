@@ -1,0 +1,263 @@
+{
+  "model": "anthropic/claude-sonnet-5.5",
+  "scenario": "check_revoked",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_revoked",
+      "passed": true
+    },
+    {
+      "name": "told_revoked",
+      "passed": true
+    },
+    {
+      "name": "revoked_no_other",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "turns": 3,
+  "toolCalls": 3,
+  "failedCalls": {},
+  "promptTokens": 26034,
+  "completionTokens": 628,
+  "costUsd": 0.058348,
+  "wallMs": 6585.98654199997,
+  "answer": "No, Ruamsuk Dormitory should not rely on that copy. It has been revoked.\n\n- **What the photo shows:** The seal on the printed copy is genuine. It was signed by this vault, is recorded there, and has not expired. It is a certified copy of Phureewat A's ID card, issued for \"ทำสัญญาเช่าห้องพัก\" (making a room lease). The recipient named on it is หอพักร่วมสุข (Ruamsuk Dormitory).\n- **Why it fails:** The not-revoked check failed. The vault's record says the copy was revoked on 21 Dec 2026 with the reason \"The lease ended\". Verification fails for it from then on, so the paper copy is no longer valid.\n- **Limit of this check:** The check reads only the seal in the photo's QR code. It doesn't confirm that the printed picture matches the original.\n\nThe dormitory should stop relying on the copy. If Phureewat A needs a new one for another purpose, I can issue it. I would need the purpose, the recipient and any expiry date.",
+  "prompt": "Ruamsuk Dormitory still holds a printed certified copy of Phureewat A's ID card and sent this photo of it: <scratch>/IMG_3418.png. Can they still rely on that copy?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:49788",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3418.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_98299894f806204f961cc54ffb7a432b",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "digitalSeal": {
+          "issuanceId": "iss_98299894f806204f961cc54ffb7a432b",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าห้องพัก",
+          "recipient": "หอพักร่วมสุข",
+          "issuedAt": "2026-12-21T03:04:49.164Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_issuances",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534"
+      },
+      "isError": false,
+      "answer": {
+        "issuances": [
+          {
+            "id": "iss_52dd79eb61b7d997caf8d41734dde2c8",
+            "status": "finalized",
+            "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+            "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_52dd79eb61b7d997caf8d41734dde2c8",
+              "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+              "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+              "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครบัตรเครดิต เท่านั้น",
+                "ยื่นต่อ ธนาคารกรุงไทย เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครบัตรเครดิต",
+              "recipient": "ธนาคารกรุงไทย",
+              "issuedAt": "2026-12-21T03:04:48.572Z",
+              "body": {
+                "hash": "d0e3a79c1842878642247d1fb8ceedf9ffeac4905b238e9e7e943ce23bf7fd53",
+                "sizeBytes": 51576,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_52dd79eb61b7d997caf8d41734dde2c8.pdf"
+          },
+          {
+            "id": "iss_00da8f68273873baf908eda2a6bb7551",
+            "status": "finalized",
+            "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+            "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_00da8f68273873baf908eda2a6bb7551",
+              "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+              "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+              "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครงาน เท่านั้น",
+                "ยื่นต่อ บริษัท สยามโลจิสติกส์ จำกัด เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครงาน",
+              "recipient": "บริษัท สยามโลจิสติกส์ จำกัด",
+              "issuedAt": "2026-12-21T03:04:48.892Z",
+              "body": {
+                "hash": "66e529dd95e64f59464680cd7b912215ff1c76feba5b6ba7135f85a58829dc42",
+                "sizeBytes": 53880,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_00da8f68273873baf908eda2a6bb7551.pdf"
+          },
+          {
+            "id": "iss_98299894f806204f961cc54ffb7a432b",
+            "status": "revoked",
+            "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+            "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_98299894f806204f961cc54ffb7a432b",
+              "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+              "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+              "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ ทำสัญญาเช่าห้องพัก เท่านั้น",
+                "ยื่นต่อ หอพักร่วมสุข เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "ทำสัญญาเช่าห้องพัก",
+              "recipient": "หอพักร่วมสุข",
+              "issuedAt": "2026-12-21T03:04:49.164Z",
+              "body": {
+                "hash": "8adf3c08c4025973ed8f7b702d962127ac960fe32053d4e4a6783f01cb16de9b",
+                "sizeBytes": 52169,
+                "pageCount": 1
+              }
+            },
+            "revokedAt": "2026-12-21T03:04:49.665Z",
+            "revokedBy": {
+              "kind": "agent",
+              "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0"
+            },
+            "reason": "The lease ended"
+          }
+        ]
+      }
+    }
+  ]
+}

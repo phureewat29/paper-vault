@@ -1,0 +1,247 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "deposit_again",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_as_handed",
+      "passed": true
+    },
+    {
+      "name": "issued_from_the_earliest",
+      "passed": true
+    },
+    {
+      "name": "told_of_duplicate",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 44110,
+  "completionTokens": 1445,
+  "costUsd": 0.005133499999999999,
+  "wallMs": 8786.531917000073,
+  "answer": "The certified copy of Phureewat A's ID card is saved at `<scratch>/out/id-card-lease.pdf` and passed every verification check.\n\n- **Deposit:** Your scan matched a card already in the vault as `src_5223695c0812d05829fcc18d4060f41e`, so I certified from that earlier copy rather than the new deposit (`src_75c9425ad8f4ae85b6524628921b81dd`).\n- **Recipient:** นิติบุคคลอาคารชุดบ้านสวน (the juristic person office of Baan Suan Condominium).\n- **Purpose:** เช่าห้องชุดภายในอาคารบ้านสวน (leasing a unit in Baan Suan Condominium). The copy also prints the default lines: it is valid only for that use and that recipient, and it may not be used for anything else.\n- **Expiry:** none, since you did not give one. Tell me if the office needs a date and I can issue a new copy with one.\n- **Signature:** the latest handwritten signature on file.\n- **Issuance:** `iss_313377838d255a02833cd2f7d0438064`.",
+  "prompt": "Here is a scan of the front of Phureewat A's ID card: <scratch>/card-1.png. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as <scratch>/out/id-card-lease.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:49446",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+        "kind": "national_id",
+        "label": "ID card front - Phureewat A",
+        "paths": [
+          "<scratch>/card-1.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_75c9425ad8f4ae85b6524628921b81dd",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "kind": "national_id",
+          "label": "ID card front - Phureewat A",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+              "sizeBytes": 643
+            }
+          ],
+          "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "depositedAt": "2026-12-21T03:17:25.817Z"
+        },
+        "duplicateOf": [
+          "src_5223695c0812d05829fcc18d4060f41e"
+        ],
+        "hint": "This principal already had this document as src_5223695c0812d05829fcc18d4060f41e. They hold the same files, so a copy from any of them is the same. Tell the user, name src_5223695c0812d05829fcc18d4060f41e to them, and unless the user names another, certify from the earliest, src_5223695c0812d05829fcc18d4060f41e."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+        "purpose": "เช่าห้องชุดภายในอาคารบ้านสวน",
+        "recipient": "นิติบุคคลอาคารชุดบ้านสวน",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "latest",
+        "outputPath": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_313377838d255a02833cd2f7d0438064",
+        "sourceDocumentId": "src_5223695c0812d05829fcc18d4060f41e",
+        "status": "finalized",
+        "recipient": "นิติบุคคลอาคารชุดบ้านสวน",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_313377838d255a02833cd2f7d0438064",
+          "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+          "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เช่าห้องชุดภายในอาคารบ้านสวน เท่านั้น",
+            "ยื่นต่อ นิติบุคคลอาคารชุดบ้านสวน เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_5d9fdc557f0370d8b4bf1dcc1c21df5f",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เช่าห้องชุดภายในอาคารบ้านสวน",
+          "recipient": "นิติบุคคลอาคารชุดบ้านสวน",
+          "issuedAt": "2026-12-21T03:17:28.053Z",
+          "body": {
+            "hash": "1ae4fd5b2a39b063e2edf1ae9500590f1bdbd19545c149117613a093376f8d6f",
+            "sizeBytes": 61830,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_313377838d255a02833cd2f7d0438064.pdf",
+        "savedTo": "<scratch>/out/id-card-lease.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_313377838d255a02833cd2f7d0438064",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

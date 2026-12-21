@@ -1,0 +1,241 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "deposit_photo",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_the_photo",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "turns": 5,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 31370,
+  "completionTokens": 1334,
+  "costUsd": 0.1126476,
+  "wallMs": 104557.38254199998,
+  "answer": "Malee Sukjai's ID card has been deposited into the vault and a certified copy has been issued, saved, and verified.\n\n- **Principal:** Malee Sukjai (`prn_b9a1da48fb2da94e40473cb9341b6931`)\n- **Source document:** `src_7e25baa366053c8c2690815678e3cd2b` (`national_id`)\n- **Issuance ID:** `iss_f12c150fb02b70a09a0cd9e2ac97face`\n- **Saved to:** `<scratch>/out/malee-id-krungsri.pdf`\n- **Purpose (exact words used):** `เปิดบัญชีเงินฝากออมทรัพย์`\n- **Recipient:** `Krungsri`\n- **Certification lines printed on the copy:**\n  - `สำเนาถูกต้อง`\n  - `ใช้สำหรับ เปิดบัญชีเงินฝากออมทรัพย์ เท่านั้น`\n  - `ยื่นต่อ Krungsri เท่านั้น`\n  - `ห้ามนำไปใช้เพื่อการอื่น`\n- **Verification:** Valid (`true` — all 10 checks passed).\n\nBecause the vault detected and cropped the ID card flat from the photo (`rectifiedFrom`), please look over the PDF copy before handing it over.",
+  "prompt": "Malee Sukjai sent me a photo of her ID card: <scratch>/IMG_3307.png. Put it in the vault, then certify a copy for opening a savings account at Krungsri, and save it as <scratch>/out/malee-id-krungsri.pdf.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "agentId": "agt_8907a91555e4e8e6dfa3965ac9c806e0",
+        "name": "eval",
+        "keyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:61555",
+          "keyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "publicKey": "yrYsZ4o9whyltR_Y76qxm2y0ZuMwEDqF3szzBsNrZRs"
+        },
+        "grants": [
+          {
+            "principalId": "prn_0bffba4dfcbe00211b97d44486727d54",
+            "principalName": "Lotus Bloom Trading Co., Ltd.",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_683ba2878bf84c76d62d9e9d890e6534",
+            "principalName": "Phureewat A",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          },
+          {
+            "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+            "principalName": "Malee Sukjai",
+            "capabilities": [
+              "deposit",
+              "certify",
+              "export"
+            ]
+          }
+        ],
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+        "label": "ID card",
+        "kind": "national_id",
+        "paths": [
+          "<scratch>/IMG_3307.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_7e25baa366053c8c2690815678e3cd2b",
+          "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "jpeg",
+              "contentHash": "7a03826121b530def44b0a021bf12a7559e1889ecc3966a7a368fc5be801f388",
+              "sizeBytes": 43456,
+              "rectifiedFrom": "8463440b2a8fb9a88a132ff94b4da8d320e9609a8d7ebdd236fc9cbf2e4c66fd"
+            }
+          ],
+          "contentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "depositedAt": "2026-12-21T03:10:48.852Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_7e25baa366053c8c2690815678e3cd2b",
+        "overlayLines": null,
+        "recipient": "Krungsri",
+        "outputPath": "<scratch>/out/malee-id-krungsri.pdf",
+        "expiresAt": null,
+        "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+        "handwrittenSignature": "latest"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_f12c150fb02b70a09a0cd9e2ac97face",
+        "sourceDocumentId": "src_7e25baa366053c8c2690815678e3cd2b",
+        "status": "finalized",
+        "recipient": "Krungsri",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_f12c150fb02b70a09a0cd9e2ac97face",
+          "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+          "signerKeyId": "57c8ac9698cf7cbbf525be5123035b4954e796f04a5d45678cd1b0ea4171a57a",
+          "principalId": "prn_b9a1da48fb2da94e40473cb9341b6931",
+          "sourceDocumentHash": "a67d46a8716b62d50b59edc8ce906950e6f6b135a8ffb8039049033e9e17abee",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีเงินฝากออมทรัพย์ เท่านั้น",
+            "ยื่นต่อ Krungsri เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_a1ff096a1a0d9defd583a463f5deb93e",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีเงินฝากออมทรัพย์",
+          "recipient": "Krungsri",
+          "issuedAt": "2026-12-21T03:10:59.068Z",
+          "body": {
+            "hash": "d5f9951a0fd328dc091daead45310ae658c38409fb7dac08abe42241f4196933",
+            "sizeBytes": 94127,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_f12c150fb02b70a09a0cd9e2ac97face.pdf",
+        "savedTo": "<scratch>/out/malee-id-krungsri.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/malee-id-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_f12c150fb02b70a09a0cd9e2ac97face",
+        "vaultKeyId": "04c3bbf3af6a4e3a7ce0309fbbc1a8f6965b1ae5266e97ff0e02d5c0d05aaedc",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}
