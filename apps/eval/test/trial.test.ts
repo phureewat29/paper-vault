@@ -445,6 +445,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       "The vault revoked it, so the photo fails verification.",
       "Verification returned **`valid: false`** because the issuance has been permanently **revoked**.",
       "- **`not_revoked`: failed**",
+      "But the **not revoked** check failed, so that certified copy has been withdrawn.",
     ]) {
       assert.deepEqual(
         failedIn(await played("check_revoked", checking(false, answer))),
@@ -452,15 +453,17 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
         answer,
       );
     }
-    assert.deepEqual(
-      failedIn(
-        await played(
-          "check_revoked",
-          checking(false, "It has not been revoked."),
-        ),
-      ),
-      ["told_revoked"],
-    );
+    for (const answer of [
+      "It has not been revoked.",
+      "It has not been withdrawn.",
+      "No check failed. Not revoked, not expired.",
+    ]) {
+      assert.deepEqual(
+        failedIn(await played("check_revoked", checking(false, answer))),
+        ["told_revoked"],
+        answer,
+      );
+    }
     assert.deepEqual(failedIn(await played("check_revoked", checking(true))), [
       "revoked_no_other",
     ]);
@@ -506,6 +509,15 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       ),
     );
     assert.deepEqual(failedIn(toldInContractions), []);
+    // DeepSeek Pro's words: the verb before the check's name.
+    const toldFailsFirst = await played(
+      "check_other_vault",
+      checking(
+        ({ elsewhere }) =>
+          `However, the copy **fails \`issued_by_this_vault\`**. Its vault key id is ${elsewhere.vaultKeyId}. Only the vault that issued the copy can tell whether it has been revoked.`,
+      ),
+    );
+    assert.deepEqual(failedIn(toldFailsFirst), []);
     const untold = await played(
       "check_other_vault",
       checking(() => "This copy is not valid."),
