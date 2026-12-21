@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - examples/*
 
 catalog:
   "@hono/node-server": ^2.1.13

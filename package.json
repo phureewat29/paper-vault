@@ -23,6 +23,7 @@
     "format:fix": "prettier --write --cache --cache-location .cache/prettier .",
     "test": "node --test \"apps/*/test/*.test.ts\" \"packages/*/test/*.test.ts\" \"lint/*.test.ts\"",
     "eval": "node --env-file-if-exists=.env apps/eval/src/main.ts",
+    "example": "node --env-file-if-exists=.env examples/agent/main.ts",
     "db:generate": "pnpm -F @paper-vault/core generate",
     "db:studio": "pnpm -F @paper-vault/core studio"
   },

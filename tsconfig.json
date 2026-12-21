@@ -25,6 +25,7 @@
     "apps/*/test",
     "packages/*/*.ts",
     "packages/*/src",
+    "examples/*/*.ts",
     "packages/*/test"
   ]
 }
