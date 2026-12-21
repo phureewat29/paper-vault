@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { invariant } from "es-toolkit";
@@ -11,18 +12,11 @@ import { z } from "zod";
 import { ask, connected } from "./agent.ts";
 import { env } from "./env.ts";
 
-/**
- * The full loop with the published package: an operator sets up a vault in
- * a scratch folder, the agent deposits an ID card, certifies a copy and
- * checks it, and the operator's own checks of the PDF must pass.
- */
-
 // The package's own script, run by this Node: Windows runs npm's `pvault` shim only through a shell.
 const PVAULT = fileURLToPath(import.meta.resolve("paper-vault/bin/pvault.js"));
-const HOLDER = "Somchai Jaidee";
+const PRINCIPAL_NAME = "Somchai Jaidee";
 
 const Identified = z.object({ id: z.string() });
-const Verdict = z.object({ valid: z.boolean() });
 
 const folder = mkdtempSync(join(tmpdir(), "pvault-example-"));
 process.once("exit", () => {
@@ -44,18 +38,18 @@ const run = (args: readonly string[], { input = "", url }: Given = {}) =>
     input,
     encoding: "utf8",
   });
+// pvault answers on stdout, and says why it failed on stderr.
 const pvault = (args: readonly string[], given: Given = {}): unknown => {
-  const { status, stdout } = run(args, given);
-  invariant(status === 0, `pvault ${args.join(" ")} failed: ${stdout}`);
+  const { status, stdout, stderr } = run(args, given);
+  invariant(status === 0, `pvault ${args.join(" ")} failed: ${stderr}`);
   return JSON.parse(stdout);
 };
-// `pvault verify` exits 1 on a copy that fails, and prints the checks either way.
-const verdictOf = (args: readonly string[]) =>
-  Verdict.parse(JSON.parse(run(args).stdout)).valid;
+// `pvault verify` exits 0 only for a copy that passes every check.
+const passes = (args: readonly string[]) => run(args).status === 0;
 
 pvault(["init"]);
 const principal = Identified.parse(
-  pvault(["principal", "add", "--kind", "person", "--name", HOLDER]),
+  pvault(["principal", "add", "--kind", "person", "--name", PRINCIPAL_NAME]),
 ).id;
 pvault(
   [
@@ -80,18 +74,17 @@ pvault(["grant", agent, principal, "deposit", "certify", "export"]);
 
 const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
   env: vault,
+  stdio: ["ignore", "pipe", "inherit"],
 });
 // Before the folder goes: Windows will not delete the files of a running server.
 process.prependOnceListener("exit", () => server.kill());
+const firstLine = await Promise.race([
+  once(createInterface({ input: server.stdout }), "line"),
+  once(server, "exit").then(() => []),
+]);
 const url = z
   .object({ listening: z.string() })
-  .parse(
-    JSON.parse(
-      String(
-        z.tuple([z.unknown()]).parse(await once(server.stdout, "data"))[0],
-      ),
-    ),
-  ).listening;
+  .parse(JSON.parse(z.tuple([z.string()]).parse(firstLine)[0])).listening;
 
 const client = await connected(pvault(["connect"], { url }));
 const idCard = at("id-card.png");
@@ -106,8 +99,8 @@ await client.close();
 
 invariant(existsSync(copy), `The agent saved no copy. It said: ${answer}`);
 const checked = {
-  offline: verdictOf(["verify", "--offline", copy]),
-  withTheVault: verdictOf(["verify", copy]),
+  offline: passes(["verify", "--offline", copy]),
+  withTheVault: passes(["verify", copy]),
 };
 console.log(
   JSON.stringify({ model: env.OPENROUTER_MODEL, answer, checked }, null, 2),

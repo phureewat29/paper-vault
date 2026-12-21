@@ -1,8 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import {
-  getDefaultEnvironment,
-  StdioClientTransport,
-} from "@modelcontextprotocol/sdk/client/stdio.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { attempt, attemptAsync, invariant } from "es-toolkit";
 import { z } from "zod";
 
@@ -53,9 +50,7 @@ export const connected = async (printed: unknown): Promise<Client> => {
   const { command, args } =
     ServerEntry.parse(printed).mcpServers["paper-vault"];
   const client = new Client({ name: "paper-vault-example", version: "1.0.0" });
-  await client.connect(
-    new StdioClientTransport({ command, args, env: getDefaultEnvironment() }),
-  );
+  await client.connect(new StdioClientTransport({ command, args }));
   return client;
 };
 
@@ -72,12 +67,20 @@ const replyTo = async (
     },
     body: JSON.stringify({ model, messages, tools }),
   });
-  const body: unknown = await response.json();
+  const body = await response.text();
   invariant(
     response.ok,
-    `OpenRouter answered ${String(response.status)}: ${JSON.stringify(body)}`,
+    `OpenRouter answered ${String(response.status)}: ${body}`,
   );
-  return Completion.parse(body).choices[0].message;
+  return Completion.parse(JSON.parse(body)).choices[0].message;
+};
+
+/** The text of a tool's answer, or why there is none. */
+const textOf = ([error, result]: readonly [unknown, unknown]): string => {
+  const said = Said.safeParse(result);
+  return said.success
+    ? said.data.content.map(({ text }) => text ?? "").join("\n")
+    : `The tool call failed: ${String(error ?? result)}`;
 };
 
 /** Calls the tool the model named, and gives the model what the tool said. */
@@ -89,19 +92,17 @@ const answerTo =
     const [, parsed] = attempt((): unknown =>
       JSON.parse(called.arguments.trim() === "" ? "{}" : called.arguments),
     );
-    const [error, result] = await attemptAsync(() =>
-      client.callTool({
-        name: called.name,
-        arguments: Arguments.safeParse(parsed).data ?? {},
-      }),
-    );
-    const said = Said.safeParse(result);
+    const given = Arguments.safeParse(parsed);
     return {
       role: "tool",
       tool_call_id: id,
-      content: said.success
-        ? said.data.content.map(({ text }) => text ?? "").join("\n")
-        : `The tool call failed: ${String(error)}`,
+      content: given.success
+        ? textOf(
+            await attemptAsync(() =>
+              client.callTool({ name: called.name, arguments: given.data }),
+            ),
+          )
+        : `The arguments were not a JSON object: ${called.arguments}`,
     };
   };
 
