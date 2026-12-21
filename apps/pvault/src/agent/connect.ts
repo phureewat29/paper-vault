@@ -13,12 +13,16 @@ const realpathOf = (path: string): string | null =>
  * is this same binary, such as Homebrew's `/opt/homebrew/bin/node` rather
  * than the versioned folder it points to, and else the binary's own path.
  */
-const stableNode = (path: string, execPath: string): string =>
-  path
-    .split(delimiter)
-    .filter((folder) => isAbsolute(folder))
-    .map((folder) => join(folder, basename(execPath)))
-    .find((node) => realpathOf(node) === realpathOf(execPath)) ?? execPath;
+const stableNode = (path: string, execPath: string): string => {
+  const real = realpathSync(execPath);
+  return (
+    path
+      .split(delimiter)
+      .filter((folder) => isAbsolute(folder))
+      .map((folder) => join(folder, basename(execPath)))
+      .find((node) => realpathOf(node) === real) ?? execPath
+  );
+};
 
 /**
  * The MCP server configuration that starts `pvault remote mcp` on this
@@ -37,7 +41,7 @@ export const mcpServerConfiguration = (given: {
     [SERVER_NAME]: {
       command: stableNode(given.path, given.execPath),
       args: [
-        realpathOf(given.script) ?? resolve(given.script),
+        realpathSync(given.script),
         "remote",
         "mcp",
         "--url",
