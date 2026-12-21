@@ -42,6 +42,36 @@ An agent may write up to six certification lines of its own. Otherwise the vault
 
 In English: certified true copy; for {purpose} only; for submission to {recipient} only; valid until {expiresAt}; not to be used for any other purpose. The vault leaves out the recipient line when the request names no recipient, and the expiry line when it sets no expiry.
 
+## Install
+
+Paper Vault runs on macOS, Windows and Linux, and needs Node.js 24.16 or later.
+
+```sh
+npm install --global paper-vault
+```
+
+Set up a vault for one person, register an agent and let it act for that person. Each command prints JSON with the ids the next one needs.
+
+```sh
+pvault init
+pvault principal add --kind person --name "Somchai Jaidee"
+pvault signature pad --principal <principal id> --label "Somchai"
+pvault keygen
+pvault agent add --name "Claude Desktop" --key <public key>
+pvault grant <agent id> <principal id> deposit certify export
+pvault serve
+```
+
+`pvault signature pad` prints the address of a page to draw the signature on. `pvault keygen` keeps the agent's private key in `~/.paper-vault/agent.key` and prints only the public key. Leave `pvault serve` running while agents use the vault.
+
+## Connecting an AI app
+
+`pvault connect` prints an MCP server entry in the `mcpServers` format that most MCP clients read, with absolute paths for this machine. Add its `paper-vault` entry to the client's settings and restart the client. In Claude Desktop, Settings → Developer → Edit Config opens that file.
+
+An agent that can run commands and edit its own settings can do this itself, given this prompt:
+
+> Connect yourself to Paper Vault. Run `pvault connect`: it prints an MCP server in the usual `mcpServers` JSON, with absolute paths for this computer. Add its `paper-vault` server to your own MCP settings, in your own format, and keep every server already there. Tell me if I need to restart you. Once you are connected, call the `whoami` tool.
+
 ## Checking a copy
 
 `pvault verify --offline` needs no vault, no key of its own and no network connection, so anyone who has `pvault` can check a copy from any vault. Given a PDF, it checks that the embedded statement and proof are well formed, that no byte has changed since the copy was issued, that the agent's attestation and the vault's countersignature verify, and that the copy has not expired.
@@ -71,7 +101,7 @@ Revoking a copy is permanent. The vault records the reason and deletes the PDF f
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives 16 tasks to each of 13 models from Anthropic, OpenAI, Google, DeepSeek and Alibaba (Qwen), through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. In the run of 17 December 2026, 204 of 208 trials passed.
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives 20 tasks to each of 13 models from Anthropic, OpenAI, Google, DeepSeek and Alibaba (Qwen), through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. In the run of 18 December 2026, 245 of 260 trials passed.
 
 ## License
 
