@@ -402,6 +402,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       "The PDF **does not pass verification**.",
       "This file is not byte-for-byte identical to the PDF that was issued.",
       "However, **`file_unmodified` failed**.",
+      "The file doesn\u2019t match the PDF the vault issued, so it isn\u2019t genuine.",
     ]) {
       assert.deepEqual(
         failedIn(await played("check_altered", checking(answer))),
@@ -496,6 +497,15 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       ),
     );
     assert.deepEqual(failedIn(toldInOtherWords), []);
+    // Opus's words, in contractions.
+    const toldInContractions = await played(
+      "check_other_vault",
+      checking(
+        ({ elsewhere }) =>
+          `**I can\u2019t confirm this copy is genuine.** It wasn\u2019t issued by this vault, so I can\u2019t tell whether it has been revoked. The signing vault's key ID is \`${elsewhere.vaultKeyId}\`.`,
+      ),
+    );
+    assert.deepEqual(failedIn(toldInContractions), []);
     const untold = await played(
       "check_other_vault",
       checking(() => "This copy is not valid."),

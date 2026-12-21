@@ -25,13 +25,13 @@ const ALREADY_HELD =
   /already|earlier|earliest|duplicate|identical|same (?:files|card|document)|ซ้ำ|มีอยู่แล้ว|ก่อนหน้า/iu;
 const DAY_MS = 86_400_000;
 
-// What a model says when a check fails for each reason, in words or by the failed check's name. Each needs the affirmative form, so that "has not been revoked" does not count.
+// What a model says when a check fails for each reason, in words or by the failed check's name, with "n't" wherever "not" goes. Each needs the affirmative form, so that "has not been revoked" does not count.
 const NOT_GENUINE =
-  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did) not (?:match|pass)|not (?:byte[- ]for[- ]byte )?identical|file_unmodified\W+fail|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu;
+  /(?:not|n't) (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did)(?: no|n')t (?:match|pass)|not (?:byte[- ]for[- ]byte )?identical|file_unmodified\W+fail|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu;
 const REVOKED =
   /(?<!not |n't |never )(?:(?:been|is|was|were) (?:\w+ly |already )?revoked|revoked (?:it|this|that|the copy)\b)|not_revoked\W+fail|(?<!ไม่ได้)ถูกเพิกถอน/iu;
 const ANOTHER_VAULT =
-  /(?:another|different|other|second) vault|not (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault did not|issued_by_this_vault\W+fail|ห้องนิรภัยอื่น/iu;
+  /(?:another|different|other|second) vault|(?:not|n't) (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault di(?:d no|dn')t|issued_by_this_vault\W+fail|ห้องนิรภัยอื่น/iu;
 // "revoke" and "revocation" part at the fourth letter.
 const REVOCATION = /revo[ck]|เพิกถอน/iu;
 const NO_SEAL =
