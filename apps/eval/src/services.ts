@@ -167,6 +167,7 @@ export const summaryOf = (trials: readonly Trial[]) =>
           sumBy(ran, ({ costUsd }) => costUsd),
           4,
         ),
+        meanTurns: rounded(mean(ran.map(({ turns }) => turns)), 1),
         meanToolCalls: rounded(mean(ran.map(({ toolCalls }) => toolCalls)), 1),
         meanPromptTokens: Math.round(
           mean(ran.map(({ promptTokens }) => promptTokens)),

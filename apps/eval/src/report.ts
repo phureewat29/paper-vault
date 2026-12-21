@@ -719,7 +719,8 @@ export const writeReport = async (
     const { model } = one;
     const played = trials.filter((trial) => trial.model === model);
     // A model whose every Trial was skipped has no means: they are NaN.
-    const heading = `${sizeOf(model) ?? "other"} · ${String(one.passed)} of ${String(one.trials)} passed · ${costPerTask(one)} per task · ${(one.meanPromptTokens || 0).toLocaleString("en")} prompt tokens · ${String(one.meanWallSeconds || 0)} s per task`;
+    const meanOf = (value: number) => (value || 0).toLocaleString("en");
+    const heading = `${sizeOf(model) ?? "other"} · ${String(one.passed)} of ${String(one.trials)} passed · per task: ${meanOf(one.meanTurns)} model calls, ${meanOf(one.meanToolCalls)} tool calls, ${meanOf(one.meanPromptTokens)} prompt and ${meanOf(one.meanCompletionTokens)} completion tokens, ${costPerTask(one)}, ${meanOf(one.meanWallSeconds)} s`;
     return [
       { ...paragraph(setter, [model], 15, TEXT, 0, 2), newPage: true },
       paragraph(setter, [heading], 8.5, MUTED, 0, 8),
