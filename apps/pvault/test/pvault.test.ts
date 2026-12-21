@@ -803,9 +803,10 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
       [{ expiresAt: "2099-06-30T23:59:00" }, "invalid_input"],
       [{ colour: "red" }, "invalid_input"],
     ] as const;
-    for (const [change, kind] of refusals.filter(
-      ([change]) =>
-        locks || !Object.values(change).includes(file("locked/tool.pdf")),
+    const checked = (value: unknown) =>
+      locks || value !== file("locked/tool.pdf");
+    for (const [change, kind] of refusals.filter(([change]) =>
+      Object.values(change).every(checked),
     )) {
       const refused = await call("certify_copy", { ...certifying, ...change });
       assert.equal(refused.failed, true, JSON.stringify(change));
@@ -820,23 +821,27 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
     const folderMissing = await refusedWith({
       outputPath: file("missing/tool.pdf"),
     });
-    assert.deepEqual(
+    const hinted = [
       [
-        folderMissing.hint,
-        ...(locks
-          ? [(await refusedWith({ outputPath: file("locked/tool.pdf") })).hint]
-          : []),
-        (await refusedWith({ outputPath: file("kept.txt") })).hint,
+        file("missing/tool.pdf"),
+        `Nothing was issued: the folder ${file("missing")} does not exist. The agent's answer asks the user: which path, in a folder that exists, should the copy be saved at? ${onlyTheUsers(`looks at, creates or changes ${file("missing")} or any other folder`)}`,
       ],
       [
-        `Nothing was issued: the folder ${file("missing")} does not exist. The agent's answer asks the user: which path, in a folder that exists, should the copy be saved at? ${onlyTheUsers(`looks at, creates or changes ${file("missing")} or any other folder`)}`,
-        ...(locks
-          ? [
-              `Nothing was issued: Paper Vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
-            ]
-          : []),
+        file("locked/tool.pdf"),
+        `Nothing was issued: Paper Vault may not write new files in the folder ${file("locked")}. The agent's answer asks the user: which path, in a folder that takes new files, should the copy be saved at? ${onlyTheUsers(`looks at, or changes the permissions of, ${file("locked")} or any other folder`)}`,
+      ],
+      [
+        file("kept.txt"),
         `Nothing was issued: a file is already at ${file("kept.txt")}, and Paper Vault never overwrites one. The agent's answer asks the user: which new file name should the copy be saved as? ${onlyTheUsers(`looks at, moves, renames or deletes ${file("kept.txt")} or any other file`)}`,
       ],
+    ].filter(([outputPath]) => checked(outputPath));
+    assert.deepEqual(
+      await Promise.all(
+        hinted.map(
+          async ([outputPath]) => (await refusedWith({ outputPath })).hint,
+        ),
+      ),
+      hinted.map(([, hint]) => hint),
       "a refused outputPath holds back this step and the steps that use its copy only, and the answer asks the user a question: no shell, no path of the agent's own, no outbox-only copy, no other copy verified in its place",
     );
     assert.doesNotMatch(
@@ -1208,7 +1213,6 @@ test("the operator sets up a vault, an agent certifies a copy, and anyone verifi
         command: printed.command,
         args: printed.args,
         cwd: tmpdir(),
-        env: getDefaultEnvironment(),
       }),
     );
     assert.equal((await caller(configured)("whoami")).value.agentId, agent);
