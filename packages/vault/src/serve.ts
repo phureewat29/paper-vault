@@ -1,9 +1,8 @@
 import type { ServerType } from "@hono/node-server";
 import type { MiddlewareHandler } from "hono";
-import { serve as listen } from "@hono/node-server";
+import { serve as serveHono } from "@hono/node-server";
 import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 
 import type { Ports } from "@paper-vault/api";
 import { appRouter, refusalOf } from "@paper-vault/api";
@@ -17,24 +16,56 @@ const isLoopback = (host: string): boolean =>
 const urlOf = (host: string, port: number): string =>
   `http://${host.includes(":") ? `[${host}]` : host}:${port}`;
 
-/**
- * Refuses a body over `maxBytes`. Hono checks a declared length before it
- * reads anything, and once it has opened the body Node no longer drops what
- * is left: a client that sent all of it would reuse a socket whose next
- * request is never read. So the refusal first reads the body to its end.
- */
-export const drainingBodyLimit = (
+type Read = { readonly chunks: readonly Uint8Array[]; readonly bytes: number };
+
+/** Reads a body to its end, keeping its chunks only while they total at most `maxBytes`. */
+const readTo = async (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
   maxBytes: number,
-  refusal: () => Response,
-): MiddlewareHandler =>
-  bodyLimit({
-    maxSize: maxBytes,
-    onError: async (context) => {
-      await context.req.raw.body
-        ?.pipeTo(new WritableStream())
-        .catch(() => undefined);
-      return refusal();
-    },
+  read: Read = { chunks: [], bytes: 0 },
+): Promise<Read> => {
+  const { done, value } = await reader.read();
+  const bytes = read.bytes + (value?.length ?? 0);
+  return done
+    ? read
+    : readTo(reader, maxBytes, {
+        chunks: bytes > maxBytes ? [] : [...read.chunks, value],
+        bytes,
+      });
+};
+
+/**
+ * Refuses a body over `maxBytes`, after reading it to its end. Refused
+ * unread, the rest would stay on the socket: a client that had sent all of
+ * it, as on Windows, would reuse that socket for a request nobody reads.
+ */
+export const bodyLimit =
+  (maxBytes: number, refusal: () => Response): MiddlewareHandler =>
+  async (context, next) => {
+    const { raw } = context.req;
+    const read =
+      raw.body === null
+        ? undefined
+        : await readTo(raw.body.getReader(), maxBytes);
+    context.req.raw =
+      read === undefined
+        ? raw
+        : new Request(raw, { body: Buffer.concat(read.chunks) });
+    return (read?.bytes ?? 0) > maxBytes ? refusal() : next();
+  };
+
+/**
+ * Serves `fetch` at `address`. Each body is read to its end by bodyLimit,
+ * so Hono must not also close a socket half a second after its answer,
+ * which a client still sending meets as a reset.
+ */
+export const listen = (
+  fetch: Parameters<typeof serveHono>[0]["fetch"],
+  address: { readonly hostname: string; readonly port: number },
+  listening: (port: number) => void,
+): ServerType =>
+  serveHono({ fetch, ...address, autoCleanupIncoming: false }, ({ port }) => {
+    listening(port);
   });
 
 /** Tailscale Funnel marks each request it brings in from the internet with this header. */
@@ -56,9 +87,7 @@ const apiOf = (ports: Ports): Hono =>
               "The vault does not serve the internet. Stop Tailscale Funnel on this port and use tailscale serve.",
           }),
     )
-    .use(
-      drainingBodyLimit(MAX_BODY_BYTES, () => refusalOf({ kind: "too_large" })),
-    )
+    .use(bodyLimit(MAX_BODY_BYTES, () => refusalOf({ kind: "too_large" })))
     .all("*", (context) =>
       fetchRequestHandler({
         endpoint: "",
@@ -90,15 +119,10 @@ export const serve = (
 
   return new Promise((resolve, reject) => {
     const server = listen(
-      {
-        fetch: apiOf(ports).fetch,
-        hostname: host,
-        port,
-        // A refused body is read to its end by drainingBodyLimit; Hono would also close the socket half a second after any answer, which a client still sending meets as a reset.
-        autoCleanupIncoming: false,
-      },
-      (bound) => {
-        resolve({ server, url: urlOf(host, bound.port) });
+      apiOf(ports).fetch,
+      { hostname: host, port },
+      (boundPort) => {
+        resolve({ server, url: urlOf(host, boundPort) });
       },
     );
     server.once("error", reject);

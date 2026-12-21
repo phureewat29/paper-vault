@@ -1,3 +1,4 @@
+import type { OutgoingHttpHeaders } from "node:http";
 import assert from "node:assert/strict";
 import {
   existsSync,
@@ -6,6 +7,7 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
+import { Agent, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, suite, test } from "node:test";
@@ -277,13 +279,51 @@ suite("access", () => {
     ]);
   });
 
-  test("a body over the limit is refused before anything reads it", async () => {
-    const oversized = await fetch(new URL("/custody.deposit", url), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: Buffer.alloc(41 * 1024 * 1024, "x"),
-    });
-    assert.equal(oversized.status, 413);
+  test("a body over the limit is refused, and its socket takes the next request", async () => {
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const sent = (
+      method: string,
+      path: string,
+      headers: OutgoingHttpHeaders,
+      body?: Buffer,
+    ) =>
+      new Promise<{ status?: number; socket?: number }>((resolve, reject) => {
+        const request = httpRequest(
+          new URL(path, url),
+          { method, agent, headers },
+          (response) => {
+            // Taken now: once the response ends, the agent holds the socket and the response no longer does.
+            const socket = response.socket.localPort;
+            response.resume();
+            response.once("end", () => {
+              resolve({ status: response.statusCode, socket });
+            });
+          },
+        );
+        request.once("error", reject);
+        request.end(body);
+      });
+    const oversized = Buffer.alloc(41 * 1024 * 1024, "x");
+    const refusedThenAnswered = async (framing: OutgoingHttpHeaders) => {
+      const refused = await sent(
+        "POST",
+        "/custody.deposit",
+        { "content-type": "application/json", ...framing },
+        oversized,
+      );
+      const next = await sent("GET", "/access.whoami", {});
+      return [refused.status, next.status, next.socket === refused.socket];
+    };
+    assert.deepEqual(
+      await refusedThenAnswered({ "content-length": oversized.length }),
+      [413, 401, true],
+    );
+    assert.deepEqual(
+      await refusedThenAnswered({ "transfer-encoding": "chunked" }),
+      [413, 401, true],
+      "a body sent in chunks, of no declared length",
+    );
+    agent.destroy();
     assert.deepEqual(
       await trusted.client.deposit({
         principalId: principal.id,
