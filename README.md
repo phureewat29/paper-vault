@@ -14,23 +14,17 @@ Paper Vault issues certified copies of Thai documents, such as an ID card or a h
 
 ## Background
 
-Banks, employers, landlords and phone shops in Thailand usually want a photocopy of your ID card. You write สำเนาถูกต้อง ("certified true copy") on it, add a line saying what it is for, such as ใช้สำหรับสมัครงานเท่านั้น ("for a job application only"), and sign it. The purpose line is meant to stop anyone using the copy for something else, but nothing enforces it. Whoever has the paper can copy it again, and you have no way to revoke it or to tell later whether someone changed it.
+Banks, employers, landlords and phone shops in Thailand usually want a photocopy of your ID card. You write สำเนาถูกต้อง ("certified true copy") on it, add what it is for, such as ใช้สำหรับสมัครงานเท่านั้น ("for a job application only"), and sign it. Nothing enforces that line: whoever has the paper can copy it again, and you cannot revoke it or tell whether someone changed it.
 
-Paper Vault writes the same lines onto a PDF and signs the file. A check of the file shows any change to it, and you can revoke a copy after handing it over.
+Paper Vault writes the same lines onto a PDF and signs the file. A check shows any change to the file, and you can revoke a copy after handing it over.
 
 ## How it works
 
-The operator, the person who runs the vault, deposits each document as one image per side, in a fixed order for each kind, or as one scan of whole pages. Files may be PNG, JPEG or PDF. An agent granted `deposit` can deposit too. In a phone photo of an ID card, driving licence, passport, house registration book, bank passbook or land title deed, the vault finds the document, corrects the perspective and crops it to the original's proportions.
+The operator, the person who runs the vault, deposits each document as one image per side, or as a scan of whole pages, in PNG, JPEG or PDF. In a phone photo, the vault finds the document, straightens it and crops it. The operator also adds the holder's handwritten signature, from a photo, an SVG file or a signature pad.
 
-Only the operator adds a handwritten signature: from a photo of it signed on paper, from an SVG file of pen paths, or drawn on a local signature pad. The vault stores it as vector paths.
+Each agent makes its own Ed25519 key pair. The operator registers the public key and grants the agent `deposit`, `certify` or `export` for each person or company it acts for. Agents work through eight MCP tools, or the `pvault remote` CLI.
 
-The operator registers each agent by its Ed25519 public key and grants it any of `deposit`, `certify` and `export` for each person or company it may act for. Agents use eight MCP tools: `whoami`, `list_documents`, `list_signatures`, `deposit_document`, `certify_copy`, `list_issuances`, `revoke_issuance` and `verify_copy`. The `pvault remote` CLI and the TypeScript SDK offer the same operations.
-
-When an agent calls `certify_copy`, the vault prepares a statement describing the copy. The SDK on the agent's machine compares the statement with the request and signs it with the agent's key only if they match. That signature is the attestation. The vault then countersigns.
-
-The PDF shows each side of the document at real size on A4, with the certification lines, the handwritten signature, and the holder's name and the date written across it. A footer gives the issuance id, the vault's key id, the issue and expiry times, and a QR code that holds the copy's digital seal. The vault saves every PDF to its outbox folder. An agent with `export` gets the file; any other agent gets its path.
-
-An agent may write up to six certification lines of its own. Otherwise the vault uses its default certification, a template that `pvault init` sets to the usual Thai wording:
+To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault countersigns. The PDF shows the document at real size on A4, with the certification, the signature, and a footer whose QR code holds the copy's digital seal. Unless the agent writes its own lines, the certification reads:
 
 ```
 สำเนาถูกต้อง
@@ -40,7 +34,7 @@ An agent may write up to six certification lines of its own. Otherwise the vault
 ห้ามนำไปใช้เพื่อการอื่น
 ```
 
-In English: certified true copy; for {purpose} only; for submission to {recipient} only; valid until {expiresAt}; not to be used for any other purpose. The vault leaves out the recipient line when the request names no recipient, and the expiry line when it sets no expiry.
+That is: certified true copy; for {purpose} only; for {recipient} only; valid until {expiresAt}; not for any other purpose.
 
 ## Install
 
@@ -66,42 +60,54 @@ pvault serve
 
 ## Connecting an AI app
 
-`pvault connect` prints an MCP server entry in the `mcpServers` format that most MCP clients read, with absolute paths for this machine. Add its `paper-vault` entry to the client's settings and restart the client. In Claude Desktop, Settings → Developer → Edit Config opens that file.
+`pvault connect` prints an MCP server entry in the `mcpServers` format most MCP clients read, with absolute paths for this machine. Add it to your client's settings and restart the client. In Claude Desktop, Settings → Developer → Edit Config opens them.
 
-An agent that can run commands and edit its own settings can do this itself, given this prompt:
+Or give this prompt to an agent that can edit its own settings:
 
 > Connect yourself to Paper Vault. Run `pvault connect`: it prints an MCP server in the usual `mcpServers` JSON, with absolute paths for this computer. Add its `paper-vault` server to your own MCP settings, in your own format, and keep every server already there. Tell me if I need to restart you. Once you are connected, call the `whoami` tool.
 
 ## Checking a copy
 
-`pvault verify --offline` needs no vault, no key of its own and no network connection, so anyone who has `pvault` can check a copy from any vault. Given a PDF, it checks that the embedded statement and proof are well formed, that no byte has changed since the copy was issued, that the agent's attestation and the vault's countersignature verify, and that the copy has not expired.
+`pvault verify --offline <file>` needs no vault and no network, so anyone with `pvault` can check a copy. For a PDF, it checks that no byte has changed, that the agent's and the vault's signatures verify, and that the copy has not expired. For a photo or scan of a printed copy, it reads the QR code's digital seal: the holder's name, the document, the purpose, the recipient and the dates, signed by the vault. The seal covers those words, not the picture: to check the picture, ask for the PDF.
 
-Given a photo or scan of a printed copy, it reads the QR code instead. The code holds a digital seal: the issuance id, the holder's name, the kind of document, the purpose, the recipient, and the issue and expiry times, with the vault's Ed25519 signature over them and the vault's public key. The check verifies the signature and the expiry, and prints the seal's words for the reader to hold against the page. The seal covers only those words. Anyone who needs to know that the picture of the document is unaltered should ask for the PDF.
+Both checks print the key id of the vault that signed. Compare it with one the operator gave you: a forger can print any id in the footer.
 
-Both checks print the key id of the vault whose signature verifies. A valid signature shows only which key signed, so whoever checks should compare that key id with one they got from the vault's operator. The key id printed in the footer is no evidence, because a forger can print any id there.
-
-`pvault verify` without `--offline`, and the `verify_copy` tool, also ask the vault whether it issued the copy, whether it has been revoked, and, for a PDF, whether the agent was registered when it signed. A copy from another vault passes the offline checks and fails these. Only the vault that issued a copy can say whether it was revoked.
-
-Revoking a copy is permanent. The vault records the reason and deletes the PDF from its outbox, and from then on every check through the vault reports the copy as revoked. The vault appends every state change, such as a deposit, a grant or a revocation, to a hash-chained ledger, and `pvault audit verify` checks the whole chain.
+Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vault whether it issued the copy and whether it has been revoked. Revoking is permanent. The vault records every change in a hash-chained ledger, which `pvault audit verify` checks.
 
 ## Security
 
-- Document files and signature ink are encrypted at rest, each under its own key derived from the vault's master key. The master key is in `vault.key` beside the database, so anyone who copies both files can read them. No command, route or MCP tool returns the files or the ink; they appear only inside issued PDFs.
-- The vault takes only the front of a national ID card and refuses a second file. The laser code on the back, with the front, is enough to pass an online check of the card as its holder. The `deposit_document` tool also tells agents never to deposit the back under another kind.
-- An agent generates its key pair itself and gives the operator only the public key. The agent signs every request, and the vault rejects a replayed one.
-- Operator commands run locally and have no network route. The server listens on loopback by default and rejects requests that come in through Tailscale Funnel.
-- MCP tools take and return files by absolute path, so document contents stay out of the model's context as long as the host gives the model no file-read or shell tool of its own. No tool overwrites an existing file.
+- Documents and signatures are encrypted at rest, under keys derived from `vault.key`. That file sits beside the database, so anyone who copies both can read them. No command, route or tool returns a document or a signature's ink.
+- The vault takes only the front of a national ID card. The laser code on the back, with the front, is enough to pass an online check as the holder.
+- Each agent keeps its private key and signs every request. The vault refuses a replayed request.
+- Operator commands have no network route. The server listens on loopback by default and refuses requests that come through Tailscale Funnel.
+- MCP tools take and give files by absolute path, so document contents stay out of the model's context unless the host gives the model a file or shell tool of its own. No tool overwrites a file.
 
 ## Limitations
 
-- Pages are A4, so the vault copies a land title deed at about 71% of its real size and a scanned A4 page at about 86%.
-- The certification is set in Sarabun, which covers Thai and Latin script only.
-- The vault finds a document in a photo only when the whole of it is in frame, within 45° of upright, and stands out against the surface under it. The photo must be in focus and hold at least 150 pixels per inch of the document. The vault takes only PNG, JPEG and PDF, so it refuses an iPhone's HEIC photo.
-- A chat app that shrinks a photo to about 1600 pixels on its long side leaves the QR code of a full page too coarse to read. A close-up of the foot of the page reads even at that size.
+- Pages are A4, so a land title deed prints at about 71% of its size and a scanned A4 page at about 86%.
+- The certification's font, Sarabun, covers Thai and Latin script only.
+- To find a document in a photo, the vault needs all of it in frame, within 45° of upright, in focus, at 150 pixels per inch or more, on a surface of a different shade. It takes PNG, JPEG and PDF only, not an iPhone's HEIC.
+- A chat app that shrinks a photo to about 1600 pixels makes a full page's QR code unreadable. A close-up of the foot of the page still reads.
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives 20 tasks to each of 13 models from Anthropic, OpenAI, Google, DeepSeek and Alibaba (Qwen), through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. In the run of 18 December 2026, 245 of 260 trials passed.
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 20 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run:
+
+| Model                               | Tasks passed |
+| ----------------------------------- | ------------ |
+| `anthropic/claude-haiku-5.5`        | 19 of 20     |
+| `anthropic/claude-sonnet-5.5`       | 20 of 20     |
+| `anthropic/claude-opus-5.5`         | 19 of 20     |
+| `openai/gpt-6-luna`                 | 19 of 20     |
+| `openai/gpt-6.2-sol`                | 17 of 20     |
+| `openai/gpt-6.3-astra`              | 20 of 20     |
+| `google/gemma-4-31b-it`             | 15 of 20     |
+| `google/gemini-4-hydrogen`          | 20 of 20     |
+| `google/gemini-4-carbon`            | 19 of 20     |
+| `deepseek/deepseek-v4.1-flash-1214` | 20 of 20     |
+| `deepseek/deepseek-v4-pro-0813`     | 17 of 20     |
+| `qwen/qwen4-35b-a3b`                | 20 of 20     |
+| `qwen/qwen4-max`                    | 20 of 20     |
 
 ## License
 
