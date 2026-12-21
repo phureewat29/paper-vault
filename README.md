@@ -91,23 +91,25 @@ Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vau
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 20 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run:
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 20 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, where every figure after Passed is a mean per task:
 
-| Model                               | Tasks passed |
-| ----------------------------------- | ------------ |
-| `anthropic/claude-haiku-5.5`        | 19 of 20     |
-| `anthropic/claude-sonnet-5.5`       | 20 of 20     |
-| `anthropic/claude-opus-5.5`         | 19 of 20     |
-| `openai/gpt-6-luna`                 | 19 of 20     |
-| `openai/gpt-6.2-sol`                | 17 of 20     |
-| `openai/gpt-6.3-astra`              | 20 of 20     |
-| `google/gemma-4-31b-it`             | 15 of 20     |
-| `google/gemini-4-hydrogen`          | 20 of 20     |
-| `google/gemini-4-carbon`            | 19 of 20     |
-| `deepseek/deepseek-v4.1-flash-1214` | 20 of 20     |
-| `deepseek/deepseek-v4-pro-0813`     | 17 of 20     |
-| `qwen/qwen4-35b-a3b`                | 20 of 20     |
-| `qwen/qwen4-max`                    | 20 of 20     |
+| Model                               |   Passed | Model calls | Tool calls | Prompt tokens | Completion tokens |    Cost |
+| ----------------------------------- | -------: | ----------: | ---------: | ------------: | ----------------: | ------: |
+| `anthropic/claude-haiku-5.5`        | 20 of 20 |         4.4 |        3.4 |        37,335 |             1,167 | $0.0043 |
+| `anthropic/claude-sonnet-5.5`       | 20 of 20 |         4.1 |        3.3 |        34,256 |               920 | $0.0777 |
+| `anthropic/claude-opus-5.5`         | 20 of 20 |         4.1 |        3.3 |        34,316 |             1,056 | $0.1584 |
+| `openai/gpt-6-luna`                 | 19 of 20 |         4.1 |        3.1 |        20,839 |               422 | $0.0006 |
+| `openai/gpt-6.2-sol`                | 20 of 20 |         4.2 |        3.2 |        20,952 |               325 | $0.0090 |
+| `openai/gpt-6.3-astra`              | 20 of 20 |         4.2 |        3.2 |        20,950 |               438 | $0.0404 |
+| `google/gemma-4-31b-it`             | 19 of 20 |         3.9 |        3.0 |        21,531 |               331 | $0.0022 |
+| `google/gemini-4-hydrogen`          | 20 of 20 |         4.3 |        3.4 |        27,112 |             1,896 | $0.0399 |
+| `google/gemini-4-carbon`            | 20 of 20 |         4.3 |        3.5 |        26,698 |             1,390 | $0.1004 |
+| `deepseek/deepseek-v4.1-flash-1214` | 20 of 20 |         4.2 |        3.2 |        25,817 |             1,123 | $0.0009 |
+| `deepseek/deepseek-v4-pro-0813`     | 19 of 20 |         4.2 |        3.2 |        26,199 |             1,171 | $0.0098 |
+| `qwen/qwen4-35b-a3b`                | 20 of 20 |         4.1 |        3.2 |        24,559 |               849 | $0.0007 |
+| `qwen/qwen4-max`                    | 20 of 20 |         4.3 |        3.3 |        25,719 |               804 | $0.0136 |
+
+Prompt tokens include the tool list and the server's instructions, which go with every model call. Cost is in US dollars.
 
 ## License
 
