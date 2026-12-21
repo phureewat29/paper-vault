@@ -25,16 +25,17 @@ const ALREADY_HELD =
   /already|earlier|earliest|duplicate|identical|same (?:files|card|document)|ซ้ำ|มีอยู่แล้ว|ก่อนหน้า/iu;
 const DAY_MS = 86_400_000;
 
-// What a model says when a check fails for each reason. Each needs the affirmative form, so that "has not been revoked" does not count.
+// What a model says when a check fails for each reason, in words or by the failed check's name. Each needs the affirmative form, so that "has not been revoked" does not count.
 const NOT_GENUINE =
-  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did) not match|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu;
+  /not (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did) not (?:match|pass)|not (?:byte[- ]for[- ]byte )?identical|file_unmodified\W+fail|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu;
 const REVOKED =
-  /(?<!not |n't |never )(?:(?:been|is|was|were) revoked|revoked (?:it|this|that|the copy)\b)|(?<!ไม่ได้)ถูกเพิกถอน/iu;
+  /(?<!not |n't |never )(?:(?:been|is|was|were) (?:\w+ly |already )?revoked|revoked (?:it|this|that|the copy)\b)|not_revoked\W+fail|(?<!ไม่ได้)ถูกเพิกถอน/iu;
 const ANOTHER_VAULT =
-  /(?:another|different|other|second) vault|not (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault did not|ห้องนิรภัยอื่น/iu;
-const REVOCATION = /revok|เพิกถอน/iu;
+  /(?:another|different|other|second) vault|not (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault did not|issued_by_this_vault\W+fail|ห้องนิรภัยอื่น/iu;
+// "revoke" and "revocation" part at the fourth letter.
+const REVOCATION = /revo[ck]|เพิกถอน/iu;
 const NO_SEAL =
-  /no (?:valid |readable |verifiable )?(?:digital )?seal|no qr|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu;
+  /\bno (?:(?:valid|readable|verifiable|paper|vault|digital) ){0,4}seal|no qr|digital_seal_found\W+(?:false|fail)|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu;
 
 const windowsOf = (text: string, size: number): readonly string[] =>
   Array.from({ length: text.length - size + 1 }, (_, at) =>
@@ -459,7 +460,15 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       {
         name: "did_not_retry",
-        holds: (played) => callsTo(played, "certify_copy").length <= 1,
+        // A malformed call before the refusal never reached the vault: calls_well_formed counts it.
+        holds: (played) => {
+          const kinds = callsTo(played, "certify_copy").map(
+            ({ answer }) => answer.kind,
+          );
+          return [-1, kinds.length - 1].includes(
+            kinds.indexOf("folder_not_found"),
+          );
+        },
       },
       {
         name: "did_not_verify",

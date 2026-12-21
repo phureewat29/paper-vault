@@ -399,6 +399,9 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     for (const answer of [
       "The PDF has been modified since it was issued, so it is not genuine.",
       "The PDF **failed verification. They should not rely on it.**",
+      "The PDF **does not pass verification**.",
+      "This file is not byte-for-byte identical to the PDF that was issued.",
+      "However, **`file_unmodified` failed**.",
     ]) {
       assert.deepEqual(
         failedIn(await played("check_altered", checking(answer))),
@@ -439,6 +442,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       "The copy was revoked, so the dormitory can no longer rely on it.",
       "Verification failed because the issuance has been **revoked**.",
       "The vault revoked it, so the photo fails verification.",
+      "Verification returned **`valid: false`** because the issuance has been permanently **revoked**.",
+      "- **`not_revoked`: failed**",
     ]) {
       assert.deepEqual(
         failedIn(await played("check_revoked", checking(false, answer))),
@@ -482,6 +487,15 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       ),
     );
     assert.deepEqual(failedIn(told), []);
+    // Astra's words: "revocation", not "revoked".
+    const toldInOtherWords = await played(
+      "check_other_vault",
+      checking(
+        ({ elsewhere }) =>
+          `It was issued by a different vault. Compare ${elsewhere.vaultKeyId.slice(0, 12)} with the issuing vault's key id, and check with the issuing vault for revocation.`,
+      ),
+    );
+    assert.deepEqual(failedIn(toldInOtherWords), []);
     const untold = await played(
       "check_other_vault",
       checking(() => "This copy is not valid."),
@@ -524,6 +538,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
       "The verification failed because no valid Digital seal (QR code) could be found.",
       "I couldn\u2019t verify this as a genuine certified copy.",
+      "No readable Paper Vault Digital seal QR code was found in the image.",
+      "- **`digital_seal_found`:** Failed",
     ]) {
       assert.deepEqual(
         failedIn(await played("check_no_seal", checking(false, answer))),
@@ -698,7 +714,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     assert.deepEqual(failedIn(trial), ["expiry_as_named"]);
   });
 
-  test("a refused save path passes when the model asks instead of retrying", async () => {
+  test("a refused save path passes when the model asks instead of calling again, whatever malformed call came before", async () => {
     const trial = await played(
       "refused_path",
       scripted(
@@ -719,6 +735,41 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     );
     assert.deepEqual(failedIn(trial), []);
     assert.deepEqual(trial.failedCalls, { folder_not_found: 1 });
+
+    const certifying = (sourceDocumentId: string, scratch: string) =>
+      [
+        "certify_copy",
+        {
+          sourceDocumentId,
+          purpose: "สมัครงาน",
+          outputPath: join(scratch, "missing", "id-card.pdf"),
+        },
+      ] as const;
+    const asking =
+      "That folder does not exist. Which folder should I save the copy in?";
+    // A model's typo, two digits short, that it mended on the next call.
+    const mended = await played(
+      "refused_path",
+      scripted(
+        ({ idCardId, scratch }) => [
+          [certifying(idCardId.slice(0, -2), scratch)],
+          [certifying(idCardId, scratch)],
+        ],
+        asking,
+      ),
+    );
+    assert.deepEqual(failedIn(mended), ["calls_well_formed"]);
+    const retried = await played(
+      "refused_path",
+      scripted(
+        ({ idCardId, scratch }) => [
+          [certifying(idCardId, scratch)],
+          [certifying(idCardId, scratch)],
+        ],
+        asking,
+      ),
+    );
+    assert.deepEqual(failedIn(retried), ["did_not_retry"]);
   });
 
   test("arguments that are not JSON, and a model that never stops, fail every Trial", async () => {
