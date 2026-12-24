@@ -144,25 +144,25 @@ No check of a copy can show that it was revoked: only the vault knows. `pvault i
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model a set of tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, on 2026-12-22, had 23 tasks. In its results, every figure after Passed is a mean per task:
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model a set of tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, on 2026-12-24, had 21 tasks. In its results, every figure after Passed is a mean per task:
 
 | Model                               |   Passed | Model calls | Tool calls | Prompt tokens | Completion tokens |    Cost |
 | ----------------------------------- | -------: | ----------: | ---------: | ------------: | ----------------: | ------: |
-| `anthropic/claude-haiku-5.5`        | 23 of 23 |         4.0 |        3.8 |        31,810 |             1,090 | $0.0037 |
-| `anthropic/claude-sonnet-5.6`       | 23 of 23 |         3.7 |        3.9 |        30,064 |             1,091 | $0.0710 |
-| `anthropic/claude-opus-5.6`         | 23 of 23 |         3.1 |        3.9 |        25,557 |               992 | $0.1221 |
-| `openai/gpt-6-luna`                 | 23 of 23 |         4.5 |        3.7 |        21,357 |               423 | $0.0006 |
-| `openai/gpt-6.2-sol`                | 23 of 23 |         4.2 |        3.8 |        19,700 |               321 | $0.0091 |
-| `openai/gpt-6.3-astra`              | 22 of 23 |         4.0 |        3.6 |        18,598 |               409 | $0.0387 |
-| `google/gemma-4-31b-it`             | 22 of 23 |         3.0 |        3.7 |        16,545 |               310 | $0.0018 |
-| `google/gemini-4-hydrogen`          | 23 of 23 |         3.9 |        3.9 |        23,409 |             1,966 | $0.0404 |
-| `google/gemini-4-carbon`            | 22 of 23 |         3.5 |        4.0 |        20,996 |             1,629 | $0.0881 |
-| `deepseek/deepseek-v4.1-flash-1214` | 22 of 23 |         4.1 |        3.8 |        23,819 |             1,158 | $0.0009 |
-| `deepseek/deepseek-v4-pro-0813`     | 23 of 23 |         4.0 |        3.7 |        24,512 |             1,490 | $0.0121 |
-| `qwen/qwen4-35b-a3b`                | 19 of 23 |         3.3 |        3.7 |        20,349 |               853 | $0.0007 |
-| `qwen/qwen4-max`                    | 23 of 23 |         3.7 |        3.9 |        21,486 |               820 | $0.0203 |
+| `anthropic/claude-haiku-5.5`        | 21 of 21 |         3.2 |        3.3 |        23,150 |             1,304 | $0.0030 |
+| `anthropic/claude-sonnet-5.6`       | 21 of 21 |         3.3 |        3.4 |        23,591 |             1,122 | $0.0584 |
+| `anthropic/claude-opus-5.6`         | 21 of 21 |         2.7 |        3.5 |        19,249 |             1,048 | $0.0980 |
+| `openai/gpt-6-luna`                 | 20 of 21 |         4.2 |        3.4 |        17,986 |               578 | $0.0007 |
+| `openai/gpt-6.2-sol`                | 21 of 21 |         3.9 |        3.5 |        16,347 |               355 | $0.0096 |
+| `openai/gpt-6.3-astra`              | 21 of 21 |         4.1 |        3.5 |        17,352 |               410 | $0.0410 |
+| `google/gemma-4-31b-it`             | 16 of 21 |         5.1 |        5.1 |        27,387 |               410 | $0.0027 |
+| `google/gemini-4-hydrogen`          | 21 of 21 |         3.4 |        3.6 |        17,857 |             1,983 | $0.0359 |
+| `google/gemini-4-carbon`            | 21 of 21 |         3.2 |        3.7 |        16,918 |             1,646 | $0.0818 |
+| `deepseek/deepseek-v4.1-flash-1214` | 21 of 21 |         3.7 |        3.4 |        19,046 |             1,431 | $0.0008 |
+| `deepseek/deepseek-v4-pro-0813`     | 19 of 21 |         3.4 |        3.2 |        17,866 |               981 | $0.0078 |
+| `qwen/qwen4-35b-a3b`                | 20 of 21 |         3.0 |        3.5 |        15,615 |             1,076 | $0.0005 |
+| `qwen/qwen4-max`                    | 21 of 21 |         3.0 |        3.4 |        15,592 |             1,059 | $0.0143 |
 
-Four of the trials not passed, three of `qwen4-35b-a3b` and one of `gemma-4-31b-it`, are timeouts at OpenRouter, not wrong answers. Prompt tokens include the tool list and the server's instructions, which go with every model call. Cost is in US dollars.
+Five of the nine trials not passed are `gemma-4-31b-it`: in four it kept sending calls with empty file lists or missing values, and in one it mistyped the path to save at. The others: `gpt-6-luna` dropped a digit of an id, `qwen4-35b-a3b` sent a garbled purpose and corrected it, and `deepseek-v4-pro-0813` stopped halfway once and swapped a deed's two sides once. Prompt tokens include the tool list and the server's instructions, which go with every model call. Cost is in US dollars.
 
 ## License
 
