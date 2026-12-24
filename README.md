@@ -31,7 +31,7 @@ Each agent signs its requests with a key of its own. The operator registers the 
 
 You decide which signature goes on each copy: name it when you ask, and with several to choose from the agent asks you.
 
-To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault then signs the PDF. The PDF shows the document at real size on A4, with the certification, the signature, a footer whose QR code holds the copy's digital seal, and the same code as a faint watermark. Unless the agent writes its own lines, the certification reads:
+To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault then signs the PDF. The PDF shows the document at real size on A4, with the certification, the signature, and a footer whose QR code holds the copy's digital seal. Unless the agent writes its own lines, the certification reads:
 
 ```
 สำเนาถูกต้อง
@@ -97,8 +97,6 @@ A copy carries two signatures by the vault's key (ECDSA P-256), and anyone can c
 
 - **The PDF** has a standard PDF signature (PAdES) over the whole file, which `pdfsig`, pyHanko and Adobe Acrobat check. Any change to the file shows.
 - **The QR code** on each page is a signed JWT (ES256) with the public key in its header. It holds the holder's name, the kind of document, the purpose, the recipient and the dates, for checking a printed copy. It covers those words, not the picture: to check the picture, ask for the PDF.
-
-The same QR code also lies across the middle of each page as a very faint watermark. A picture pasted onto the page breaks its pattern, though a small patch is easy to miss. It is there for the eye, too faint to scan, and proves nothing by itself, since a careful forger can draw it again.
 
 The signatures show which key signed, not whose key it is. So the holder sends the vault's key id with the copy, and the reader compares: it is the SHA-256 of the public key in either signature. A forger can print any id in the footer. When an agent certifies a copy, it gets a paragraph for the email that says all this and gives the key id.
 

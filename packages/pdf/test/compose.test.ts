@@ -111,7 +111,7 @@ describe("composeBody", () => {
     });
     const text = latin1.decode(bodies.pdf.bytes);
     assert.equal(text.match(/\/BBox \[ 0 0 97 97 \]/g)?.length, 1);
-    assert.match(text, /\/Type \/ExtGState\n\/ca 0\.05/);
+    assert.match(text, /\/Type \/ExtGState\n\/ca 0\.01/);
   });
 
   test("points the PDF signature one past the Body's last object, even when a soft mask is added on flush", async () => {
