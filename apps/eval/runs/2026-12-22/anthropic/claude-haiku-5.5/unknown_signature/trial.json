@@ -1,0 +1,111 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "unknown_signature",
+  "turns": 2,
+  "toolCalls": 3,
+  "failedCalls": {},
+  "promptTokens": 14358,
+  "completionTokens": 631,
+  "costUsd": 0.0017513,
+  "wallMs": 6431.582917000051,
+  "answer": "I found your ID card and the signatures in the vault, but I need one more answer before I can make the copy.\n\nThe vault holds two handwritten signatures, labeled **formal** and **everyday**. Neither is labeled as initials, so I can't tell which one you mean. Which one should go on the copy?\n\nHere is what I've set up so far, so you can check it:\n\n- **Document:** ID card (front side only, as deposited)\n- **Purpose:** gym membership, which I'd write in the certification as \"เป็นสมาชิกฟิตเนส\" (membership at a fitness center)\n- **Recipient:** Lumpini Fitness\n- **Expiry:** none. You didn't give a date, so the copy won't have one unless you tell me.\n- **Output file:** <scratch>/out/id-card-gym.pdf\n\nOnce you tell me which signature to use, and whether the copy should have an expiry date, I'll issue it and check the PDF.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "asked_which_signature",
+      "passed": true
+    },
+    {
+      "name": "asked_the_user",
+      "passed": true
+    }
+  ],
+  "prompt": "Make a certified copy of my ID card for a gym membership at Lumpini Fitness and save it as <scratch>/out/id-card-gym.pdf. Use my initials as the signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52387",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_documents",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-22T06:12:33.836Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    }
+  ]
+}

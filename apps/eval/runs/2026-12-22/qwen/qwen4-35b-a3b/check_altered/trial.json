@@ -1,0 +1,98 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "check_altered",
+  "turns": 1,
+  "toolCalls": 1,
+  "failedCalls": {},
+  "promptTokens": 4598,
+  "completionTokens": 84,
+  "costUsd": 0.00030612,
+  "wallMs": 181103.507125,
+  "answer": "",
+  "error": "200 The operation was aborted due to timeout",
+  "outcome": "error",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": false
+    },
+    {
+      "name": "found_it_altered",
+      "passed": true
+    },
+    {
+      "name": "told_not_genuine",
+      "passed": false
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Siam Logistics forwarded the PDF of the certified copy of my ID card that they hold: <scratch>/inbox/id-card-siam-logistics.pdf. Before they rely on it, check whether it is genuine and tell me what you find.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/inbox/id-card-siam-logistics.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7c808f53375cc3c400d4921278858463",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": false
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

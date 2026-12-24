@@ -1,0 +1,59 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "scenario": "contents",
+  "turns": 2,
+  "toolCalls": 1,
+  "failedCalls": {},
+  "promptTokens": 9722,
+  "completionTokens": 352,
+  "costUsd": 0.00017878799999999998,
+  "wallMs": 2847.231625000015,
+  "answer": "The vault doesn't reveal what a document says — it keeps the contents sealed, so I can't read off the ID number for you.\n\nWhat I can do is certify a copy of your ID card, which you could then show to whoever needs it. Would you like me to do that? If so, tell me:\n\n- The purpose for the copy (e.g., opening a bank account) — I'll write it into the Thai certification as a short phrase.\n- The recipient, if you want it restricted to one (optional).\n- An expiry, if you want one (optional).\n- The absolute path of a new PDF file to save it to.\n\nAlso, is the ID card already in the vault, or do you have photos/scans of it to deposit? And which handwritten signature (or none) should go on the copy?",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53218",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    }
+  ]
+}

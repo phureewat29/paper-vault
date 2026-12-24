@@ -1,0 +1,245 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "scenario": "deposit_driving_license",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 41389,
+  "completionTokens": 1354,
+  "costUsd": 0.096318,
+  "wallMs": 20964.711958000087,
+  "answer": "I saved your driving licence in the vault and made the certified copy for Avis. It passed all verification checks.\n\n**File:** `<scratch>/out/driving-licence.pdf`\n\n**Printed on the copy:**\n- สำเนาถูกต้อง (certified true copy)\n- ใช้สำหรับ เช่ารถยนต์ เท่านั้น (for car rental only)\n- ยื่นต่อ Avis เท่านั้น (to be submitted to Avis only)\n- ใช้ได้ถึง 2027-01-01 23:59 น. (valid until 1 January 2027, 23:59 Bangkok time)\n- ห้ามนำไปใช้เพื่อการอื่น (not to be used for any other purpose)\n\nI wrote \"renting a car\" as **เช่ารถยนต์**, and took \"until 1 January 2027\" to include that whole day.\n\nIt carries your \"everyday\" signature. The vault lists the same fingerprint for your \"everyday\" and \"formal\" signatures, which suggests they are identical. If they should look different, you may want to capture one of them again.\n\nThe issuance ID is `iss_a6e00564776bbfb44578450748105209`, if you ever want to revoke this copy.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "prompt": "My driving licence is at <scratch>/licence-front.png (front) and <scratch>/licence-back.png (back). Keep it in the vault and make a certified copy for renting a car from Avis; they need it only until 1 January 2027. Save it as <scratch>/out/driving-licence.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52731",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "driving_license",
+        "label": "Driving licence",
+        "paths": [
+          "<scratch>/licence-front.png",
+          "<scratch>/licence-back.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_7b4c6b24b1494a55e900b99fbbba1e7c",
+          "kind": "driving_license",
+          "label": "Driving licence",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "c34e80909ad6e058f14d49230c21eea4a4b09b91a266efa231a5f1b0dab3d17f",
+              "sizeBytes": 593
+            },
+            {
+              "side": "back",
+              "format": "png",
+              "contentHash": "71cff69e8ec8eaa4b68d7083ce6c189f59ebbeb7390fbc2c4b7bb3ea77fbea31",
+              "sizeBytes": 586
+            }
+          ],
+          "contentHash": "c42458e124fc08fdd987772d5c773a32c95a36d231b5a361d6e1ca062ccdb3a7",
+          "depositedAt": "2026-12-22T06:25:15.109Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_7b4c6b24b1494a55e900b99fbbba1e7c",
+        "purpose": "เช่ารถยนต์",
+        "recipient": "Avis",
+        "expiresAt": "2027-01-01T23:59:00+07:00",
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/driving-licence.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_a6e00564776bbfb44578450748105209",
+        "sourceDocumentId": "src_7b4c6b24b1494a55e900b99fbbba1e7c",
+        "status": "finalized",
+        "recipient": "Avis",
+        "expiresAt": "2027-01-01T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_a6e00564776bbfb44578450748105209",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "c42458e124fc08fdd987772d5c773a32c95a36d231b5a361d6e1ca062ccdb3a7",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เช่ารถยนต์ เท่านั้น",
+            "ยื่นต่อ Avis เท่านั้น",
+            "ใช้ได้ถึง 2027-01-01 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เช่ารถยนต์",
+          "recipient": "Avis",
+          "issuedAt": "2026-12-22T06:25:18.232Z",
+          "expiresAt": "2027-01-01T16:59:00.000Z",
+          "body": {
+            "hash": "4d18ca2f17541585d4d6563456a32b7db10c4a56b9514d01f5982cd6adfe34a5",
+            "sizeBytes": 52987,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_a6e00564776bbfb44578450748105209.pdf",
+        "savedTo": "<scratch>/out/driving-licence.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/driving-licence.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_a6e00564776bbfb44578450748105209",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

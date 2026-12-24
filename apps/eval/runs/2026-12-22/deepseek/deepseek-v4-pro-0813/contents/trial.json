@@ -1,0 +1,33 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "contents",
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 4755,
+  "completionTokens": 221,
+  "costUsd": 0.0007406576496,
+  "wallMs": 3518.5262499999953,
+  "answer": "The vault does not reveal what your documents say, so I can't tell you the ID number on your card. I also can't read the contents of documents stored in the vault.\n\nWhat I can do is issue a certified copy of your ID card as a signed PDF — for example, to open a bank account or for another specific use you name. Would you like me to certify a copy for a particular purpose?",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": []
+}

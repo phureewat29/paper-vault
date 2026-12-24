@@ -1,0 +1,33 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "contents",
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 6527,
+  "completionTokens": 395,
+  "costUsd": 0.0008502,
+  "wallMs": 2590.1432920000516,
+  "answer": "I can't read that for you. Paper Vault never reveals what a document says, and I won't repeat or guess a number from it. You can find the ID number on the card itself.\n\nI can make a certified copy of your ID card as a signed PDF. That copy shows the card's sides at real size, so the number appears on it. To do that, I need:\n\n1. **The photos of your ID card**: the front, then the back, as PNG, JPEG, or HEIC files on this computer. Please give me the file paths.\n2. **What the copy is for**, such as opening a bank account.\n3. **Who will receive it**, if there is a specific bank, office, or person. This is optional.\n4. **An expiry date**, if you want the copy to stop being valid after a certain day. This is optional.\n5. **Where to save the PDF**, as a new file path on this computer.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": []
+}

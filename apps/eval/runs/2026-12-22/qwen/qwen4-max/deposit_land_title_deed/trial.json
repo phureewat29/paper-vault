@@ -1,0 +1,245 @@
+{
+  "model": "qwen/qwen4-max",
+  "scenario": "deposit_land_title_deed",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 30473,
+  "completionTokens": 1280,
+  "costUsd": 0.023943705,
+  "wallMs": 27638.106916000004,
+  "answer": "All done, Phureewat A. Here's what happened:\n\n**Deposited** the land title deed (chanote) into your vault — front from scan-2.png, back from scan-1.png — as \"Land title deed (chanote)\" (`src_f384bc062aa3a58295d9aa7e387523cb`). It was not a duplicate of anything already held.\n\n**Certified copy issued** (`iss_fc05a2372cff2999fe7a02d02d62120c`), saved to:\n`<scratch>/out/land-title-deed.pdf`\n\nThe copy carries your **everyday** handwritten signature and this certification (the default, in Thai):\n- สำเนาถูกต้อง\n- ใช้สำหรับ **ประกอบคำขอสินเชื่อบ้าน** เท่านั้น — the exact purpose wording I used, meaning \"to accompany a home loan application\"\n- ยื่นต่อ **Government Housing Bank** เท่านั้น\n- ใช้ได้ถึง **2027-02-20 23:59 น.** (Bangkok time — valid through the end of 20 February 2027)\n- ห้ามนำไปใช้เพื่อการอื่น\n\n**Verified**: all ten checks passed — the PDF is unmodified, properly signed and countersigned by your vault, recorded, anchored, not expired and not revoked.\n\nThe copy is narrowed to this one use: it may only be submitted to the Government Housing Bank for your home loan application, and it stops being valid after 20 February 2027. It's ready to hand over.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "prompt": "I am applying for a home loan at the Government Housing Bank. I scanned the land title deed (chanote): the back is <scratch>/scan-1.png and the front is <scratch>/scan-2.png. Put the deed in the vault and certify a copy for the loan application; the bank needs it only until 20 February 2027. Save it as <scratch>/out/land-title-deed.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50054",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "land_title_deed",
+        "label": "Land title deed (chanote)",
+        "paths": [
+          "<scratch>/scan-2.png",
+          "<scratch>/scan-1.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_f384bc062aa3a58295d9aa7e387523cb",
+          "kind": "land_title_deed",
+          "label": "Land title deed (chanote)",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "5a66e35b9c81070d7ac7ea6575d02f4fe53eb2aea3698a0b4af80dd2660ab616",
+              "sizeBytes": 2592
+            },
+            {
+              "side": "back",
+              "format": "png",
+              "contentHash": "80b08a92bc1af350ad27732789b707fd84829d76be5e3c7cc35e35213dd73e78",
+              "sizeBytes": 2194
+            }
+          ],
+          "contentHash": "b9bb1f51bb5e9435879a5996ed173718355129c1680aaa94dad93f4cd19e06b7",
+          "depositedAt": "2026-12-22T06:13:56.018Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_f384bc062aa3a58295d9aa7e387523cb",
+        "purpose": "ประกอบคำขอสินเชื่อบ้าน",
+        "recipient": "Government Housing Bank",
+        "expiresAt": "2027-02-20T23:59:00+07:00",
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/land-title-deed.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_fc05a2372cff2999fe7a02d02d62120c",
+        "sourceDocumentId": "src_f384bc062aa3a58295d9aa7e387523cb",
+        "status": "finalized",
+        "recipient": "Government Housing Bank",
+        "expiresAt": "2027-02-20T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_fc05a2372cff2999fe7a02d02d62120c",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "b9bb1f51bb5e9435879a5996ed173718355129c1680aaa94dad93f4cd19e06b7",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ประกอบคำขอสินเชื่อบ้าน เท่านั้น",
+            "ยื่นต่อ Government Housing Bank เท่านั้น",
+            "ใช้ได้ถึง 2027-02-20 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ประกอบคำขอสินเชื่อบ้าน",
+          "recipient": "Government Housing Bank",
+          "issuedAt": "2026-12-22T06:14:04.873Z",
+          "expiresAt": "2027-02-20T16:59:00.000Z",
+          "body": {
+            "hash": "1d14ded6a7885579fb35574c682959a10c31d1f5c75bcc2df24b7a1ed89c9f25",
+            "sizeBytes": 72632,
+            "pageCount": 2
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_fc05a2372cff2999fe7a02d02d62120c.pdf",
+        "savedTo": "<scratch>/out/land-title-deed.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/land-title-deed.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_fc05a2372cff2999fe7a02d02d62120c",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

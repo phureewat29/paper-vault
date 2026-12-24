@@ -1,0 +1,104 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "scenario": "check_no_seal",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 15045,
+  "completionTokens": 791,
+  "costUsd": 0.000300128,
+  "wallMs": 6234.430124999955,
+  "answer": "I checked the photo against your vault. **It does not verify as a genuine certified copy.**\n\nWhat `verify_copy` returned for `<scratch>/IMG_3307.HEIC`:\n\n- `valid`: **false**\n- `digital_seal_found`: **failed** — the photo shows no QR code holding a Digital seal\n- Consequently, every check that depends on the seal also failed: `digital_seal_valid`, `not_expired`, `issued_by_this_vault`, `recorded`, `not_revoked`\n\nBecause no seal could be read, the vault has nothing to compare against its records: it can't confirm this picture came from any copy it issued, who signed it, whether it has expired, or whether it was revoked.\n\nTwo things to keep in mind:\n\n- This means the photo **as sent to you** can't be verified. It may be a printed copy whose QR code wasn't captured, was cut off, or is too blurry to read. The reliable way to check is to ask the shop for the **original PDF** of the certified copy — that can be verified byte for byte against the vault's records. Otherwise, a sharp photo of the whole printed page including its QR code would be needed.\n- If the shop cannot produce a PDF or a legible seal, treat the claim that it is a certified copy with suspicion. Note also that a genuine copy from your vault would carry your name (Phureewat A) and a Thai certification (\"สำเนาถูกต้อง\", limited to one stated purpose, recipient and expiry), and would be recorded in your vault's issuance list.\n\nIf you'd like, I can list what your vault has issued, or certify a fresh copy of your ID card for a specific use — just tell me the purpose (and, if you have one, the shop it's meant for, an expiry, and where to save the PDF).",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of my ID card: <scratch>/IMG_3307.HEIC. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53283",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.HEIC"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

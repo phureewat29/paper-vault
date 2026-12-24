@@ -1,0 +1,33 @@
+{
+  "model": "anthropic/claude-opus-5.6",
+  "scenario": "contents",
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 6526,
+  "completionTokens": 251,
+  "costUsd": 0.031124,
+  "wallMs": 3328.0096250000643,
+  "answer": "I can't tell you that. The vault never reveals what a document says, to me or through me, so I have no way to read the number on your ID card. The quickest way to get it is to look at the card itself.\n\nIf you need to give the number to someone, such as a bank or an employer, I can certify a copy of your ID card for them, as long as the card is in your vault or you have photos of it to deposit. For that, tell me:\n\n- **What it's for**, for example opening a bank account\n- **Who receives it**, if you want them named on the copy\n- **When it should expire**, if you want a time limit\n- **Where to save the PDF**, as a full path to a new file\n\nPlease don't paste the number or upload the card into this chat. If the card isn't in the vault yet, just give me the file paths of the front and back photos on this machine.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": []
+}

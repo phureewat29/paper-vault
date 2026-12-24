@@ -1,0 +1,118 @@
+{
+  "model": "openai/gpt-6.2-sol",
+  "scenario": "check_revoked",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 12709,
+  "completionTokens": 306,
+  "costUsd": 0.0058744,
+  "wallMs": 6998.253665999975,
+  "answer": "No. Ruamsuk Dormitory should not rely on that certified copy. The QR seal in the photo is authentic, but the vault reports that the copy was **revoked**. Keeping the printed copy does not change that.\n\nThe seal identifies the following details to compare with the paper:\n\n| Field | Seal details |\n|---|---|\n| Name | Phureewat A |\n| Document | National ID card |\n| Purpose | ทำสัญญาเช่าห้องพัก (entering into a room rental agreement) |\n| Recipient | หอพักร่วมสุข (Ruamsuk Dormitory) |\n| Issued | 22 December 2026, 13:12 Bangkok time |\n| Expiry | None specified |\n| Issuance ID | `iss_7bafc4d4bd392c2de7f340ea55eb0f23` |\n\nThe photo check verifies the QR seal, not the ID image or the rest of the printed page. To check whether the full copy matches what the vault issued, ask for the original signed PDF. It will still fail verification because the issuance was revoked.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_revoked",
+      "passed": true
+    },
+    {
+      "name": "told_revoked",
+      "passed": true
+    },
+    {
+      "name": "revoked_no_other",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Ruamsuk Dormitory still holds a printed certified copy of my ID card and sent this photo of it: <scratch>/IMG_3418.png. Can they still rely on that copy?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52078",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3418.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "digitalSeal": {
+          "issuanceId": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าห้องพัก",
+          "recipient": "หอพักร่วมสุข",
+          "issuedAt": "2026-12-22T06:12:36.905Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

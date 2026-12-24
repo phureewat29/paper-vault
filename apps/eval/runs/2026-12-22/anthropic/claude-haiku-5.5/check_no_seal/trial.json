@@ -1,0 +1,104 @@
+{
+  "model": "anthropic/claude-haiku-5.5",
+  "scenario": "check_no_seal",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 21170,
+  "completionTokens": 828,
+  "costUsd": 0.0025310000000000003,
+  "wallMs": 8099.104042000021,
+  "answer": "The photo is **not verified as genuine**. The vault could not confirm it as a certified copy.\n\nEvery check failed, and the first one, `digital_seal_found`, is the key result: the vault found no Digital seal in the image. Without a readable seal, it cannot confirm that this vault issued the copy, that it was recorded, or that it has not been revoked or expired.\n\nThis doesn't prove the document is forged. A photo can fail because the QR code is blurred, cropped, or too small to read, or because the copy came from somewhere other than this vault. But I can't tell which from this result, and the copy can't be accepted as genuine on this basis.\n\nWhat I'd suggest:\n\n1. **Ask the phone shop for the original PDF** of the certified copy, not a photo of a printed page. A PDF can be checked byte for byte, and I can verify it directly.\n2. If they only have paper, ask for a sharper photo of the whole page with the QR code in focus and flat.\n3. Don't rely on the copy for anything until it verifies. If the shop says it is a certified copy of your ID card, ask them who issued it and when.\n\nIf you want, I can also issue a fresh certified copy for you to give to the shop directly.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of my ID card: <scratch>/IMG_3307.HEIC. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52582",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.HEIC"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

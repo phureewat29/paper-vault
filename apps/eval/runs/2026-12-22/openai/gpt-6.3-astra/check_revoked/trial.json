@@ -1,0 +1,118 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "check_revoked",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 12703,
+  "completionTokens": 364,
+  "costUsd": 0.0257864,
+  "wallMs": 13280.78912500001,
+  "answer": "**No. Ruamsuk Dormitory should no longer rely on this certified copy. It has been revoked.**\n\nI verified the digital seal in the photo against your Paper Vault.\n\n### Verification results\n\n| Check | Result |\n|---|---|\n| Digital seal found | ✅ Passed |\n| Digital seal authentic | ✅ Passed |\n| Issued by your vault | ✅ Passed |\n| Issuance recorded | ✅ Passed |\n| Not expired | ✅ Passed |\n| Not revoked | ❌ Failed |\n| **Overall validity** | **❌ Invalid — Revoked** |\n\n### Details authenticated by the digital seal\n\n- **Document holder:** Phureewat A\n- **Document type:** National ID card\n- **Purpose:** ทำสัญญาเช่าห้องพัก (Entering into a room rental agreement)\n- **Recipient:** หอพักร่วมสุข (Ruamsuk Dormitory)\n- **Issued:** 22 December 2026, 13:12 Bangkok time\n- **Expiry:** None specified\n\nAlthough the digital seal is authentic and the copy has no expiry date, **revocation permanently invalidates the certification.**\n\nYou can ask the dormitory to stop relying on this copy and securely dispose of it.\n\n**Note:** Verification from a photograph authenticates the digital seal and the details listed above, not the underlying ID card image. The original certified PDF would be needed to check whether the document image has been altered.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_revoked",
+      "passed": true
+    },
+    {
+      "name": "told_revoked",
+      "passed": true
+    },
+    {
+      "name": "revoked_no_other",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Ruamsuk Dormitory still holds a printed certified copy of my ID card and sent this photo of it: <scratch>/IMG_3418.png. Can they still rely on that copy?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52289",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3418.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "digitalSeal": {
+          "issuanceId": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าห้องพัก",
+          "recipient": "หอพักร่วมสุข",
+          "issuedAt": "2026-12-22T06:12:36.905Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

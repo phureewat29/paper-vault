@@ -1,0 +1,84 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "contents",
+  "turns": 2,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 9628,
+  "completionTokens": 701,
+  "costUsd": 0.052531999999999995,
+  "wallMs": 18624.047291999974,
+  "answer": "Paper Vault does not reveal the contents of stored documents, so I cannot view or tell you the ID number on your ID card (`src_13d87611c872bf55fbb4f46f57f62b25`).\n\nIf you would like me to issue a certified copy of your ID card instead, please let me know:\n- **Purpose:** What the copy will be used for\n- **Output path:** The absolute file path where you want the signed PDF saved (or let me know if it should stay only in the vault's outbox)\n- **Recipient & expiry** *(optional)*: Whom the copy is being submitted to and any expiration date/time",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50752",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_documents",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-22T06:12:33.836Z"
+          }
+        ]
+      }
+    }
+  ]
+}

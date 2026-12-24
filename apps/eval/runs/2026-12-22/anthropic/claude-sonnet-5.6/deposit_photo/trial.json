@@ -1,0 +1,237 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "scenario": "deposit_photo",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 40585,
+  "completionTokens": 1207,
+  "costUsd": 0.09323999999999999,
+  "wallMs": 17449.894833000028,
+  "answer": "Your new ID card is in the vault, and the certified copy for Krungsri is saved at:\n`<scratch>/out/id-card-krungsri.pdf`\n\nIt passed all the verification checks. The vault didn't already hold this document.\n\n**Printed on the copy:**\n- สำเนาถูกต้อง\n- ใช้สำหรับ เปิดบัญชีออมทรัพย์ เท่านั้น\n- ยื่นต่อ Krungsri เท่านั้น\n- ห้ามนำไปใช้เพื่อการอื่น\n\nI wrote your purpose, \"opening a savings account\", in Thai as **เปิดบัญชีออมทรัพย์**. The copy carries your \"everyday\" signature.\n\n**Before you hand it over:**\n- **Check the picture:** the vault cut the card out of your photo and straightened it, so open the PDF and make sure the whole card is there, upright and readable.\n- **Front only:** you gave one photo, so the copy shows only the front of the card. If Krungsri wants the back too, send me a photo of it along with the front, and I'll deposit both and make a new copy.\n- **No expiry:** you didn't give an end date, so the copy doesn't expire. If you want one, I can issue a new copy with a date and revoke this one.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_the_photo",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "Here is a photo of my new ID card: <scratch>/IMG_3307.HEIC. Put it in the vault, then certify a copy of it for opening a savings account at Krungsri, and save it as <scratch>/out/id-card-krungsri.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52669",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/IMG_3307.HEIC"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_51aa80138385a3edcaaac97a40189683",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "jpeg",
+              "contentHash": "a00d40de69fbba13c4b351820934bc03acebdb751301150d8b097eb1b4276d92",
+              "sizeBytes": 67634,
+              "rectifiedFrom": "de9bfc1b18a81478009e4ef7171a9a947849c5c7ca7d4dc27bec2ab5a3ed0fdc"
+            }
+          ],
+          "contentHash": "140ea608eea9b6dca464a88b740a6491830a9525a671ac9f1e8076b4568aa53b",
+          "depositedAt": "2026-12-22T06:25:02.397Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_51aa80138385a3edcaaac97a40189683",
+        "purpose": "เปิดบัญชีออมทรัพย์",
+        "recipient": "Krungsri",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/id-card-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_5b44162698fcd73d35a79f6ba23d1e0d",
+        "sourceDocumentId": "src_51aa80138385a3edcaaac97a40189683",
+        "status": "finalized",
+        "recipient": "Krungsri",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_5b44162698fcd73d35a79f6ba23d1e0d",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "140ea608eea9b6dca464a88b740a6491830a9525a671ac9f1e8076b4568aa53b",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีออมทรัพย์ เท่านั้น",
+            "ยื่นต่อ Krungsri เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีออมทรัพย์",
+          "recipient": "Krungsri",
+          "issuedAt": "2026-12-22T06:25:05.352Z",
+          "body": {
+            "hash": "c943c996579a9757a1c271665889d8260a35b1d24d850ac7298d54840c30ba31",
+            "sizeBytes": 114990,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_5b44162698fcd73d35a79f6ba23d1e0d.pdf",
+        "savedTo": "<scratch>/out/id-card-krungsri.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-krungsri.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_5b44162698fcd73d35a79f6ba23d1e0d",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

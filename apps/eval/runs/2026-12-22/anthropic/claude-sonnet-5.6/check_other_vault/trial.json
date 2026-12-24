@@ -1,0 +1,122 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "scenario": "check_other_vault",
+  "turns": 2,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 14183,
+  "completionTokens": 1182,
+  "costUsd": 0.040186,
+  "wallMs": 11083.922416999936,
+  "answer": "**I can't confirm this copy is genuine from here.** The seal in its QR code has a valid signature, but it was signed by a different vault from the one I'm connected to (which belongs to Phureewat A). The check therefore returns `valid: false`. That doesn't by itself mean the copy is forged.\n\n**What the seal says** (compare it with the printed copy):\n\n| Field | Value |\n|---|---|\n| Name | Somchai Rakdee |\n| Document | National ID card |\n| Purpose | ทำสัญญาเช่าคอนโดมิเนียม (making a condominium lease) |\n| Recipient | บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด (Lanna Property Co., Ltd.) |\n| Issued | 22 December 2026, 13:12 Bangkok time |\n| Expiry | none set |\n\n**Check results**\n- **Passed:** the seal was found, its signature verifies, and it has not expired.\n- **Failed:** this vault did not issue it and has no record of it.\n- **Revocation:** `not_revoked` also shows as failed, but that doesn't mean the copy was revoked. Only the issuing vault can tell.\n\n**What the landlord should do**\n1. **Check the signing key.** The copy was signed by vault key `c4e0548ca80d1c171033c5f0d68712b4eaa12f45a7fd2f1ff734b9641720c001`. Compare it with a key ID they already trust for Somchai's vault, obtained from him or the vault's operator by some route other than this copy. A valid signature from an unknown key proves little, since anyone can run a vault.\n2. **Ask that vault's holder** to confirm issuance `iss_7560608bbc808666bc108e557e6ad85a` and that it hasn't been revoked.\n3. **Check the recipient.** The copy is only for Lanna Property Co., Ltd., for a condo lease. If the landlord isn't that company or acting for it, they shouldn't accept it.\n4. **Check the picture separately.** The seal covers only the details above, not the ID image or other printing, so a swapped photo wouldn't show up in this check. Ask for the original PDF and compare it with the paper. The PDF can also be checked for changes to the file, ideally by the issuing vault.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52862",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7560608bbc808666bc108e557e6ad85a",
+        "vaultKeyId": "c4e0548ca80d1c171033c5f0d68712b4eaa12f45a7fd2f1ff734b9641720c001",
+        "digitalSeal": {
+          "issuanceId": "iss_7560608bbc808666bc108e557e6ad85a",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-22T06:12:40.503Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

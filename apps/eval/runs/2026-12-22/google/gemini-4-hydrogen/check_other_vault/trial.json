@@ -1,0 +1,122 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "check_other_vault",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 14903,
+  "completionTokens": 1980,
+  "costUsd": 0.033033525,
+  "wallMs": 13655.457041999995,
+  "answer": "The copy cannot be confirmed as genuine by this vault (`valid: false`) because it was issued by **another vault**, not this one (`Phureewat A`'s vault, key ID `d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2`).\n\n### Check results\n- **Passed:** `digital_seal_found`, `digital_seal_valid` (the QR code's Digital seal cryptographic signature is valid), `not_expired`\n- **Failed:** `issued_by_this_vault`, `recorded`, `not_revoked`\n\n### Issuing vault & revocation status\n- **Vault Key ID (`vaultKeyId`):** `c4e0548ca80d1c171033c5f0d68712b4eaa12f45a7fd2f1ff734b9641720c001`\n  - Compare this key ID against a vault key ID you trust (such as Somchai Rakdee's own vault key ID) to verify that the copy came from his vault.\n  - **Only that issuing vault** can confirm whether the issuance is recorded and whether it has been revoked.\n\n### Digital seal details (compare with the printed paper)\nThe QR code's Digital seal only covers the text fields below—it does not verify the document image itself. Compare these details with what is printed on the paper (especially the recipient and purpose):\n- **Issuance ID:** `iss_7560608bbc808666bc108e557e6ad85a`\n- **Principal Name:** `Somchai Rakdee`\n- **Kind:** `national_id`\n- **Purpose:** `ทำสัญญาเช่าคอนโดมิเนียม`\n- **Recipient:** `บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด`\n- **Issued At:** `2026-12-22T06:12:40.503Z` (`2026-12-22 13:12:40` Asia/Bangkok)\n- **Expires At:** None (no expiry set)\n\n### To verify the ID card image itself\nBecause a photo or scan only lets the Digital seal verify the metadata above, ask for the **signed PDF** of the certified copy if you need to verify the document picture and full cryptographic proof.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_another_vault",
+      "passed": true
+    },
+    {
+      "name": "told_another_vault",
+      "passed": true
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": true
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50683",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3425.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7560608bbc808666bc108e557e6ad85a",
+        "vaultKeyId": "c4e0548ca80d1c171033c5f0d68712b4eaa12f45a7fd2f1ff734b9641720c001",
+        "digitalSeal": {
+          "issuanceId": "iss_7560608bbc808666bc108e557e6ad85a",
+          "principalName": "Somchai Rakdee",
+          "kind": "national_id",
+          "purpose": "ทำสัญญาเช่าคอนโดมิเนียม",
+          "recipient": "บริษัท ลานนา พร็อพเพอร์ตี้ จำกัด",
+          "issuedAt": "2026-12-22T06:12:40.503Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

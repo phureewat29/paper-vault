@@ -1,0 +1,104 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "check_no_seal",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 15277,
+  "completionTokens": 680,
+  "costUsd": 0.0051463659999999994,
+  "wallMs": 9669.689958999981,
+  "answer": "I checked the photo, and the result is **not genuine**: the vault could not confirm this copy.\n\nThe exact check results:\n\n| Check | Passed |\n|---|---|\n| Digital seal found | ❌ No |\n| Digital seal valid | ❌ No |\n| Not expired | ❌ No |\n| Issued by this vault | ❌ No |\n| Recorded | ❌ No |\n| Not revoked | ❌ No |\n\nThe decisive problem is the first one: **`digital_seal_found` failed** — the photo or scan does not show a readable QR code carrying a Digital seal. Without that, none of the other checks can pass.\n\nSo the photo does **not** verify as a genuine certified copy. It may not actually be a certified copy from this vault, or the QR code may be missing, blurred, cut off, or obscured in the picture.\n\nWhat you can do:\n\n- Ask the phone shop for the **original PDF** (the digital certified copy itself), which I can verify byte-for-byte.\n- Or ask for a **clear photo where the full QR code is visible and sharp**, and I can re-check that.\n\nNote that a blurred or missing QR code means the copy cannot be authenticated as issued by your vault, so be cautious before relying on it.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of my ID card: <scratch>/IMG_3307.HEIC. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53396",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.HEIC"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    }
+  ]
+}

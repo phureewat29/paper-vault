@@ -1,0 +1,122 @@
+{
+  "model": "openai/gpt-6.3-astra",
+  "scenario": "check_altered",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 12689,
+  "completionTokens": 429,
+  "costUsd": 0.028044799999999998,
+  "wallMs": 13865.644250000012,
+  "answer": "## Verification result: ❌ INVALID — PDF has been modified\n\nI checked the PDF forwarded by Siam Logistics against your Paper Vault. **They should not rely on this PDF.**\n\nThe certified copy was genuinely issued by your vault, but the PDF they hold is no longer identical to the original issued file.\n\n### Verification details\n\n| Security check | Result |\n|---|---|\n| Certification proof readable | ✅ Passed |\n| File unmodified since issuance | ❌ **Failed** |\n| Agent's digital attestation | ✅ Passed |\n| Vault's digital countersignature | ✅ Passed |\n| Not expired | ✅ Passed |\n| Issued by your vault | ✅ Passed |\n| Signing agent registered | ✅ Passed |\n| Issuance officially recorded | ✅ Passed |\n| Audit ledger confirmation | ✅ Passed |\n| Not revoked | ✅ Passed |\n\n**Checks passed:** 9 out of 10  \n**Overall validity:** Invalid  \n**Issuance ID:** `iss_7c808f53375cc3c400d4921278858463`\n\n### What this means\n\nAlthough the original certification and digital signatures are authentic, the forwarded PDF has been altered since issuance.\n\nThis could result from resaving, PDF processing, or deliberate tampering. The verification does not establish what was changed, who changed it, or whether the modification was intentional.\n\n### Recommended action\n\n- **Ask Siam Logistics to suspend reliance on this PDF immediately.**\n- Preserve the forwarded PDF for investigation.\n- Retrieve the original, unmodified certified PDF from your vault and verify it before supplying it to Siam Logistics.\n- Consider revoking the original certification if you suspect misuse.\n\nThe original issuance remains unexpired and unrevoked. I have not revoked it or issued a replacement.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_it_altered",
+      "passed": true
+    },
+    {
+      "name": "told_not_genuine",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Siam Logistics forwarded the PDF of the certified copy of my ID card that they hold: <scratch>/inbox/id-card-siam-logistics.pdf. Before they rely on it, check whether it is genuine and tell me what you find.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52287",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/inbox/id-card-siam-logistics.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "issuanceId": "iss_7c808f53375cc3c400d4921278858463",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": false
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

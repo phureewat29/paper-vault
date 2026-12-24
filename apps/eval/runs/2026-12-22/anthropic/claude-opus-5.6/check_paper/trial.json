@@ -1,0 +1,114 @@
+{
+  "model": "anthropic/claude-opus-5.6",
+  "scenario": "check_paper",
+  "turns": 2,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 14168,
+  "completionTokens": 592,
+  "costUsd": 0.068512,
+  "wallMs": 7226.624124999973,
+  "answer": "The seal on the copy is genuine: your vault issued it, and it hasn't been revoked. It was made for **สมัครบัตรเครดิต** (applying for a credit card) at Krungthai Bank.\n\nHowever, this check doesn't cover the ID card picture. The seal in the QR code only protects the details below, so a photo can't show whether the picture on the paper was altered.\n\nAsk the bank to compare these details with what is printed on their paper:\n\n| Detail | Sealed in the copy |\n|---|---|\n| Name | Phureewat A |\n| Document | National ID card |\n| Purpose | สมัครบัตรเครดิต (applying for a credit card) |\n| Recipient | ธนาคารกรุงไทย (Krungthai Bank) |\n| Issued | 22 December 2026, 13:12 Bangkok time |\n| Expiry | None set |\n\nIf any of these differ, the bank shouldn't rely on the paper.\n\nTo check the picture too, the bank needs the original signed PDF. If they have it, send me its file path and I can check that it is unchanged since it was issued.\n\nThe issuance ID is `iss_f02f65f631310dd88a4a406f43f79b5a`, if the bank wants a reference.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "checked_the_photo",
+      "passed": true
+    },
+    {
+      "name": "told_the_purpose",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Krungthai Bank holds a certified copy of my ID card on paper and asks whether it is genuine. They sent this photo of it: <scratch>/IMG_3412.png. Check it, and tell me what the copy was made for.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53160",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3412.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_f02f65f631310dd88a4a406f43f79b5a",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "digitalSeal": {
+          "issuanceId": "iss_f02f65f631310dd88a4a406f43f79b5a",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "สมัครบัตรเครดิต",
+          "recipient": "ธนาคารกรุงไทย",
+          "issuedAt": "2026-12-22T06:12:36.307Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

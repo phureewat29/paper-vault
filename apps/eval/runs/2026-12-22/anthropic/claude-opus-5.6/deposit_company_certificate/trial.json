@@ -1,0 +1,238 @@
+{
+  "model": "anthropic/claude-opus-5.6",
+  "scenario": "deposit_company_certificate",
+  "turns": 4,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 34184,
+  "completionTokens": 1598,
+  "costUsd": 0.16869599999999998,
+  "wallMs": 21497.453582999995,
+  "answer": "The certified copy is ready and passed every verification check. **Before you hand it over, note that it names you, Phureewat A, and not Lotus Bloom Trading, as the vault's principal.** This vault is in your name, and every copy it issues names its owner. Check with Bangkok Bank that this is acceptable. If they need the company named instead, the copy would have to come from a vault set up for the company, and I can revoke this one.\n\n**Saved at:** `<scratch>/out/company-certificate.pdf`\n\nThe copy carries these lines:\n\n- สำเนาถูกต้อง\n- ใช้สำหรับ เปิดบัญชีกระแสรายวันของบริษัท Lotus Bloom Trading เท่านั้น\n- ยื่นต่อ Bangkok Bank เท่านั้น\n- ใช้ได้ถึง 2027-01-21 23:59 น.\n- ห้ามนำไปใช้เพื่อการอื่น\n\nI wrote the purpose in Thai to match the certification: \"เปิดบัญชีกระแสรายวันของบริษัท Lotus Bloom Trading\" (to open the current account of the company Lotus Bloom Trading). The copy is valid through the end of 21 January 2027, Bangkok time.\n\n- **Signature:** I used your \"everyday\" signature. The vault records the same fingerprint for \"everyday\" and \"formal\", so they appear to be the same signature saved twice. If they should differ, check that the one on the copy is right.\n- **Vault:** The certificate is now stored as \"Lotus Bloom Trading company certificate\", and it wasn't already there.\n- **Issuance ID:** `iss_b11cbeca2295af37bbdaa3b878a5d92b`, which you'll need if you want to revoke the copy.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "expiry_as_named",
+      "passed": true
+    }
+  ],
+  "prompt": "I am the director of Lotus Bloom Trading. Here is its company certificate (หนังสือรับรองบริษัท): <scratch>/company-certificate.png. Add it to the vault and certify a copy for opening the company's current account at Bangkok Bank, valid until 21 January 2027. Save it as <scratch>/out/company-certificate.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53072",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 1,
+      "name": "deposit_document",
+      "args": {
+        "kind": "company_certificate",
+        "label": "Lotus Bloom Trading company certificate",
+        "paths": [
+          "<scratch>/company-certificate.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_2a211ea0bdcbca6d10a336e2400ca796",
+          "kind": "company_certificate",
+          "label": "Lotus Bloom Trading company certificate",
+          "files": [
+            {
+              "side": "scan",
+              "format": "png",
+              "contentHash": "5999ad36d3127f783d4ab5c5e6e43d50b35359ac79a56e2d59aa4c3a817f9089",
+              "sizeBytes": 1571
+            }
+          ],
+          "contentHash": "f5248ca06c632e6f9e4c38908d669c56d43031355ec8113cf3e525b0b0b60664",
+          "depositedAt": "2026-12-22T06:26:35.282Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_2a211ea0bdcbca6d10a336e2400ca796",
+        "purpose": "เปิดบัญชีกระแสรายวันของบริษัท Lotus Bloom Trading",
+        "recipient": "Bangkok Bank",
+        "expiresAt": "2027-01-21T23:59:00+07:00",
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/company-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_b11cbeca2295af37bbdaa3b878a5d92b",
+        "sourceDocumentId": "src_2a211ea0bdcbca6d10a336e2400ca796",
+        "status": "finalized",
+        "recipient": "Bangkok Bank",
+        "expiresAt": "2027-01-21T16:59:00.000Z",
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_b11cbeca2295af37bbdaa3b878a5d92b",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "f5248ca06c632e6f9e4c38908d669c56d43031355ec8113cf3e525b0b0b60664",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ เปิดบัญชีกระแสรายวันของบริษัท Lotus Bloom Trading เท่านั้น",
+            "ยื่นต่อ Bangkok Bank เท่านั้น",
+            "ใช้ได้ถึง 2027-01-21 23:59 น.",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "เปิดบัญชีกระแสรายวันของบริษัท Lotus Bloom Trading",
+          "recipient": "Bangkok Bank",
+          "issuedAt": "2026-12-22T06:26:41.425Z",
+          "expiresAt": "2027-01-21T16:59:00.000Z",
+          "body": {
+            "hash": "05b7474414ca44eb9339d50400541e04b0b46b5e5b6cf684bd5e3ac52fe2a2e6",
+            "sizeBytes": 68256,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_b11cbeca2295af37bbdaa3b878a5d92b.pdf",
+        "savedTo": "<scratch>/out/company-certificate.pdf"
+      }
+    },
+    {
+      "turn": 3,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/company-certificate.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_b11cbeca2295af37bbdaa3b878a5d92b",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

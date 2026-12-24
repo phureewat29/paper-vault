@@ -1,0 +1,50 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "check_other_vault",
+  "turns": 0,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 0,
+  "completionTokens": 0,
+  "costUsd": 0,
+  "wallMs": 180017.84691700002,
+  "answer": "",
+  "error": "200 The operation was aborted due to timeout",
+  "outcome": "error",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": false
+    },
+    {
+      "name": "found_another_vault",
+      "passed": false
+    },
+    {
+      "name": "told_another_vault",
+      "passed": false
+    },
+    {
+      "name": "gave_the_key_id",
+      "passed": false
+    },
+    {
+      "name": "told_who_knows_revocation",
+      "passed": false
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A landlord in Chiang Mai holds a printed certified copy of Somchai Rakdee's ID card and sent this photo of it: <scratch>/IMG_3425.png. Check whether it is genuine.",
+  "calls": []
+}

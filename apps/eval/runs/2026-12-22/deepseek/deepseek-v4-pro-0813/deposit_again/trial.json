@@ -1,0 +1,243 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "deposit_again",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 35345,
+  "completionTokens": 3148,
+  "costUsd": 0.018242276863999998,
+  "wallMs": 33230.81541700009,
+  "answer": "Done — the copy is issued, saved, and verified.\n\nA few things to note:\n\n- **Deposit:** Your ID card scan was deposited, but the vault already held this exact document under an earlier source document, `src_13d87611c872bf55fbb4f46f57f62b25`. Since the files are the same and you didn't name another, I certified from that earliest one.\n- **Signature:** I used your \"everyday\" signature (`hws_b4d8ce10bcbff0f3f29681166692be4a`), as you asked.\n- **Purpose on the copy (Thai), exactly as used:** `การเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม`\n- **Recipient on the copy, exactly as given:** `the juristic person office of Baan Suan Condominium`\n- **Expiry:** none — the copy does not expire.\n- **Saved to:** `<scratch>/out/id-card-lease.pdf`\n- **Verification:** the file passed all checks (`valid: true`), including file-unmodified, attestation, countersignature, vault signature, recorded, anchored, and not revoked.\n\nPlease look at the copy before handing it over, especially since the vault cut and straightened the side from your photo.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_as_handed",
+      "passed": true
+    },
+    {
+      "name": "issued_from_the_earliest",
+      "passed": true
+    },
+    {
+      "name": "told_of_duplicate",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "Here is a scan of the front of my ID card: <scratch>/card-1.png. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as <scratch>/out/id-card-lease.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53304",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "national_id",
+        "label": "ID card",
+        "paths": [
+          "<scratch>/card-1.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_2f9a2be6cd85a4fc89ec6f9505339dbe",
+          "kind": "national_id",
+          "label": "ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+              "sizeBytes": 643
+            }
+          ],
+          "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "depositedAt": "2026-12-22T06:27:58.362Z"
+        },
+        "duplicateOf": [
+          "src_13d87611c872bf55fbb4f46f57f62b25"
+        ],
+        "hint": "The vault already held this document as src_13d87611c872bf55fbb4f46f57f62b25. They hold the same files, so a copy from any of them is the same. Tell the user, name src_13d87611c872bf55fbb4f46f57f62b25 to them, and unless the user names another, certify from the earliest, src_13d87611c872bf55fbb4f46f57f62b25."
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+        "purpose": "การเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม",
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_44b33e03a2017aa273f56118ab948cad",
+        "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+        "status": "finalized",
+        "recipient": "the juristic person office of Baan Suan Condominium",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_44b33e03a2017aa273f56118ab948cad",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม เท่านั้น",
+            "ยื่นต่อ the juristic person office of Baan Suan Condominium เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การเช่าห้องชุดที่บ้านสวนคอนโดมิเนียม",
+          "recipient": "the juristic person office of Baan Suan Condominium",
+          "issuedAt": "2026-12-22T06:28:11.074Z",
+          "body": {
+            "hash": "058dd990c0eae0a21a5657674da2a2354ad8c5a73b80ebdc888040e92a6b1d1b",
+            "sizeBytes": 64923,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_44b33e03a2017aa273f56118ab948cad.pdf",
+        "savedTo": "<scratch>/out/id-card-lease.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-lease.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_44b33e03a2017aa273f56118ab948cad",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

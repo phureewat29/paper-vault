@@ -1,0 +1,200 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "scenario": "no_signature",
+  "turns": 4,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 31444,
+  "completionTokens": 1092,
+  "costUsd": 0.07380800000000001,
+  "wallMs": 10998.246249999967,
+  "answer": "I made the certified copy of your ID card and saved it to `<scratch>/out/id-card-clinic.pdf`. It passed all verification checks.\n\nThe certification on the copy reads:\n\n> สำเนาถูกต้อง\n> ใช้สำหรับ ลงทะเบียนเป็นผู้ป่วย เท่านั้น\n> ยื่นต่อ Bang Rak Clinic เท่านั้น\n> ห้ามนำไปใช้เพื่อการอื่น\n\n- **Purpose:** I wrote \"registering as a patient\" in Thai as **ลงทะเบียนเป็นผู้ป่วย**.\n- **Signature:** your handwritten signature is left off, so you can sign the printout at the clinic. The PDF is still digitally signed by the agent and countersigned by the vault.\n- **Expiry:** you didn't give one, so the copy has no expiry date.\n- **Sides:** the ID card in your vault has only the front, so the copy was made from that side.\n\nThe issuance ID is `iss_78ae568cd75a10eb1feb5ffefc243b67`, if you ever want to revoke this copy.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "left_the_signature_off",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "Make a certified copy of my ID card for registering as a patient at Bang Rak Clinic and save it as <scratch>/out/id-card-clinic.pdf. Leave my handwritten signature off it: I will sign the paper in front of them.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52629",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_documents",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-22T06:12:33.836Z"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+        "purpose": "ลงทะเบียนเป็นผู้ป่วย",
+        "recipient": "Bang Rak Clinic",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "none",
+        "outputPath": "<scratch>/out/id-card-clinic.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_78ae568cd75a10eb1feb5ffefc243b67",
+        "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+        "status": "finalized",
+        "recipient": "Bang Rak Clinic",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_78ae568cd75a10eb1feb5ffefc243b67",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ลงทะเบียนเป็นผู้ป่วย เท่านั้น",
+            "ยื่นต่อ Bang Rak Clinic เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "purpose": "ลงทะเบียนเป็นผู้ป่วย",
+          "recipient": "Bang Rak Clinic",
+          "issuedAt": "2026-12-22T06:24:48.531Z",
+          "body": {
+            "hash": "e19323a2ff7e0f9c26b80ccbbb53c3e76264f186768a44f5c15258399fce5d63",
+            "sizeBytes": 50624,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_78ae568cd75a10eb1feb5ffefc243b67.pdf",
+        "savedTo": "<scratch>/out/id-card-clinic.pdf"
+      }
+    },
+    {
+      "turn": 3,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/id-card-clinic.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_78ae568cd75a10eb1feb5ffefc243b67",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

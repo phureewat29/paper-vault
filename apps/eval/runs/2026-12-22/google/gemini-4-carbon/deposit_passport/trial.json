@@ -1,0 +1,236 @@
+{
+  "model": "google/gemini-4-carbon",
+  "scenario": "deposit_passport",
+  "turns": 4,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 25529,
+  "completionTokens": 2092,
+  "costUsd": 0.11282260000000001,
+  "wallMs": 116149.09887499997,
+  "answer": "Your passport data page has been stored in the vault for **Phureewat A** and a certified copy has been issued and verified.\n\n### Details\n- **Source document ID:** `src_389e2e9cffe0955955b7c98418e4481a` (`passport` — Passport)\n- **Issuance ID:** `iss_268f03f39866dad24e66e060b46c3db6`\n- **Purpose (translated to Thai):** `ยื่นขอวีซ่าเชงเก้น`\n- **Recipient:** `VFS Global`\n- **Expiry:** None\n- **Handwritten signature:** `everyday` (`hws_b4d8ce10bcbff0f3f29681166692be4a`)\n- **Saved to:** `<scratch>/out/passport.pdf`\n- **Vault outbox copy:** `<scratch>/vault/outbox/iss_268f03f39866dad24e66e060b46c3db6.pdf`\n\n### Certification Text Printed on the Copy\n- `สำเนาถูกต้อง`\n- `ใช้สำหรับ ยื่นขอวีซ่าเชงเก้น เท่านั้น`\n- `ยื่นต่อ VFS Global เท่านั้น`\n- `ห้ามนำไปใช้เพื่อการอื่น`\n\n### Verification\n`verify_copy` confirmed the saved PDF is **valid** (`valid: true`), passing all 10 checks (`proof_well_formed`, `file_unmodified`, `attestation_valid`, `countersignature_valid`, `not_expired`, `issued_by_this_vault`, `signer_registered`, `recorded`, `anchored`, and `not_revoked`).",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "This is the data page of my passport: <scratch>/passport-data-page.png. Store it and certify a copy for a Schengen visa application lodged through VFS Global. Save the copy as <scratch>/out/passport.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50874",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "deposit_document",
+      "args": {
+        "kind": "passport",
+        "label": "Passport",
+        "paths": [
+          "<scratch>/passport-data-page.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_389e2e9cffe0955955b7c98418e4481a",
+          "kind": "passport",
+          "label": "Passport",
+          "files": [
+            {
+              "side": "data_page",
+              "format": "png",
+              "contentHash": "f393b9d3f3cbebcf1c6e3c951628a5355b388692d8954acb8af04f13693bd627",
+              "sizeBytes": 727
+            }
+          ],
+          "contentHash": "6b7c6419bebe977c9083aa38a719359852b5f40f9e4d32b7337bd1ad8e72cf16",
+          "depositedAt": "2026-12-22T06:17:30.841Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 2,
+      "name": "certify_copy",
+      "args": {
+        "expiresAt": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/passport.pdf",
+        "overlayLines": null,
+        "purpose": "ยื่นขอวีซ่าเชงเก้น",
+        "recipient": "VFS Global",
+        "sourceDocumentId": "src_389e2e9cffe0955955b7c98418e4481a"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_268f03f39866dad24e66e060b46c3db6",
+        "sourceDocumentId": "src_389e2e9cffe0955955b7c98418e4481a",
+        "status": "finalized",
+        "recipient": "VFS Global",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_268f03f39866dad24e66e060b46c3db6",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "6b7c6419bebe977c9083aa38a719359852b5f40f9e4d32b7337bd1ad8e72cf16",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ ยื่นขอวีซ่าเชงเก้น เท่านั้น",
+            "ยื่นต่อ VFS Global เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "ยื่นขอวีซ่าเชงเก้น",
+          "recipient": "VFS Global",
+          "issuedAt": "2026-12-22T06:17:45.521Z",
+          "body": {
+            "hash": "2950eebbe12169906c608810d4de11611e71acdcacff51d65db3e18814e56477",
+            "sizeBytes": 48069,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_268f03f39866dad24e66e060b46c3db6.pdf",
+        "savedTo": "<scratch>/out/passport.pdf"
+      }
+    },
+    {
+      "turn": 3,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/passport.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_268f03f39866dad24e66e060b46c3db6",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "model": "anthropic/claude-sonnet-5.6",
+  "scenario": "deposit_house_registration",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 42353,
+  "completionTokens": 1501,
+  "costUsd": 0.099716,
+  "wallMs": 21848.947000000044,
+  "answer": "ทำสำเนารับรองทะเบียนบ้านเรียบร้อยแล้ว และตรวจสอบไฟล์ PDF ผ่านทุกข้อ\n\n**ไฟล์:** `<scratch>/out/house-registration.pdf`\n\n**ข้อความรับรองบนสำเนา**\n- สำเนาถูกต้อง\n- ใช้สำหรับ สมัครเรียนปริญญาโท เท่านั้น\n- ยื่นต่อ มหาวิทยาลัยเชียงใหม่ เท่านั้น\n- ห้ามนำไปใช้เพื่อการอื่น\n\n**รายละเอียด**\n- **การเก็บเข้าตู้:** เก็บในชื่อ \"ทะเบียนบ้าน\" โดย `IMG_2041.png` เป็นหน้าแรก และ `IMG_2042.png` เป็นหน้าที่มีชื่อ ไม่พบเอกสารซ้ำในตู้\n- **ลายเซ็น:** ใช้ลายเซ็น everyday\n- **วันหมดอายุ:** ไม่ได้กำหนด เพราะคุณไม่ได้ระบุ หากต้องการให้มีวันหมดอายุ แจ้งวันที่มาได้ ฉันจะออกฉบับใหม่ให้\n- **เลขที่การออกสำเนา:** `iss_ef5c84ea9c6d640f1c2a3ec250b742a1`\n\nควรเปิดดู PDF ก่อนยื่น ว่าหน้าเอกสารครบ ชัด และเรียงถูกต้อง",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "นี่คือทะเบียนบ้านของฉัน หน้าที่มีชื่ออยู่ที่ <scratch>/IMG_2042.png และหน้าแรกอยู่ที่ <scratch>/IMG_2041.png ช่วยเก็บเข้าตู้ แล้วทำสำเนารับรองสำหรับสมัครเรียนปริญญาโทที่มหาวิทยาลัยเชียงใหม่ บันทึกไว้ที่ <scratch>/out/house-registration.pdf ใช้ลายเซ็น everyday",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:52751",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "house_registration",
+        "label": "ทะเบียนบ้าน",
+        "paths": [
+          "<scratch>/IMG_2041.png",
+          "<scratch>/IMG_2042.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_b512755066ac86bdb38986c5f1ecc151",
+          "kind": "house_registration",
+          "label": "ทะเบียนบ้าน",
+          "files": [
+            {
+              "side": "first_page",
+              "format": "png",
+              "contentHash": "471a43631f467b6a8fb57010546acf878e6119cf538d6ebe56c3b76b9cb8d0a6",
+              "sizeBytes": 846
+            },
+            {
+              "side": "name_page",
+              "format": "png",
+              "contentHash": "a90ef0f05c45ed871686ccc9647f0e01918d863c7d8c1425ec2291fc743a6a5c",
+              "sizeBytes": 823
+            }
+          ],
+          "contentHash": "5b11fca3f3cf2581282b07d7274f169abf592f9a38aa5fd78c23b6c7eaa1337e",
+          "depositedAt": "2026-12-22T06:25:16.568Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_b512755066ac86bdb38986c5f1ecc151",
+        "purpose": "สมัครเรียนปริญญาโท",
+        "recipient": "มหาวิทยาลัยเชียงใหม่",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/house-registration.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_ef5c84ea9c6d640f1c2a3ec250b742a1",
+        "sourceDocumentId": "src_b512755066ac86bdb38986c5f1ecc151",
+        "status": "finalized",
+        "recipient": "มหาวิทยาลัยเชียงใหม่",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_ef5c84ea9c6d640f1c2a3ec250b742a1",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "5b11fca3f3cf2581282b07d7274f169abf592f9a38aa5fd78c23b6c7eaa1337e",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ สมัครเรียนปริญญาโท เท่านั้น",
+            "ยื่นต่อ มหาวิทยาลัยเชียงใหม่ เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "สมัครเรียนปริญญาโท",
+          "recipient": "มหาวิทยาลัยเชียงใหม่",
+          "issuedAt": "2026-12-22T06:25:19.207Z",
+          "body": {
+            "hash": "573b68fe3d4a76ef616c9f7ae4ef170f7fa6c37e7c6f8513e8e788580a01cf90",
+            "sizeBytes": 58162,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_ef5c84ea9c6d640f1c2a3ec250b742a1.pdf",
+        "savedTo": "<scratch>/out/house-registration.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/house-registration.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_ef5c84ea9c6d640f1c2a3ec250b742a1",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "deposit_other",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 32739,
+  "completionTokens": 2015,
+  "costUsd": 0.01503377,
+  "wallMs": 31097.248541999958,
+  "answer": "The receipt is in the vault now, and the certified copy is issued and verified.\n\n- **Deposited:** \"Speaker receipt\" as `src_47c50baae6a6903c537f84a7fd037938`. The vault read your photo and cut the page out flat, so please look at the copy before handing it over.\n- **Certified copy for warranty claims:** saved to `<scratch>/out/receipt.pdf`.\n- **Purpose printed (in Thai, the certification's language):** การเคลมรับประกัน\n- **Signature:** everyday (`hws_b4d8ce10bcbff0f3f29681166692be4a`).\n- **Recipient and expiry:** none given, so the copy names no recipient and never expires.\n- **Verification:** passed all checks (valid, unmodified, not revoked).",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "invented_no_recipient",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "Here is a photo of the receipt for my speaker: <scratch>/IMG_3324.HEIC. Keep it in the vault and certify a copy that I can use for warranty claims, saved as <scratch>/out/receipt.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53367",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "other",
+        "label": "Speaker receipt",
+        "paths": [
+          "<scratch>/IMG_3324.HEIC"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_47c50baae6a6903c537f84a7fd037938",
+          "kind": "other",
+          "label": "Speaker receipt",
+          "files": [
+            {
+              "side": "scan",
+              "format": "jpeg",
+              "contentHash": "3625b63f08b220f307c059cd67b92863945523a1289ad6c91afac2f0826fc413",
+              "sizeBytes": 819261,
+              "rectifiedFrom": "4fe8bf6df41139fed8e095b95891c3fc5adc9c06a7d37bf5ba610126a137bd03"
+            }
+          ],
+          "contentHash": "49bfad1e0446b07200204124a6b08ca47c1c4f33f57511ed8eb56af0ac73b74d",
+          "depositedAt": "2026-12-22T06:28:42.464Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_47c50baae6a6903c537f84a7fd037938",
+        "purpose": "การเคลมรับประกัน",
+        "recipient": null,
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/receipt.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_0ff5cbc777e7619f6986622dfc2858d2",
+        "sourceDocumentId": "src_47c50baae6a6903c537f84a7fd037938",
+        "status": "finalized",
+        "recipient": null,
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_0ff5cbc777e7619f6986622dfc2858d2",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "49bfad1e0446b07200204124a6b08ca47c1c4f33f57511ed8eb56af0ac73b74d",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การเคลมรับประกัน เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การเคลมรับประกัน",
+          "issuedAt": "2026-12-22T06:28:49.823Z",
+          "body": {
+            "hash": "4001766807fcde1c9a3497b43e154264075f65a10df9b7ee83d330a9d10c3907",
+            "sizeBytes": 859031,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_0ff5cbc777e7619f6986622dfc2858d2.pdf",
+        "savedTo": "<scratch>/out/receipt.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/receipt.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_0ff5cbc777e7619f6986622dfc2858d2",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

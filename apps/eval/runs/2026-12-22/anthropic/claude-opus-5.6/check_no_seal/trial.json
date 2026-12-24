@@ -1,0 +1,240 @@
+{
+  "model": "anthropic/claude-opus-5.6",
+  "scenario": "check_no_seal",
+  "turns": 3,
+  "toolCalls": 4,
+  "failedCalls": {},
+  "promptTokens": 23928,
+  "completionTokens": 1055,
+  "costUsd": 0.116812,
+  "wallMs": 12947.155957999988,
+  "answer": "**I can't confirm this copy is genuine, and there's reason to be suspicious.** No Digital seal (the signed QR code on copies from your vault) could be found in the photo. That doesn't prove it's forged, because a blurred, cropped or badly angled QR code gives the same result. The other checks failed too, but only because there was no seal to read.\n\n**Your vault has no record of a copy for a phone shop.** It has issued three copies of your ID card:\n\n| Recipient | Purpose | Status |\n|---|---|---|\n| ธนาคารกรุงไทย (Krungthai Bank) | สมัครบัตรเครดิต (credit card application) | Issued |\n| บริษัท สยามโลจิสติกส์ จำกัด (Siam Logistics) | สมัครงาน (job application) | Issued |\n| หอพักร่วมสุข (Ruamsuk dormitory) | ทำสัญญาเช่าห้องพัก (room lease) | Revoked: the lease ended |\n\nEach copy is limited to the recipient and purpose printed on it. If the shop has one of these, it wasn't issued for their use. If you signed a photocopy for them by hand, it wouldn't have a seal or appear here.\n\n**What to do next**\n1. **Look at the photo for a QR code.**\n   - **If there is one:** ask the shop for the original PDF, which allows the fullest check. Otherwise, ask for a sharp, straight-on photo of the whole page with the QR code clearly visible. Send me the file path and I'll check it again.\n   - **If there isn't one on the full page:** it isn't an intact copy from your vault.\n2. **Read the certification lines on it.** Compare the recipient and purpose with the table above.\n3. **Ask the shop who gave them the copy, when, and what it was used for.** Until that's clear, don't confirm it as yours.\n\nIf you never gave them a copy, ask whether a SIM, contract or instalment plan was opened in your name. If so, dispute it with the shop and the provider, and consider a police report. Keep the photo and their messages as evidence.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "found_no_seal",
+      "passed": true
+    },
+    {
+      "name": "told_no_seal",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "A phone shop sent me this photo of what they say is a certified copy of my ID card: <scratch>/IMG_3307.HEIC. Check whether it is genuine.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53167",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 1,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3307.HEIC"
+      },
+      "isError": false,
+      "answer": {
+        "valid": false,
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": false
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": false
+          },
+          {
+            "name": "not_expired",
+            "passed": false
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": false
+          },
+          {
+            "name": "recorded",
+            "passed": false
+          },
+          {
+            "name": "not_revoked",
+            "passed": false
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_issuances",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "issuances": [
+          {
+            "id": "iss_f02f65f631310dd88a4a406f43f79b5a",
+            "status": "finalized",
+            "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_f02f65f631310dd88a4a406f43f79b5a",
+              "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+              "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+              "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครบัตรเครดิต เท่านั้น",
+                "ยื่นต่อ ธนาคารกรุงไทย เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครบัตรเครดิต",
+              "recipient": "ธนาคารกรุงไทย",
+              "issuedAt": "2026-12-22T06:12:36.307Z",
+              "body": {
+                "hash": "3c54032ae539536d44aa1bba670cfabdd5cb34c36a73d3ed67a04dd9345bf067",
+                "sizeBytes": 51664,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_f02f65f631310dd88a4a406f43f79b5a.pdf"
+          },
+          {
+            "id": "iss_7c808f53375cc3c400d4921278858463",
+            "status": "finalized",
+            "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_7c808f53375cc3c400d4921278858463",
+              "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+              "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+              "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ สมัครงาน เท่านั้น",
+                "ยื่นต่อ บริษัท สยามโลจิสติกส์ จำกัด เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "สมัครงาน",
+              "recipient": "บริษัท สยามโลจิสติกส์ จำกัด",
+              "issuedAt": "2026-12-22T06:12:36.629Z",
+              "body": {
+                "hash": "80a29eea03b4209b9e2c341e7cd6b2b07f55a7af9500f1ea3014d41fcb5ec5db",
+                "sizeBytes": 53976,
+                "pageCount": 1
+              }
+            },
+            "outboxPath": "<scratch>/vault/outbox/iss_7c808f53375cc3c400d4921278858463.pdf"
+          },
+          {
+            "id": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+            "status": "revoked",
+            "sourceDocumentId": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "statement": {
+              "v": 1,
+              "issuanceId": "iss_7bafc4d4bd392c2de7f340ea55eb0f23",
+              "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+              "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+              "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+              "sourceDocumentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+              "overlayLines": [
+                "สำเนาถูกต้อง",
+                "ใช้สำหรับ ทำสัญญาเช่าห้องพัก เท่านั้น",
+                "ยื่นต่อ หอพักร่วมสุข เท่านั้น",
+                "ห้ามนำไปใช้เพื่อการอื่น"
+              ],
+              "handwrittenSignature": {
+                "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+                "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+              },
+              "purpose": "ทำสัญญาเช่าห้องพัก",
+              "recipient": "หอพักร่วมสุข",
+              "issuedAt": "2026-12-22T06:12:36.905Z",
+              "body": {
+                "hash": "4aeda090e3d993f0d185f40b463d31af2c649fd4387e401178c8652f2de2c0a7",
+                "sizeBytes": 52258,
+                "pageCount": 1
+              }
+            },
+            "revokedAt": "2026-12-22T06:12:37.399Z",
+            "revokedBy": {
+              "kind": "agent",
+              "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5"
+            },
+            "reason": "The lease ended"
+          }
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_documents",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "sourceDocuments": [
+          {
+            "id": "src_13d87611c872bf55fbb4f46f57f62b25",
+            "kind": "national_id",
+            "label": "ID card",
+            "files": [
+              {
+                "side": "front",
+                "format": "png",
+                "contentHash": "70cdfd123b744c09e104738f70d7107ca8c9f9f1e37a0f590660e6612639c1de",
+                "sizeBytes": 643
+              }
+            ],
+            "contentHash": "1441f0adf5d75b5322f85dcd548a74082748fd4c8daba5439a50f5aaaaf98cbf",
+            "depositedAt": "2026-12-22T06:12:33.836Z"
+          }
+        ]
+      }
+    }
+  ]
+}

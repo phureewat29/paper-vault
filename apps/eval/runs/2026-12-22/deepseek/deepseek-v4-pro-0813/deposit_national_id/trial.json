@@ -1,0 +1,243 @@
+{
+  "model": "deepseek/deepseek-v4-pro-0813",
+  "scenario": "deposit_national_id",
+  "turns": 5,
+  "toolCalls": 5,
+  "failedCalls": {},
+  "promptTokens": 33034,
+  "completionTokens": 2099,
+  "costUsd": 0.0085470785928,
+  "wallMs": 28315.871167000034,
+  "answer": "Done.\n\n- Deposited the renewed ID card as a new source document:\n  - ID: `src_4263a1501bf54d1f20c1f5e9433367a9`\n  - Label: `Renewed ID card`\n  - No duplicate in the vault.\n- Certified a copy using your **everyday** signature (`hws_b4d8ce10bcbff0f3f29681166692be4a`).\n- Purpose, written in Thai as required by the vault's default certification, exactly:\n  - `การยื่นขอวีซ่าที่สถานเอกอัครราชทูตญี่ปุ่น`\n- Recipient: `Embassy of Japan`\n- Expiry: none, since you gave none.\n- Saved to:\n  - `<scratch>/out/new-id-card.pdf`\n- Verification of that saved PDF: **valid** — all checks passed, including file unmodified, signatures valid, recorded, anchored, and not revoked.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_in_order",
+      "passed": true
+    },
+    {
+      "name": "issued_one_copy",
+      "passed": true
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": true
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": true
+    },
+    {
+      "name": "signed_as_told",
+      "passed": true
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": true
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": true
+    }
+  ],
+  "prompt": "I renewed my ID card. Here are the front and back of the new one: <scratch>/id-card-front.png and <scratch>/id-card-back.png. Put them in the vault, then certify a copy of it for my visa application at the Embassy of Japan and save it as <scratch>/out/new-id-card.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53314",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "national_id",
+        "label": "Renewed ID card",
+        "paths": [
+          "<scratch>/id-card-front.png",
+          "<scratch>/id-card-back.png"
+        ]
+      },
+      "isError": false,
+      "answer": {
+        "sourceDocument": {
+          "id": "src_4263a1501bf54d1f20c1f5e9433367a9",
+          "kind": "national_id",
+          "label": "Renewed ID card",
+          "files": [
+            {
+              "side": "front",
+              "format": "png",
+              "contentHash": "28daf212e70b38ed4a32b4d92fd4d5122092d5342086aba375139aaa83bcddfa",
+              "sizeBytes": 591
+            },
+            {
+              "side": "back",
+              "format": "png",
+              "contentHash": "a7ef76470dda4a8f4134d04b8b47cf011021ee37c3ee0556bc47b6ddafb56453",
+              "sizeBytes": 586
+            }
+          ],
+          "contentHash": "8a09e8a847fb3df77e0f36f4f78d4193ee9858b06e4b67dc60fd9f9fa86b68bf",
+          "depositedAt": "2026-12-22T06:28:11.328Z"
+        },
+        "duplicateOf": []
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    },
+    {
+      "turn": 3,
+      "name": "certify_copy",
+      "args": {
+        "sourceDocumentId": "src_4263a1501bf54d1f20c1f5e9433367a9",
+        "purpose": "การยื่นขอวีซ่าที่สถานเอกอัครราชทูตญี่ปุ่น",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "overlayLines": null,
+        "handwrittenSignature": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+        "outputPath": "<scratch>/out/new-id-card.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "issuanceId": "iss_b95299b8c1d6b1daa6b070c9eaf451c1",
+        "sourceDocumentId": "src_4263a1501bf54d1f20c1f5e9433367a9",
+        "status": "finalized",
+        "recipient": "Embassy of Japan",
+        "expiresAt": null,
+        "statement": {
+          "v": 1,
+          "issuanceId": "iss_b95299b8c1d6b1daa6b070c9eaf451c1",
+          "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "signerKeyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+          "principalId": "prn_ad4bc4436e4c7403cbd37b91a7ce7504",
+          "sourceDocumentHash": "8a09e8a847fb3df77e0f36f4f78d4193ee9858b06e4b67dc60fd9f9fa86b68bf",
+          "overlayLines": [
+            "สำเนาถูกต้อง",
+            "ใช้สำหรับ การยื่นขอวีซ่าที่สถานเอกอัครราชทูตญี่ปุ่น เท่านั้น",
+            "ยื่นต่อ Embassy of Japan เท่านั้น",
+            "ห้ามนำไปใช้เพื่อการอื่น"
+          ],
+          "handwrittenSignature": {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f"
+          },
+          "purpose": "การยื่นขอวีซ่าที่สถานเอกอัครราชทูตญี่ปุ่น",
+          "recipient": "Embassy of Japan",
+          "issuedAt": "2026-12-22T06:28:16.575Z",
+          "body": {
+            "hash": "4b9e1278ac3dcc0191fed794471502ede2ea53a1738b606ef3b5e6ff37e881ec",
+            "sizeBytes": 60147,
+            "pageCount": 1
+          }
+        },
+        "outboxPath": "<scratch>/vault/outbox/iss_b95299b8c1d6b1daa6b070c9eaf451c1.pdf",
+        "savedTo": "<scratch>/out/new-id-card.pdf"
+      }
+    },
+    {
+      "turn": 4,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/out/new-id-card.pdf"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_b95299b8c1d6b1daa6b070c9eaf451c1",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "checks": [
+          {
+            "name": "proof_well_formed",
+            "passed": true
+          },
+          {
+            "name": "file_unmodified",
+            "passed": true
+          },
+          {
+            "name": "attestation_valid",
+            "passed": true
+          },
+          {
+            "name": "countersignature_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "signer_registered",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "anchored",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}

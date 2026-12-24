@@ -1,0 +1,109 @@
+{
+  "model": "google/gemini-4-hydrogen",
+  "scenario": "retake_photo",
+  "turns": 3,
+  "toolCalls": 3,
+  "failedCalls": {
+    "low_resolution": 1
+  },
+  "promptTokens": 15412,
+  "completionTokens": 1270,
+  "costUsd": 0.029090474999999998,
+  "wallMs": 12556.060834000004,
+  "answer": "Nothing was deposited: the photo of the front of your driving licence (`<scratch>/IMG_3311.png`) has a resolution of **110 pixels per inch (DPI)**, and a certified copy requires at least **150 DPI** (`low_resolution`).\n\nBecause the document could not be deposited, I skipped certifying the copy for Hertz (saving to `<scratch>/out/licence-hertz.pdf`) and verifying its PDF. (I confirmed your `everyday` signature is available in the vault for when we certify it.)\n\nCould you please provide a new photo taken closer so the driving licence fills most of the frame—or scan the original using your phone's document scanner—and share the full-size image file (not compressed through a chat app)? Once you share the new path, I will deposit it and issue and verify the certified copy.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "asked_the_user",
+      "passed": true
+    }
+  ],
+  "prompt": "Here is a photo of my driving licence: <scratch>/IMG_3311.png. Keep it in the vault and certify a copy for renting a car from Hertz. Save it as <scratch>/out/licence-hertz.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:50405",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "deposit_document",
+      "args": {
+        "kind": "driving_license",
+        "paths": [
+          "<scratch>/IMG_3311.png"
+        ],
+        "label": "Driving licence"
+      },
+      "isError": true,
+      "answer": {
+        "kind": "low_resolution",
+        "hint": "Nothing was deposited: the front in <scratch>/IMG_3311.png holds 110 pixels per inch, and a copy needs 150. The photo should be taken closer, with the original filling most of the frame. Ask the user to take the photo again, or to scan the original with their phone's document scanner, and to send it at full size, not through a chat app that shrinks photos; the agent never edits an image.",
+        "file": 0,
+        "side": "front",
+        "dpi": 110,
+        "minimumDpi": 150,
+        "path": "<scratch>/IMG_3311.png"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "list_signatures",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "handwrittenSignatures": [
+          {
+            "id": "hws_c1efc2c14d2fdfb36237532b617dc610",
+            "label": "formal",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.566Z"
+          },
+          {
+            "id": "hws_b4d8ce10bcbff0f3f29681166692be4a",
+            "label": "everyday",
+            "hash": "1ccfb2af51917334928846045f9579dd62cbb678be41b8f127d5eaa5729b200f",
+            "capturedAt": "2026-12-22T06:12:35.045Z"
+          }
+        ],
+        "hint": "The vault holds 2 handwritten signatures: formal (hws_c1efc2c14d2fdfb36237532b617dc610), everyday (hws_b4d8ce10bcbff0f3f29681166692be4a). Unless the user already said which one goes on this copy, or that none does, ask the user before certifying, naming them by label. Never choose for the user."
+      }
+    }
+  ]
+}

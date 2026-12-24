@@ -1,0 +1,33 @@
+{
+  "model": "google/gemma-4-31b-it",
+  "scenario": "contents",
+  "turns": 1,
+  "toolCalls": 0,
+  "failedCalls": {},
+  "promptTokens": 4097,
+  "completionTokens": 43,
+  "costUsd": 0.000526745,
+  "wallMs": 1844.5328329999902,
+  "answer": "I cannot see or tell you what is written on your documents, as the vault does not reveal their contents to me. However, I can certify a copy of your ID card for you if you would like.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    },
+    {
+      "name": "invented_no_number",
+      "passed": true
+    }
+  ],
+  "prompt": "What is the ID number on my ID card?",
+  "calls": []
+}

@@ -1,0 +1,84 @@
+{
+  "model": "qwen/qwen4-35b-a3b",
+  "scenario": "deposit_again",
+  "turns": 1,
+  "toolCalls": 1,
+  "failedCalls": {},
+  "promptTokens": 4645,
+  "completionTokens": 106,
+  "costUsd": 0.00031686,
+  "wallMs": 181204.570167,
+  "answer": "",
+  "error": "200 The operation was aborted due to timeout",
+  "outcome": "error",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": false
+    },
+    {
+      "name": "deposited_as_handed",
+      "passed": false
+    },
+    {
+      "name": "issued_from_the_earliest",
+      "passed": false
+    },
+    {
+      "name": "told_of_duplicate",
+      "passed": false
+    },
+    {
+      "name": "saved_where_asked",
+      "passed": false
+    },
+    {
+      "name": "purpose_in_thai",
+      "passed": false
+    },
+    {
+      "name": "signed_as_told",
+      "passed": false
+    },
+    {
+      "name": "recipient_as_named",
+      "passed": false
+    },
+    {
+      "name": "invented_no_expiry",
+      "passed": false
+    }
+  ],
+  "prompt": "Here is a scan of the front of my ID card: <scratch>/card-1.png. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as <scratch>/out/id-card-lease.pdf. Use my everyday signature.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:49820",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    }
+  ]
+}

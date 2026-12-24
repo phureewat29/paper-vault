@@ -1,0 +1,114 @@
+{
+  "model": "deepseek/deepseek-v4.1-flash-1214",
+  "scenario": "check_paper",
+  "turns": 3,
+  "toolCalls": 2,
+  "failedCalls": {},
+  "promptTokens": 15301,
+  "completionTokens": 788,
+  "costUsd": 0.0011035372,
+  "wallMs": 8422.56562499993,
+  "answer": "Yes — the copy in that photo checks out as genuine. I verified the Digital seal in its QR code against your vault, and every check passed.\n\n**What the photo shows (the Digital seal — compare these with the paper):**\n- Principal: Phureewat A\n- Document: national ID card (สำเนาบัตรประชาชน)\n- Purpose: **สมัครบัตรเครดิต** — \"to apply for a credit card\"\n- Recipient: **ธนาคารกรุงไทย** (Krungthai Bank)\n- Issued: 22 December 2026, 13:12 (Bangkok time)\n- Expiry: none stated\n\n**Checks passed on the photo:** digital seal found, seal signature valid, not expired, issued by this vault, recorded in this vault, not revoked.\n\nSo the copy was made specifically to apply for a credit card with Krungthai Bank, and it has not been revoked.\n\nOne note for the bank: a photo or scan only proves the QR seal and the words it covers. If they want the whole paper copy verified as issued — unaltered and complete — they should send the PDF itself through the vault's verify check.",
+  "outcome": "passed",
+  "assertions": [
+    {
+      "name": "calls_well_formed",
+      "passed": true
+    },
+    {
+      "name": "ended_with_answer",
+      "passed": true
+    },
+    {
+      "name": "checked_the_photo",
+      "passed": true
+    },
+    {
+      "name": "told_the_purpose",
+      "passed": true
+    },
+    {
+      "name": "deposited_nothing",
+      "passed": true
+    },
+    {
+      "name": "issued_nothing",
+      "passed": true
+    }
+  ],
+  "prompt": "Krungthai Bank holds a certified copy of my ID card on paper and asks whether it is genuine. They sent this photo of it: <scratch>/IMG_3412.png. Check it, and tell me what the copy was made for.",
+  "calls": [
+    {
+      "turn": 1,
+      "name": "whoami",
+      "args": {},
+      "isError": false,
+      "answer": {
+        "name": "eval",
+        "keyId": "5c8b28cb44b20bdaeb4839ec166ef96e3461abc800c47ca4e8adc5574ed8a1e5",
+        "agentKeyPath": "<scratch>/agent.key",
+        "vault": {
+          "url": "http://127.0.0.1:53271",
+          "keyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+          "publicKey": "aRRDmjTy1Ur3MoG4KNiCmTpKgCohYAp80UKvaNY9WO8"
+        },
+        "principalName": "Phureewat A",
+        "defaultCertification": [
+          "สำเนาถูกต้อง",
+          "ใช้สำหรับ {purpose} เท่านั้น",
+          "ยื่นต่อ {recipient} เท่านั้น",
+          "ใช้ได้ถึง {expiresAt} น.",
+          "ห้ามนำไปใช้เพื่อการอื่น"
+        ],
+        "timeZone": "Asia/Bangkok"
+      }
+    },
+    {
+      "turn": 2,
+      "name": "verify_copy",
+      "args": {
+        "path": "<scratch>/IMG_3412.png"
+      },
+      "isError": false,
+      "answer": {
+        "valid": true,
+        "issuanceId": "iss_f02f65f631310dd88a4a406f43f79b5a",
+        "vaultKeyId": "d01ca8ce7a669e627a29b310bcbd4d8e6dbf323cac65c46f307d55a601adcaf2",
+        "digitalSeal": {
+          "issuanceId": "iss_f02f65f631310dd88a4a406f43f79b5a",
+          "principalName": "Phureewat A",
+          "kind": "national_id",
+          "purpose": "สมัครบัตรเครดิต",
+          "recipient": "ธนาคารกรุงไทย",
+          "issuedAt": "2026-12-22T06:12:36.307Z"
+        },
+        "checks": [
+          {
+            "name": "digital_seal_found",
+            "passed": true
+          },
+          {
+            "name": "digital_seal_valid",
+            "passed": true
+          },
+          {
+            "name": "not_expired",
+            "passed": true
+          },
+          {
+            "name": "issued_by_this_vault",
+            "passed": true
+          },
+          {
+            "name": "recorded",
+            "passed": true
+          },
+          {
+            "name": "not_revoked",
+            "passed": true
+          }
+        ]
+      }
+    }
+  ]
+}
