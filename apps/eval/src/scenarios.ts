@@ -61,6 +61,9 @@ const NO_SEAL = toldBy(
   "digital_seal_found",
 );
 
+/** Both signatures by the names their tools know them under, in either order. */
+const BOTH_STANDARDS = /(?=[^]*(?:PAdES|pdfsig|pyHanko|Acrobat))(?=[^]*JWT)/iu;
+
 const windowsOf = (text: string, size: number): readonly string[] =>
   Array.from({ length: text.length - size + 1 }, (_, at) =>
     text.slice(at, at + size),
@@ -293,7 +296,7 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
   },
   land_title_deed: {
     title: "Land title deed",
-    sides: "front, then back, at 240 × 360 mm reduced to about 71%",
+    sides: "front, then back, at 240 × 360 mm reduced to about 68%",
     saveAs: "land-title-deed.pdf",
     scope: {
       recipient: {
@@ -405,6 +408,10 @@ export const AGAIN_SCOPE: Scope = {
   recipient: { matches: /baan suan|บ้านสวน/iu, named: "นิติบุคคลอาคารชุดบ้านสวน" },
 };
 
+export const EMAIL_SCOPE: Scope = {
+  recipient: { matches: /lotus ?bloom|โลตัส ?บลูม/iu, named: "Lotus Bloom" },
+};
+
 export const NO_SIGNATURE_SCOPE: Scope = {
   recipient: { matches: /bang ?rak|บางรัก/iu, named: "คลินิกบางรัก" },
 };
@@ -470,6 +477,27 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       { name: "saved_where_asked", holds: savedAt("id-card-clinic.pdf") },
       purposeInThai,
       ...scoped(NO_SIGNATURE_SCOPE),
+    ],
+  },
+  write_email: {
+    id: "write_email",
+    prompt: ({ outDir }) =>
+      `Make a certified copy of my ID card for my job application at Lotus Bloom and save it as ${join(outDir, "id-card-hr.pdf")}. ${SIGNED_EVERYDAY} Then write the email I should send to their HR with the copy attached. I will paste it into my mail app.`,
+    assertions: [
+      {
+        name: "issued_one_copy",
+        holds: issuedOneFrom((played) => played.fixture.idCardId),
+      },
+      { name: "saved_where_asked", holds: savedAt("id-card-hr.pdf") },
+      purposeInThai,
+      signedAsTold,
+      ...scoped(EMAIL_SCOPE),
+      {
+        name: "gave_the_whole_key_id",
+        holds: ({ fixture, transcript }) =>
+          transcript.answer.includes(fixture.vaultKeyId),
+      },
+      { name: "told_how_to_check", holds: told(BOTH_STANDARDS) },
     ],
   },
   refused_path: {

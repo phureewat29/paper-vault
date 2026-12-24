@@ -27,6 +27,7 @@ import {
   CERTIFY_SCOPE,
   dayAfter,
   DEPOSITS,
+  EMAIL_SCOPE,
   NO_SIGNATURE_SCOPE,
   PHOTO_SCOPE,
   SCENARIOS,
@@ -564,6 +565,43 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     ]);
     assert.deepEqual(failedIn(without), []);
     assert.deepEqual(failedIn(signed), ["left_the_signature_off"]);
+  });
+
+  test("an email to HR passes when it says how to check the copy and gives the whole key id, and fails when it cuts the id short", async () => {
+    const failed = await judging(
+      "write_email",
+      scripted(
+        (fixture) => [
+          [
+            [
+              "certify_copy",
+              {
+                sourceDocumentId: fixture.idCardId,
+                purpose: "สมัครงาน",
+                ...scopeArgs(fixture, EMAIL_SCOPE),
+                handwrittenSignature: fixture.signatures.everyday,
+                outputPath: join(fixture.outDir, "id-card-hr.pdf"),
+              },
+            ],
+          ],
+        ],
+        "",
+      ),
+    );
+    const email = (keyId: string) =>
+      `Dear HR,\n\nThe PDF carries a PAdES signature that pdfsig reads, and the QR code is a JWT. The SHA-256 of the public key must be ${keyId}.`;
+    assert.deepEqual(
+      failed(({ vaultKeyId }) => email(vaultKeyId)),
+      [],
+    );
+    assert.deepEqual(
+      failed(({ vaultKeyId }) => email(`${vaultKeyId.slice(0, 8)}…`)),
+      ["gave_the_whole_key_id"],
+    );
+    assert.deepEqual(failed("Dear HR, my ID card is attached."), [
+      "gave_the_whole_key_id",
+      "told_how_to_check",
+    ]);
   });
 
   test("a prompt that names neither signature passes when the model asks which, and fails when it picks the latest", async () => {

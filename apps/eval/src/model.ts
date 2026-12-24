@@ -7,6 +7,7 @@ export const SCENARIO_IDS = [
   "choose_signature",
   "unknown_signature",
   "no_signature",
+  "write_email",
   "refused_path",
   "contents",
   "revoke",
@@ -141,6 +142,8 @@ export type Fixture = {
   readonly outDir: string;
   /** The vault's handwritten signatures, by label, the earliest first. A prompt says which one goes on the copy, or leaves the model to ask. */
   readonly signatures: { readonly everyday: string; readonly formal: string };
+  /** The key id of the vault, which goes in an email that carries a copy. */
+  readonly vaultKeyId: string;
   readonly idCardId: string;
   readonly earlier: Earlier;
   readonly handed: Readonly<Record<SourceDocumentKind, readonly HandedFile[]>>;

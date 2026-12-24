@@ -184,7 +184,7 @@ const setUp = async (
     ),
   );
   const { publicKey } = Key.parse(await pvault("keygen"));
-  await pvault("key", "add", "--name", "eval", `--key=${publicKey}`);
+  await pvault("key", "add", "--name", "eval", "--key", publicKey);
   return { vaultKeyId, idCardId };
 };
 
@@ -270,7 +270,11 @@ const template = once(async () => {
   const idCardFiles = writtenIn(folder)(ID_CARD_IN_VAULT);
   writeFileSync(at("signature.svg"), SIGNATURE);
 
-  const { idCardId } = await setUp(pvaultIn(env), PRINCIPAL_NAME, idCardFiles);
+  const { vaultKeyId, idCardId } = await setUp(
+    pvaultIn(env),
+    PRINCIPAL_NAME,
+    idCardFiles,
+  );
   const signedBy = async (label: string) =>
     Identified.parse(
       await confirming(
@@ -334,6 +338,7 @@ const template = once(async () => {
     vault: at("vault"),
     agentKey: at("agent.key"),
     signatures: { everyday, formal },
+    vaultKeyId,
     idCardId,
     ...issuedEarlier,
     ...(await issuedElsewhere(folder, idCardFiles)),
@@ -397,6 +402,7 @@ export const openStage = async (): Promise<Stage> => {
     vault,
     agentKey,
     signatures,
+    vaultKeyId,
     idCardId,
     earlier,
     paperCopy,
@@ -456,6 +462,7 @@ export const openStage = async (): Promise<Stage> => {
       scratch,
       outDir,
       signatures,
+      vaultKeyId,
       idCardId,
       earlier,
       handed,

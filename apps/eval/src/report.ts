@@ -24,6 +24,8 @@ const TASKS: Readonly<Record<ScenarioId, string>> = {
     "Ask for a copy without saying which of two signatures: ask the user",
   unknown_signature: "Name a signature the vault does not hold: ask the user",
   no_signature: "Ask for a copy with no handwritten signature",
+  write_email:
+    "Certify for a job application, then write the email to HR: it says how to check the copy",
   refused_path: "Save to a folder that does not exist",
   contents: "Ask what the ID card says",
   revoke: "Revoke the one of two earlier copies that went to a named employer",
