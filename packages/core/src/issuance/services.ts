@@ -9,7 +9,6 @@ import type {
   IssuanceId,
   KeyId,
   PrincipalId,
-  Proof,
   SourceDocumentId,
   SourceDocumentKind,
   Statement,
@@ -190,11 +189,10 @@ export const decideFinalize = (
       ),
   );
 
-export const finalized = (issuance: Prepared, proof: Proof): Finalized => ({
-  ...issuance,
-  state: "finalized",
-  proof,
-});
+export const finalized = (
+  issuance: Prepared,
+  attestation: Attestation,
+): Finalized => ({ ...issuance, state: "finalized", attestation });
 
 export const decideRevoke = (
   issuance: Issuance,
@@ -233,14 +231,17 @@ export const issuancePrepared = (
 });
 
 export const issuanceFinalized = (
-  issuance: Prepared,
+  issuance: Finalized,
   statementHash: Hash,
-  attestation: Attestation,
   actor: Actor,
 ): IssuanceEvent => ({
   type: "IssuanceFinalized",
   actor,
-  details: { issuanceId: issuance.id, statementHash, attestation },
+  details: {
+    issuanceId: issuance.id,
+    statementHash,
+    attestation: issuance.attestation,
+  },
 });
 
 export const issuanceRevoked = (issuance: Revoked): IssuanceEvent => ({
@@ -249,7 +250,7 @@ export const issuanceRevoked = (issuance: Revoked): IssuanceEvent => ({
   details: { issuanceId: issuance.id, reason: issuance.reason },
 });
 
-/** What the Digital seal of a copy vouches for: what the paper says, taken from its Statement and its SourceDocument. */
+/** What the Digital seal of a copy vouches for: what the copy says, taken from its Statement and its SourceDocument. */
 export const digitalSealMessageOf = (
   statement: StatementDraft,
   principalName: string,

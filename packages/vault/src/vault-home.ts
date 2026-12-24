@@ -12,6 +12,8 @@ import {
   toBase64Url,
 } from "@paper-vault/crypto";
 import {
+  Instant,
+  instantOf,
   MAX_OVERLAY_LINES,
   PrincipalId,
   PrincipalName,
@@ -27,6 +29,8 @@ const OPTIONAL_SLOT = /\{recipient\}|\{expiresAt\}/u;
 const KeyFile = z.strictObject({
   masterKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   vaultPrivateKey: PrivateKey,
+  /** When the vault key was made, which its certificate says. */
+  vaultKeyCreatedAt: Instant,
 });
 export type KeyFile = z.infer<typeof KeyFile>;
 
@@ -81,6 +85,7 @@ const writeNewHome = (
   const keys: KeyFile = {
     masterKey: toBase64Url(generateMasterKey()),
     vaultPrivateKey: generateKeyPair().privateKey,
+    vaultKeyCreatedAt: instantOf(Date.now()),
   };
   const settings: Settings = {
     principal: { id: mintPrincipalId(), name },

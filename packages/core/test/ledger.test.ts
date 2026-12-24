@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { Hash, Instant, ZERO_HASH } from "@paper-vault/validators";
 
 import type { DomainEvent, Entry, HashEntry } from "../src/audit/model.ts";
-import { checkEntries, nextEntry, positionOf } from "../src/audit/services.ts";
+import { checkEntries, nextEntry } from "../src/audit/services.ts";
 import { err, ok } from "../src/result.ts";
 
 const hashEntry: HashEntry = (content) =>
@@ -24,7 +24,12 @@ const ledgerOf = (types: readonly string[]): readonly Entry[] =>
     const head = entries.at(-1);
     return [
       ...entries,
-      nextEntry(head && positionOf(head), event(type), at, hashEntry),
+      nextEntry(
+        head && { index: head.index, entryHash: head.hash },
+        event(type),
+        at,
+        hashEntry,
+      ),
     ];
   }, []);
 
@@ -41,7 +46,7 @@ test("checking a whole ledger gives its head", () => {
   const head = entries.at(-1);
   assert.deepEqual(
     checkEntries(entries, hashEntry),
-    ok(head && positionOf(head)),
+    ok(head && { index: head.index, entryHash: head.hash }),
   );
   assert.deepEqual(checkEntries([], hashEntry), ok(undefined));
 });

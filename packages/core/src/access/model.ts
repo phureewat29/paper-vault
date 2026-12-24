@@ -14,7 +14,7 @@ export type Revoked = Keyed & {
   readonly revokedAt: Instant;
 };
 
-/** One key an agent signs with. A registered one may use everything in the vault; a revoked one is remembered, so the copies it signed still verify. */
+/** One key an agent signs with. A registered one may use everything in the vault; a revoked one stays on record, because Statements and Entries name it. */
 export type AgentKey = Registered | Revoked;
 
 export type AgentKeyEvent = {

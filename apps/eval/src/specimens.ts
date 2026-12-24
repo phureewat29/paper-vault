@@ -312,32 +312,39 @@ type FooterQr = {
   readonly bottomMm: number;
 };
 
-/** Reads the Footer's QR code from its rectangles, one per run of dark modules, in the Footer's content stream. */
-const footerQrOf = (pdf: Uint8Array): FooterQr => {
+/** The content stream of the first form in `pdf` whose box matches, and the numbers the match holds. */
+const formIn = (pdf: Uint8Array, box: RegExp) => {
   const text = Buffer.from(pdf).toString("latin1");
-  const start =
-    text.indexOf("stream\n", text.search(/\/BBox \[ 0 0 595\.28 [\d.]+ \]/)) +
-    7;
-  const ops = inflateSync(
-    pdf.subarray(start, text.indexOf("\nendstream", start)),
-  ).toString("latin1");
-  const rects = [
-    ...ops.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re/g),
-  ].map((found) => found.slice(1, 5).map(Number));
-  const module = Math.min(...rects.map(([, , , height = 0]) => height));
-  const left = Math.min(...rects.map(([x = 0]) => x));
-  const bottom = Math.min(...rects.map(([, y = 0]) => y));
-  const top = Math.max(...rects.map(([, y = 0]) => y)) + module;
+  const found = box.exec(text);
+  const start = text.indexOf("stream\n", found?.index) + 7;
+  return {
+    numbers: found?.slice(1).map(Number) ?? [],
+    ops: inflateSync(
+      pdf.subarray(start, text.indexOf("\nendstream", start)),
+    ).toString("latin1"),
+  };
+};
+
+/** Reads the QR code from its form, one unit a module and one rectangle a run of dark ones, and its place from the Footer that shows it. */
+const footerQrOf = (pdf: Uint8Array): FooterQr => {
+  const code = formIn(pdf, /\/BBox \[ 0 0 (\d+) \1 \]/);
+  const footer = formIn(pdf, /\/BBox \[ 0 0 595\.28 [\d.]+ \]/);
+  const [size = 0] = code.numbers;
+  const [module = 0, left = 0, bottom = 0] =
+    /([\d.]+) 0 0 [\d.]+ ([\d.]+) ([\d.]+) cm/
+      .exec(footer.ops)
+      ?.slice(1)
+      .map(Number) ?? [];
   const dark = new Set(
-    rects.flatMap(([x = 0, y = 0, width = 0]) =>
-      Array.from(
-        { length: Math.round(width / module) },
-        (_, at) =>
-          `${String(Math.round((top - y) / module) - 1)},${String(Math.round((x - left) / module) + at)}`,
+    [...code.ops.matchAll(/(\d+) (\d+) (\d+) 1 re/g)]
+      .map((found) => found.slice(1, 4).map(Number))
+      .flatMap(([x = 0, y = 0, width = 0]) =>
+        Array.from(
+          { length: width },
+          (_, at) => `${String(size - 1 - y)},${String(x + at)}`,
+        ),
       ),
-    ),
   );
-  const size = Math.round((top - bottom) / module);
   return {
     modules: Array.from({ length: size }, (_, row) =>
       Array.from({ length: size }, (_, column) =>
@@ -350,7 +357,7 @@ const footerQrOf = (pdf: Uint8Array): FooterQr => {
   };
 };
 
-// As the Footer draws them: four lines of 4.5 pt text, 5.6 pt apart.
+// As the Footer draws them: five lines of 4.5 pt text, 5.6 pt apart.
 const LEADING_MM = 5.6 * MM_PER_PT;
 const CAP_MM = 0.73 * 4.5 * MM_PER_PT;
 const FOOT_MM = { width: 100, height: 40 };
@@ -358,7 +365,7 @@ const PX_PER_MM = 10;
 
 /**
  * The foot of a printed copy, 100 mm of the sheet's right side by its
- * bottom 40 mm: the QR code where the Footer drew it, and beside it four
+ * bottom 40 mm: the QR code where the Footer drew it, and beside it five
  * bars at the heights of the Footer's lines, the last baseline level with
  * the code's bottom.
  */
@@ -377,8 +384,8 @@ const footOfPage = ({
   };
   const behind = greyIn({
     ...size,
-    shapes: [30, 55, 35, 15].map((lengthMm, line): Shape => {
-      const baseline = bottom - (3 - line) * LEADING_MM;
+    shapes: [30, 55, 35, 15, 50].map((lengthMm, line): Shape => {
+      const baseline = bottom - (4 - line) * LEADING_MM;
       return [
         0.05,
         (baseline - CAP_MM) / FOOT_MM.height,

@@ -1,120 +1,136 @@
-import { bytesToHex, concatBytes, hexToBytes } from "@noble/hashes/utils.js";
+import { concatBytes } from "@noble/hashes/utils.js";
 import { attempt } from "es-toolkit";
+import { z } from "zod";
 
 import type {
   DigitalSealMessage,
   Instant,
   PrivateKey,
+  PublicKey,
 } from "@paper-vault/validators";
 import {
-  DigitalSeal,
   instantOf,
+  IssuanceId,
+  PrincipalName,
+  Purpose,
+  Recipient,
   SourceDocumentKind,
 } from "@paper-vault/validators";
 
+import { canonicalBytes } from "./canonical-json.ts";
 import { fromBase64Url, toBase64Url } from "./encoding.ts";
-import { publicKeyOf } from "./keys.ts";
-import { signDigitalSeal } from "./tagged.ts";
+import { pointOf, publicKeyAt, publicKeyOf, sign, verifies } from "./keys.ts";
 
-/**
- * A Digital seal as the bytes of a QR code. It carries everything a
- * Verifier needs, so anyone can check it without the vault:
- *
- *   0–1     `PV`
- *   2–33    the vault's public key
- *   34–49   the issuance id, the 16 bytes after `iss_`
- *   50–55   the issue time, in milliseconds since 1970, big-endian
- *   56–61   the expiry time the same way, or zeros for none
- *   62      the kind, by its place in SourceDocumentKind
- *   63–     the principal's name, the purpose and the recipient, each as
- *           its length in two bytes and its UTF-8, length 0 for no recipient
- *   last 64 the vault's signature over the message under `digital-seal`
- */
-const HEADER = Uint8Array.of(0x50, 0x56);
-const AT = { key: 2, id: 34, issuedAt: 50, expiresAt: 56, kind: 62 } as const;
-const TEXTS_AT = 63;
-const KINDS = SourceDocumentKind.options;
+const Coordinate = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 
-const timeBytes = (instant: Instant | undefined): Uint8Array => {
-  const bytes = new Uint8Array(8);
-  new DataView(bytes.buffer).setBigUint64(
-    0,
-    BigInt(instant === undefined ? 0 : Date.parse(instant)),
-  );
-  return bytes.subarray(2);
-};
+const Header = z.strictObject({
+  alg: z.literal("ES256"),
+  jwk: z.strictObject({
+    crv: z.literal("P-256"),
+    kty: z.literal("EC"),
+    x: Coordinate,
+    y: Coordinate,
+  }),
+});
 
-const textBytes = (text: string | undefined): Uint8Array => {
-  const utf8 = new TextEncoder().encode(text ?? "");
-  const length = new Uint8Array(2);
-  new DataView(length.buffer).setUint16(0, utf8.length);
-  return concatBytes(length, utf8);
-};
+/** The seal's words under the names JWT registers, where it has one (RFC 7519, and OpenID Connect's `name`). */
+const Claims = z.strictObject({
+  jti: IssuanceId,
+  name: PrincipalName,
+  kind: SourceDocumentKind,
+  purpose: Purpose,
+  recipient: Recipient.optional(),
+  iat: z.number(),
+  exp: z.number().optional(),
+});
 
-export const digitalSealOf = (
-  message: DigitalSealMessage,
-  vaultPrivateKey: PrivateKey,
-): Uint8Array =>
-  concatBytes(
-    HEADER,
-    fromBase64Url(publicKeyOf(vaultPrivateKey)),
-    hexToBytes(message.issuanceId.slice("iss_".length)),
-    timeBytes(message.issuedAt),
-    timeBytes(message.expiresAt),
-    Uint8Array.of(KINDS.indexOf(message.kind)),
-    textBytes(message.principalName),
-    textBytes(message.purpose),
-    textBytes(message.recipient),
-    fromBase64Url(signDigitalSeal(message, vaultPrivateKey)),
-  );
+const secondsOf = (instant: Instant): number => Date.parse(instant) / 1000;
 
-/** The three texts, each read at the end of the one before. */
-const textsFrom = (view: DataView, bytes: Uint8Array) =>
-  [0, 1, 2].reduce<{
-    readonly texts: readonly Uint8Array[];
-    readonly end: number;
-  }>(
-    ({ texts, end }) => {
-      const length = view.getUint16(end);
-      const start = end + 2;
-      return {
-        texts: [...texts, bytes.subarray(start, start + length)],
-        end: start + length,
-      };
-    },
-    { texts: [], end: TEXTS_AT },
-  );
+/** JWT allows a fraction of a second, which keeps the milliseconds. */
+const instantAt = (seconds: number): Instant =>
+  instantOf(Math.round(seconds * 1000));
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-const fieldsOf = (bytes: Uint8Array): unknown => {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const time = (at: number) =>
-    view.getUint16(at) * 2 ** 32 + view.getUint32(at + 2);
-  const expires = time(AT.expiresAt);
-  const {
-    texts: [principalName, purpose, recipient = new Uint8Array()],
-    end,
-  } = textsFrom(view, bytes);
+const headerOf = (vaultKey: PublicKey): z.input<typeof Header> => {
+  const point = pointOf(vaultKey);
   return {
-    message: {
-      issuanceId: `iss_${bytesToHex(bytes.subarray(AT.id, AT.issuedAt))}`,
-      principalName: utf8.decode(principalName),
-      kind: KINDS[view.getUint8(AT.kind)],
-      purpose: utf8.decode(purpose),
-      ...(recipient.length === 0 ? {} : { recipient: utf8.decode(recipient) }),
-      issuedAt: instantOf(time(AT.issuedAt)),
-      ...(expires === 0 ? {} : { expiresAt: instantOf(expires) }),
+    alg: "ES256",
+    jwk: {
+      crv: "P-256",
+      kty: "EC",
+      x: toBase64Url(point.subarray(1, 33)),
+      y: toBase64Url(point.subarray(33)),
     },
-    vaultKey: toBase64Url(bytes.subarray(AT.key, AT.id)),
-    signature: toBase64Url(bytes.subarray(end)),
   };
 };
 
-/** The Digital seal a QR code's bytes hold, or undefined when they hold none. It does not check the signature. */
-export const readDigitalSeal = (bytes: Uint8Array): DigitalSeal | undefined => {
-  const [, seal] = attempt(() => DigitalSeal.parse(fieldsOf(bytes)));
-  return HEADER.every((byte, at) => bytes[at] === byte)
-    ? (seal ?? undefined)
-    : undefined;
+const claimsOf = (message: DigitalSealMessage): z.input<typeof Claims> => ({
+  jti: message.issuanceId,
+  name: message.principalName,
+  kind: message.kind,
+  purpose: message.purpose,
+  recipient: message.recipient,
+  iat: secondsOf(message.issuedAt),
+  exp: message.expiresAt && secondsOf(message.expiresAt),
+});
+
+const messageOf = (claims: z.output<typeof Claims>): DigitalSealMessage => ({
+  issuanceId: claims.jti,
+  principalName: claims.name,
+  kind: claims.kind,
+  purpose: claims.purpose,
+  ...(claims.recipient === undefined ? {} : { recipient: claims.recipient }),
+  issuedAt: instantAt(claims.iat),
+  ...(claims.exp === undefined ? {} : { expiresAt: instantAt(claims.exp) }),
+});
+
+const utf8 = new TextEncoder();
+
+/**
+ * A Digital seal: a JWT signed with ES256, whose header carries the vault's
+ * public key, so any JWT library checks it with nothing from the vault.
+ */
+export const digitalSealOf = (
+  message: DigitalSealMessage,
+  vaultPrivateKey: PrivateKey,
+): string => {
+  const signed = [headerOf(publicKeyOf(vaultPrivateKey)), claimsOf(message)]
+    .map((part) => toBase64Url(canonicalBytes(part)))
+    .join(".");
+  return `${signed}.${toBase64Url(sign(utf8.encode(signed), vaultPrivateKey, "compact"))}`;
 };
+
+const jsonIn = (part: string): unknown =>
+  JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(fromBase64Url(part)),
+  );
+
+const COMPACT = /^([\w-]+)\.([\w-]+)\.([\w-]{86})$/;
+
+type ReadSeal = {
+  readonly message: DigitalSealMessage;
+  /** The key the seal carries, which `verifies` was worked out under. */
+  readonly vaultKey: PublicKey;
+  readonly verifies: boolean;
+};
+
+const read = (text: string): ReadSeal => {
+  const [, header = "", claims = "", signature = ""] = COMPACT.exec(text) ?? [];
+  const { jwk } = Header.parse(jsonIn(header));
+  const vaultKey = publicKeyAt(
+    concatBytes(Uint8Array.of(4), fromBase64Url(jwk.x), fromBase64Url(jwk.y)),
+  );
+  return {
+    message: messageOf(Claims.parse(jsonIn(claims))),
+    vaultKey,
+    verifies: verifies(
+      fromBase64Url(signature),
+      utf8.encode(`${header}.${claims}`),
+      vaultKey,
+      "compact",
+    ),
+  };
+};
+
+/** The Digital seal a QR code's text is, or undefined when it is none. */
+export const readDigitalSeal = (text: string): ReadSeal | undefined =>
+  attempt(() => read(text))[1] ?? undefined;

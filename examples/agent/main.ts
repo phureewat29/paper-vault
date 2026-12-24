@@ -80,8 +80,7 @@ const Issuances = z.array(
 /** Makes a key at `path`, as an agent does, and registers it, as the operator does. */
 const keyAt = (path: string, name: string) => {
   const key = Key.parse(pvault(["keygen"], { PVAULT_AGENT_KEY: path }));
-  // A base64url key may start with "-", which would read as a flag.
-  pvault(["key", "add", "--name", name, `--key=${key.publicKey}`]);
+  pvault(["key", "add", "--name", name, "--key", key.publicKey]);
   return key;
 };
 const signatureOf = (label: string) =>

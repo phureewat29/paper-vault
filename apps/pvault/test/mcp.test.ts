@@ -305,7 +305,7 @@ test("a copy is issued, saved where asked and verified, or left in the outbox wh
   ]);
   assert.equal("recipient" in saved.statement, false);
   assert.equal("handwrittenSignature" in saved.statement, false);
-  assert.doesNotMatch(JSON.stringify(saved), /content|proof|"state"/);
+  assert.doesNotMatch(JSON.stringify(saved), /content|attestation|"state"/);
   const { value: verdict } = await call("verify_copy", { path: saved.savedTo });
   assert.deepEqual(
     [verdict.valid, verdict.issuanceId, verdict.vaultKeyId],

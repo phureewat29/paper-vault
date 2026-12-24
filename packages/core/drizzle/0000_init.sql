@@ -58,7 +58,7 @@ CREATE TABLE `issuance_issuances` (
 	`state` text NOT NULL,
 	`issued_at` text NOT NULL,
 	`statement` text NOT NULL,
-	`proof` text,
+	`attestation` text,
 	`revoked_at` text,
 	`revoked_by` text,
 	`reason` text

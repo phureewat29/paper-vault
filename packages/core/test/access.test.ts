@@ -19,7 +19,7 @@ const at = (seconds: number) =>
 const agent: Registered = {
   state: "registered",
   name: "assistant",
-  publicKey: PublicKey.parse("A".repeat(43)),
+  publicKey: PublicKey.parse("A".repeat(44)),
   keyId: KeyId.parse("1".repeat(64)),
   registeredAt: now,
 };

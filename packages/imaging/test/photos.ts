@@ -3,6 +3,9 @@ import sharp from "sharp";
 import type { Quad } from "../src/quad.ts";
 import { homographyOf, rectangle } from "../src/quad.ts";
 
+/** As long as a Digital seal with a Thai name, purpose and recipient: a QR code of version 20. */
+export const SEAL = `eyJ${"aZ3-".repeat(160)}`;
+
 /** ID-1, the size of a bank card, in millimetres. */
 export const CARD = {
   widthMm: 85.6,

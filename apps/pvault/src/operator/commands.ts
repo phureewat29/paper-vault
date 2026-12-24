@@ -27,6 +27,7 @@ import {
   verifyOffline,
   verifyWithRegistry,
 } from "@paper-vault/core/verification";
+import { isOnCurve } from "@paper-vault/crypto";
 import {
   HandwrittenSignatureId,
   IssuanceId,
@@ -88,10 +89,9 @@ const withVault = async (
     err: missing,
   });
 
-const described = ({ home, vaultKeyId, vaultKey, settings }: Vault) => ({
+const described = ({ home, vaultKeyId, settings }: Vault) => ({
   home,
   vaultKeyId,
-  vaultKey,
   settings,
 });
 
@@ -166,7 +166,10 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
 
   "key add": command(
     strings("name", "key"),
-    { name: Label, key: PublicKey },
+    {
+      name: Label,
+      key: PublicKey.refine(isOnCurve, "Not a public key on the P-256 curve"),
+    },
     ({ name, key }) =>
       withVault(({ ports }) =>
         outcomeOf(registerAgentKey(ports.access)({ name, publicKey: key })),

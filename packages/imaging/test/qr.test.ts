@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { prepareZXingModule, writeBarcode } from "zxing-wasm/writer";
 
 import { qrCodesIn } from "../src/qr.ts";
+import { SEAL } from "./photos.ts";
 
 // The vault must never fetch code: any request from here on fails the test.
 globalThis.fetch = () => Promise.reject(new Error("no network in the vault"));
@@ -20,14 +21,12 @@ await prepareZXingModule({
   fireImmediately: true,
 });
 
-// As long as a Digital seal with a Thai name, purpose and recipient: 323 bytes, version 13.
-const SEAL = Uint8Array.from({ length: 323 }, (_, at) => (at * 37 + 11) % 256);
 const PAGE = { width: 2480, height: 3508 };
 const DOTS_PER_MM = 300 / 25.4;
 
 /** An A4 page at 300 dpi with the QR code in the Footer's corner, 0.28 mm a module. */
-const printedPage = async (bytes: Uint8Array): Promise<Buffer> => {
-  const { svg, symbol } = await writeBarcode(bytes, {
+const printedPage = async (text: string): Promise<Buffer> => {
+  const { svg, symbol } = await writeBarcode(text, {
     format: "QRCode",
     ecLevel: "M",
     addQuietZones: false,

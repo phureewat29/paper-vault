@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d992ad1a-b084-4b6a-b1cd-64454e8c2e2a",
+  "id": "3c21f8a0-d2ed-4c59-b694-02222e796020",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "access_agent_keys": {
@@ -348,8 +348,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "proof": {
-          "name": "proof",
+        "attestation": {
+          "name": "attestation",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

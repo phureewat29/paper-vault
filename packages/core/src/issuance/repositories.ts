@@ -3,9 +3,9 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import type {
   Actor,
+  Attestation,
   Instant,
   IssuanceId,
-  Proof,
   SourceDocumentId,
   Statement,
 } from "@paper-vault/validators";
@@ -29,7 +29,7 @@ export const issuances = sqliteTable(
     state: text({ enum: ["prepared", "finalized", "revoked"] }).notNull(),
     issuedAt: text().notNull().$type<Instant>(),
     statement: text({ mode: "json" }).notNull().$type<Statement>(),
-    proof: text({ mode: "json" }).$type<Proof>(),
+    attestation: text().$type<Attestation>(),
     revokedAt: text().$type<Instant>(),
     revokedBy: text({ mode: "json" }).$type<Actor>(),
     reason: text(),
@@ -54,12 +54,12 @@ const BY_STATE: Readonly<Record<Row["state"], (row: Row) => Issuance>> = {
   finalized: (row) => ({
     ...heldIn(row),
     state: "finalized",
-    proof: present(row.proof, corrupt(row)),
+    attestation: present(row.attestation, corrupt(row)),
   }),
   revoked: (row) => ({
     ...heldIn(row),
     state: "revoked",
-    proof: present(row.proof, corrupt(row)),
+    attestation: present(row.attestation, corrupt(row)),
     revokedAt: present(row.revokedAt, corrupt(row)),
     revokedBy: present(row.revokedBy, corrupt(row)),
     reason: present(row.reason, corrupt(row)),
@@ -74,7 +74,7 @@ const toRow = (issuance: Issuance): Row => ({
   state: issuance.state,
   issuedAt: issuance.statement.issuedAt,
   statement: issuance.statement,
-  proof: issuance.state === "prepared" ? null : issuance.proof,
+  attestation: issuance.state === "prepared" ? null : issuance.attestation,
   revokedAt: issuance.state === "revoked" ? issuance.revokedAt : null,
   revokedBy: issuance.state === "revoked" ? issuance.revokedBy : null,
   reason: issuance.state === "revoked" ? issuance.reason : null,

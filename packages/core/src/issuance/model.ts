@@ -4,7 +4,6 @@ import type {
   Hash,
   Instant,
   IssuanceId,
-  Proof,
   SourceDocumentId,
   Statement,
 } from "@paper-vault/validators";
@@ -19,12 +18,12 @@ export type Prepared = Held & { readonly state: "prepared" };
 
 export type Finalized = Held & {
   readonly state: "finalized";
-  readonly proof: Proof;
+  readonly attestation: Attestation;
 };
 
 export type Revoked = Held & {
   readonly state: "revoked";
-  readonly proof: Proof;
+  readonly attestation: Attestation;
   readonly revokedAt: Instant;
   readonly revokedBy: Actor;
   readonly reason: string;

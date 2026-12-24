@@ -39,6 +39,9 @@ import { createAgentClient } from "@paper-vault/sdk";
 import {
   Attestation,
   instantOf,
+  PAPER_CHECKS,
+  PDF_CHECKS,
+  REGISTRY_CHECKS,
   SIGNED_REQUEST_HEADERS,
 } from "@paper-vault/validators";
 
@@ -168,34 +171,23 @@ const failedChecks = (verdict: {
   verdict.checks.filter((check) => !check.passed).map((check) => check.name);
 /**
  * A 300 dpi scan of the QR code that a printer puts on paper from an issued
- * PDF: the Footer's rectangles, read from its content stream, 4 pixels a
+ * PDF: its rectangles, read from their content stream, 4 pixels a
  * module, black on white.
  */
 const scannedQr = (file: Uint8Array): Uint8Array => {
   const text = Buffer.from(file).toString("latin1");
-  const start =
-    text.indexOf("stream\n", text.search(/\/BBox \[ 0 0 595\.28 [\d.]+ \]/)) +
-    7;
+  const form = /\/BBox \[ 0 0 (\d+) \1 \]/.exec(text);
+  const size = Number(form?.[1]);
+  const start = text.indexOf("stream\n", form?.index) + 7;
   const ops = inflateSync(
     file.subarray(start, text.indexOf("\nendstream", start)),
   ).toString("latin1");
-  const rects = [
-    ...ops.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re/g),
-  ].map((found) => found.slice(1, 5).map(Number));
-  const module = Math.min(...rects.map(([, , , height = 0]) => height));
-  const left = Math.min(...rects.map(([x = 0]) => x));
-  const top = Math.max(...rects.map(([, y = 0]) => y)) + module;
-  const size = Math.round(
-    (top - Math.min(...rects.map(([, y = 0]) => y))) / module,
-  );
   const dark = new Set(
-    rects.flatMap(([x = 0, y = 0, width = 0]) =>
-      Array.from(
-        { length: Math.round(width / module) },
-        (_, at) =>
-          `${Math.round((top - y) / module) - 1},${Math.round((x - left) / module) + at}`,
+    [...ops.matchAll(/(\d+) (\d+) (\d+) 1 re/g)]
+      .map((found) => found.slice(1, 4).map(Number))
+      .flatMap(([x = 0, y = 0, width = 0]) =>
+        Array.from({ length: width }, (_, at) => `${size - 1 - y},${x + at}`),
       ),
-    ),
   );
   const quiet = 4;
   const side = (size + 2 * quiet) * 4;
@@ -549,18 +541,24 @@ suite("issuance and verification", () => {
       valid: true,
       issuanceId: issuance.id,
       vaultKeyId: vault.vaultKeyId,
-      checks: [
-        { name: "proof_well_formed", passed: true },
-        { name: "file_unmodified", passed: true },
-        { name: "attestation_valid", passed: true },
-        { name: "countersignature_valid", passed: true },
-        { name: "not_expired", passed: true },
-      ],
+      digitalSeal: {
+        issuanceId: issuance.id,
+        principalName: NAME,
+        kind: "driving_license",
+        purpose: "เปิดบัญชีธนาคาร",
+        issuedAt: issuance.statement.issuedAt,
+      },
+      checks: PDF_CHECKS.map((name) => ({ name, passed: true })),
     });
     const verdict = await trusted.client.verify(file);
     assert.ok(verdict.ok);
-    assert.equal(verdict.value.valid, true);
-    assert.equal(verdict.value.checks.length, 10);
+    assert.deepEqual(
+      verdict.value.checks,
+      [...PDF_CHECKS, ...REGISTRY_CHECKS].map((name) => ({
+        name,
+        passed: true,
+      })),
+    );
   });
 
   test("any change to the file fails offline verification", async () => {
@@ -576,7 +574,6 @@ suite("issuance and verification", () => {
     assert.deepEqual(failedChecks(await verify(flipped(200))), [
       "file_unmodified",
     ]);
-    // The Body's trailer is among them: without it, no proof can go back in.
     const trailer = await Promise.all(
       Array.from({ length: 300 }, (_, back) =>
         verify(flipped(issuance.statement.body.sizeBytes - 1 - back)),
@@ -586,7 +583,10 @@ suite("issuance and verification", () => {
       assert.deepEqual(failedChecks(verdict), ["file_unmodified"]);
     });
     assert.equal((await verify(flipped(file.length - 3))).valid, false);
-    assert.equal((await verify(new Uint8Array([...file, 0x0a]))).valid, false);
+    assert.deepEqual(
+      failedChecks(await verify(new Uint8Array([...file, 0x0a]))),
+      ["file_unmodified"],
+    );
     assert.equal(
       (await verify(file.subarray(0, issuance.statement.body.sizeBytes))).valid,
       false,
@@ -602,8 +602,8 @@ suite("issuance and verification", () => {
 
   test("the longest purpose and recipient still fit the Digital seal", async () => {
     const { issuance, outboxPath } = await certify({
-      purpose: "ก".repeat(200),
-      recipient: "ข".repeat(200),
+      purpose: "ก".repeat(150),
+      recipient: "ข".repeat(150),
     });
     const verdict = await verifyWithRegistry(ports.verification)(
       scannedQr(new Uint8Array(readFileSync(outboxPath))),
@@ -635,14 +635,10 @@ suite("issuance and verification", () => {
       issuanceId: issuance.id,
       vaultKeyId: vault.vaultKeyId,
       digitalSeal,
-      checks: [
-        { name: "digital_seal_found", passed: true },
-        { name: "digital_seal_valid", passed: true },
-        { name: "not_expired", passed: true },
-        { name: "issued_by_this_vault", passed: true },
-        { name: "recorded", passed: true },
-        { name: "not_revoked", passed: true },
-      ],
+      checks: [...PAPER_CHECKS, ...REGISTRY_CHECKS].map((name) => ({
+        name,
+        passed: true,
+      })),
     });
   });
 
@@ -771,18 +767,9 @@ suite("issuance and verification", () => {
     );
     other.value.close();
     rmSync(otherHome, { recursive: true, force: true });
-    assert.deepEqual(failedChecks(verdict), [
-      "issued_by_this_vault",
-      "signer_registered",
-      "recorded",
-      "anchored",
-      "not_revoked",
-    ]);
-    assert.deepEqual(failedChecks(scanned), [
-      "issued_by_this_vault",
-      "recorded",
-      "not_revoked",
-    ]);
+    [verdict, scanned].forEach((checked) =>
+      assert.deepEqual(failedChecks(checked), REGISTRY_CHECKS),
+    );
     assert.deepEqual(
       [verdict.vaultKeyId, scanned.vaultKeyId],
       [vault.vaultKeyId, vault.vaultKeyId],
@@ -820,7 +807,7 @@ suite("audit", () => {
     );
   });
 
-  test("a revoked key is refused at once, the copies it signed still verify, and the other keys still work", async () => {
+  test("a revoked key is refused at once, the copies it asked for still verify, and the other keys still work", async () => {
     const { content } = await certify();
     assert.ok(revokeAgentKey(ports.access)(trusted.keyId).ok);
     assert.deepEqual(

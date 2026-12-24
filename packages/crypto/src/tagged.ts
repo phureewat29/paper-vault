@@ -1,11 +1,6 @@
-import { ed25519 } from "@noble/curves/ed25519.js";
 import { concatBytes } from "@noble/hashes/utils.js";
-import { attempt } from "es-toolkit";
 
 import type {
-  CountersignMessage,
-  DigitalSeal,
-  DigitalSealMessage,
   DomainTag,
   PrivateKey,
   PublicKey,
@@ -14,8 +9,6 @@ import type {
 } from "@paper-vault/validators";
 import {
   Attestation,
-  Countersignature,
-  DigitalSealSignature,
   DOMAIN_TAGS,
   RequestSignature,
 } from "@paper-vault/validators";
@@ -23,6 +16,7 @@ import {
 import { canonicalBytes } from "./canonical-json.ts";
 import { fromBase64Url, toBase64Url } from "./encoding.ts";
 import { hash } from "./hashing.ts";
+import { sign, verifies } from "./keys.ts";
 
 const SEPARATOR = new Uint8Array([0]);
 
@@ -34,80 +28,50 @@ const messageUnder = (tag: DomainTag, value: unknown): Uint8Array =>
     canonicalBytes(value),
   );
 
-const sign = (tag: DomainTag, value: unknown, privateKey: PrivateKey): string =>
-  toBase64Url(
-    ed25519.sign(messageUnder(tag, value), fromBase64Url(privateKey)),
-  );
-
-/** Strict RFC 8032 checking. A key or signature that is not on the curve does not verify. */
-const verifies = (
-  tag: DomainTag,
-  value: unknown,
-  signature: string,
-  publicKey: PublicKey,
-): boolean => {
-  const [, valid] = attempt(() =>
-    ed25519.verify(
-      fromBase64Url(signature),
-      messageUnder(tag, value),
-      fromBase64Url(publicKey),
-      { zip215: false },
-    ),
-  );
-  return valid === true;
-};
-
 export const hashStatement = (statement: Statement) =>
   hash(messageUnder("attestation", statement));
 
 export const signAttestation = (
   statement: Statement,
   privateKey: PrivateKey,
-): Attestation => Attestation.parse(sign("attestation", statement, privateKey));
+): Attestation =>
+  Attestation.parse(
+    toBase64Url(
+      sign(messageUnder("attestation", statement), privateKey, "compact"),
+    ),
+  );
 
 export const verifyAttestation = (
   statement: Statement,
   attestation: Attestation,
   signerKey: PublicKey,
-): boolean => verifies("attestation", statement, attestation, signerKey);
-
-export const countersign = (
-  message: CountersignMessage,
-  privateKey: PrivateKey,
-): Countersignature =>
-  Countersignature.parse(sign("countersign", message, privateKey));
-
-export const verifyCountersignature = (
-  message: CountersignMessage,
-  countersignature: Countersignature,
-  vaultKey: PublicKey,
-): boolean => verifies("countersign", message, countersignature, vaultKey);
-
-/** The vault's signature over what a paper copy says, which anyone holding the vault's public key can check. */
-export const signDigitalSeal = (
-  message: DigitalSealMessage,
-  vaultPrivateKey: PrivateKey,
-): DigitalSealSignature =>
-  DigitalSealSignature.parse(sign("digital-seal", message, vaultPrivateKey));
-
-export const verifyDigitalSeal = ({
-  message,
-  vaultKey,
-  signature,
-}: DigitalSeal): boolean =>
-  verifies("digital-seal", message, signature, vaultKey);
+): boolean =>
+  verifies(
+    fromBase64Url(attestation),
+    messageUnder("attestation", statement),
+    signerKey,
+    "compact",
+  );
 
 export const signRequest = (
   message: RequestMessage,
   privateKey: PrivateKey,
 ): RequestSignature =>
-  RequestSignature.parse(sign("request", message, privateKey));
+  RequestSignature.parse(
+    toBase64Url(sign(messageUnder("request", message), privateKey, "compact")),
+  );
 
 export const verifyRequest = (
   message: RequestMessage,
   signature: RequestSignature,
   agentKey: PublicKey,
-): boolean => verifies("request", message, signature, agentKey);
+): boolean =>
+  verifies(
+    fromBase64Url(signature),
+    messageUnder("request", message),
+    agentKey,
+    "compact",
+  );
 
 export const hashEntry = (content: unknown) =>
   hash(messageUnder("audit", content));

@@ -1,10 +1,16 @@
-import type { Instant, Position } from "@paper-vault/validators";
+import type { Instant } from "@paper-vault/validators";
 
 import type { Result } from "../result.ts";
-import type { DomainEvent, Entry, HashEntry, LedgerBroken } from "./model.ts";
+import type {
+  DomainEvent,
+  Entry,
+  HashEntry,
+  LedgerBroken,
+  Position,
+} from "./model.ts";
 import type { LedgerStore } from "./repositories.ts";
 import { map } from "../result.ts";
-import { checkEntries, nextEntry, positionOf } from "./services.ts";
+import { checkEntries, nextEntry } from "./services.ts";
 
 export type AuditPorts = {
   readonly ledger: LedgerStore;
@@ -15,15 +21,10 @@ export type AuditPorts = {
 // Call it inside the unit of work of the state change it records.
 export const record =
   (ports: AuditPorts) =>
-  (event: DomainEvent): Position => {
-    const entry = nextEntry(
-      ports.ledger.head(),
-      event,
-      ports.clock(),
-      ports.hashEntry,
+  (event: DomainEvent): void => {
+    ports.ledger.append(
+      nextEntry(ports.ledger.head(), event, ports.clock(), ports.hashEntry),
     );
-    ports.ledger.append(entry);
-    return positionOf(entry);
   };
 
 type LedgerSummary = {

@@ -5,7 +5,7 @@ import { sumBy, zip } from "es-toolkit";
 import sharp from "sharp";
 
 import { qrCodesIn, rectifySheet, rectifySide, trace } from "../src/index.ts";
-import { CARD, differenceFromCard } from "./photos.ts";
+import { CARD, differenceFromCard, SEAL } from "./photos.ts";
 
 /** Drawn Specimens, made HEIC by macOS's `sips`: nothing here can write one. */
 const heic = (name: string) =>
@@ -30,11 +30,7 @@ test("keeps a HEIC picture cut to the card's edges as JPEG", async () => {
 });
 
 test("reads the QR code off a HEIC photo of a printed copy", async () => {
-  const seal = Uint8Array.from(
-    { length: 323 },
-    (_, at) => (at * 37 + 11) % 256,
-  );
-  assert.deepEqual(await qrCodesIn(await heic("seal")), [seal]);
+  assert.deepEqual(await qrCodesIn(await heic("seal")), [SEAL]);
 });
 
 test("reads nothing from a HEIC photo cut short", async () => {

@@ -2,7 +2,6 @@ import { z } from "zod";
 
 import { textLine } from "./encodings.ts";
 
-/** Append a new kind, never reorder: a Digital seal stores a kind by its place in this list. */
 export const SourceDocumentKind = z.enum([
   "national_id",
   "driving_license",
@@ -34,7 +33,7 @@ export type Format = z.infer<typeof Format>;
 
 export const Label = textLine(100);
 
-export const PrincipalName = textLine(200);
+export const PrincipalName = textLine(100);
 
 export const MAX_SOURCE_DOCUMENT_BYTES = 25 * 1024 * 1024;
 

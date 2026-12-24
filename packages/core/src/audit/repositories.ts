@@ -1,15 +1,14 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
-import type { Hash, Instant, Position } from "@paper-vault/validators";
+import type { Hash, Instant } from "@paper-vault/validators";
 
 import type { Db } from "../database.ts";
-import type { DomainEvent, Entry } from "./model.ts";
+import type { DomainEvent, Entry, Position } from "./model.ts";
 
 export type LedgerStore = {
   readonly head: () => Position | undefined;
   readonly append: (entry: Entry) => void;
-  readonly at: (index: number) => Entry | undefined;
   readonly all: () => readonly Entry[];
   readonly latest: (limit: number) => readonly Entry[];
 };
@@ -39,14 +38,6 @@ export const ledgerStore = (db: Db): LedgerStore => ({
     db.insert(entries)
       .values({ entryIndex: index, ...rest })
       .run();
-  },
-  at: (index) => {
-    const row = db
-      .select()
-      .from(entries)
-      .where(eq(entries.entryIndex, index))
-      .get();
-    return row && toEntry(row);
   },
   all: () =>
     db

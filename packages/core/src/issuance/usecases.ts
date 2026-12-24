@@ -2,18 +2,13 @@ import type {
   Actor,
   Attestation,
   CertifyRequest,
-  Countersignature,
-  CountersignMessage,
-  EmbeddedProof,
   FinalizeInput,
   HandwrittenSignatureId,
   Hash,
   Instant,
   IssuanceId,
   KeyId,
-  Position,
   PrincipalId,
-  Proof,
   PublicKey,
   RevokeInput,
   SourceDocumentId,
@@ -67,6 +62,8 @@ type HandwrittenSignatureRef = {
 type Body = {
   readonly bytes: Uint8Array;
   readonly pageCount: number;
+  /** The Digital seal its Footer shows, which goes into the PDF signature too. */
+  readonly digitalSeal: string;
 };
 
 export type Outbox = {
@@ -90,16 +87,15 @@ export type IssuancePorts = {
     draft: StatementDraft,
     sourceDocumentId: SourceDocumentId,
   ) => Promise<Body>;
-  readonly embed: (body: Uint8Array, embedded: EmbeddedProof) => Uint8Array;
-  /** Appends the event to the Ledger and returns where it now stands. */
-  readonly record: (event: IssuanceEvent) => Position;
+  /** Puts the vault's PDF signature over the whole of a Body. */
+  readonly signPdf: (body: Body, signedAt: Instant) => Uint8Array;
+  readonly record: (event: IssuanceEvent) => void;
   readonly unitOfWork: UnitOfWork;
   readonly clock: () => Instant;
   readonly mintIssuanceId: () => IssuanceId;
-  readonly vaultKey: PublicKey;
+  readonly vaultKeyId: KeyId;
   /** Whose vault this is, as each Statement names them. */
   readonly principalId: PrincipalId;
-  readonly keyIdOf: (key: PublicKey) => KeyId;
   readonly hash: (bytes: Uint8Array) => Hash;
   readonly hashStatement: (statement: Statement) => Hash;
   readonly verifyAttestation: (
@@ -107,7 +103,6 @@ export type IssuancePorts = {
     attestation: Attestation,
     signerKey: PublicKey,
   ) => boolean;
-  readonly countersign: (message: CountersignMessage) => Countersignature;
   readonly defaultCertification: readonly string[];
   /** The zone whose clocks the default certification writes an expiry in. */
   readonly timeZone: string;
@@ -181,7 +176,7 @@ const drafted = (
     return yield* unwrap(
       draftStatement({
         id: ports.mintIssuanceId(),
-        vaultKeyId: ports.keyIdOf(ports.vaultKey),
+        vaultKeyId: ports.vaultKeyId,
         signerKeyId: agent.keyId,
         principalId: ports.principalId,
         sourceDocumentHash: source.contentHash,
@@ -277,30 +272,11 @@ export const finalize =
           fromNullable(body, { kind: "body_changed" }),
         );
 
-        const statementHash = ports.hashStatement(statement);
-        const anchor = ports.record(
-          issuanceFinalized(
-            accepted,
-            statementHash,
-            command.attestation,
-            actor,
-          ),
+        const issued = finalized(accepted, command.attestation);
+        const issuedPdf = ports.signPdf(composed, statement.issuedAt);
+        ports.record(
+          issuanceFinalized(issued, ports.hashStatement(statement), actor),
         );
-        const proof: Proof = {
-          v: 1,
-          signerKey: agent.publicKey,
-          attestation: command.attestation,
-          vaultKey: ports.vaultKey,
-          anchor,
-          countersignature: ports.countersign({
-            statementHash,
-            attestation: command.attestation,
-            signerKey: agent.publicKey,
-            anchor,
-          }),
-        };
-        const issued = finalized(accepted, proof);
-        const issuedPdf = ports.embed(composed.bytes, { statement, proof });
         ports.issuances.save(issued);
         ports.outbox.write(issued.id, issuedPdf);
         return {

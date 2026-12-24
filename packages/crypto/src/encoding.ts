@@ -9,3 +9,6 @@ export const toBase64 = (bytes: Uint8Array): string =>
 
 export const fromBase64 = (text: string): Uint8Array =>
   new Uint8Array(Buffer.from(text, "base64"));
+
+export const equalBytes = (left: Uint8Array, right: Uint8Array): boolean =>
+  Buffer.compare(left, right) === 0;

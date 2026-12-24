@@ -1,4 +1,4 @@
-import type { Instant, Position } from "@paper-vault/validators";
+import type { Instant } from "@paper-vault/validators";
 import { ZERO_HASH } from "@paper-vault/validators";
 
 import type { Result } from "../result.ts";
@@ -8,10 +8,11 @@ import type {
   EntryContent,
   HashEntry,
   LedgerBroken,
+  Position,
 } from "./model.ts";
 import { andThen, err, ok } from "../result.ts";
 
-export const positionOf = (entry: Entry): Position => ({
+const positionOf = (entry: Entry): Position => ({
   index: entry.index,
   entryHash: entry.hash,
 });

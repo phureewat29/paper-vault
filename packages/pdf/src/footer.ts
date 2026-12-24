@@ -4,19 +4,17 @@ import { readFile } from "node:fs/promises";
 import {
   beginText,
   endText,
-  fill,
   moveText,
-  rectangle,
   setFillingGrayscaleColor,
   setFontAndSize,
   showText,
 } from "@cantoo/pdf-lib";
 import { once } from "es-toolkit";
-import { encode } from "uqr";
 
 import type { StatementDraft } from "@paper-vault/validators";
 
 import { A4, MARGIN } from "./layout.ts";
+import { sealCodeAt } from "./seal-code.ts";
 
 export const MONO = "Mono";
 
@@ -42,14 +40,15 @@ const MODULE = 0.8;
 // 6.35 mm, clear of the edge a laser printer leaves blank.
 const QR_BOTTOM = 18;
 
-type Run = {
-  readonly row: number;
-  readonly column: number;
-  readonly length: number;
-};
-
 const field = (label: string, value: string) =>
   `${label.padEnd(LABEL_WIDTH)}${value}`;
+
+/**
+ * Names both signatures by their standards and says what the vault's key id
+ * is, so that whoever has only the paper knows what to check and with what.
+ */
+const VERIFY =
+  "QR code: JWT, ES256, key in its header. PDF: PAdES. Vault: SHA-256 of that key's SubjectPublicKeyInfo.";
 
 /** What a reader needs to verify the copy, one field a line. */
 export const footerLines = (statement: StatementDraft): readonly string[] => [
@@ -57,50 +56,14 @@ export const footerLines = (statement: StatementDraft): readonly string[] => [
   field("Vault", statement.vaultKeyId),
   field("Issued", statement.issuedAt),
   field("Expires", statement.expiresAt ?? "none"),
+  field("Verify", VERIFY),
 ];
-
-/** The Digital seal as a QR code in byte mode at error correction M, in the smallest version that holds it. */
-export const qrOf = (digitalSeal: Uint8Array): QrCodeGenerateResult =>
-  encode([...digitalSeal], { ecc: "M", border: 0 });
 
 const sideOf = ({ size }: QrCodeGenerateResult): number => size * MODULE;
 
 /** The top of the QR code, which stands taller than the lines beside it: the Footer is as tall as its seal needs. */
 export const footerTopOf = (qr: QrCodeGenerateResult): number =>
   QR_BOTTOM + sideOf(qr);
-
-const runLength = (modules: readonly boolean[], start: number): number => {
-  const end = modules.indexOf(false, start);
-  return (end === -1 ? modules.length : end) - start;
-};
-
-/** A run starts at a dark module whose left neighbour is not dark. */
-const runsInRow = (modules: readonly boolean[], row: number): readonly Run[] =>
-  modules.flatMap((dark, column) =>
-    dark && modules[column - 1] !== true
-      ? [{ row, column, length: runLength(modules, column) }]
-      : [],
-  );
-
-/** The QR code at the right margin, as rectangles, one per run of dark modules, in one path so no seams show between them. */
-const qrOps = (qr: QrCodeGenerateResult): readonly PDFOperator[] => {
-  const left = A4.width - MARGIN - sideOf(qr);
-  const top = footerTopOf(qr);
-  return [
-    setFillingGrayscaleColor(0),
-    ...qr.data
-      .flatMap((modules, row) => runsInRow(modules, row))
-      .map((run) =>
-        rectangle(
-          left + run.column * MODULE,
-          top - (run.row + 1) * MODULE,
-          run.length * MODULE,
-          MODULE,
-        ),
-      ),
-    fill(),
-  ];
-};
 
 /** The lines and the QR code share a bottom: the baseline of the last line. */
 export const footerOps = (
@@ -119,6 +82,6 @@ export const footerOps = (
       showText(encodeText(line)),
     ]),
     endText(),
-    ...qrOps(qr),
+    ...sealCodeAt(A4.width - MARGIN - sideOf(qr), QR_BOTTOM, MODULE),
   ];
 };

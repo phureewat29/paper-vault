@@ -1,4 +1,4 @@
-import { attempt, invariant } from "es-toolkit";
+import { invariant } from "es-toolkit";
 
 import type { Ports } from "@paper-vault/api";
 import type { AccessPorts } from "@paper-vault/core/access";
@@ -10,7 +10,6 @@ import type {
   OfflinePorts,
   RegistryPorts,
 } from "@paper-vault/core/verification";
-import type { EmbeddedProof } from "@paper-vault/validators";
 import { agentKeyStore, nonceStore } from "@paper-vault/core/access";
 import { ledgerStore, record } from "@paper-vault/core/audit";
 import {
@@ -26,8 +25,6 @@ import {
 } from "@paper-vault/core/issuance";
 import { map } from "@paper-vault/core/result";
 import {
-  canonicalBytes,
-  countersign,
   digitalSealOf,
   fromBase64Url,
   hash,
@@ -41,18 +38,19 @@ import {
   open,
   publicKeyOf,
   readDigitalSeal,
+  readPdfSignature,
   seal,
+  signPdfBytes,
+  vaultCertificateOf,
   verifyAttestation,
-  verifyCountersignature,
-  verifyDigitalSeal,
   verifyRequest,
 } from "@paper-vault/crypto";
 import { qrCodesIn, rectifySheet, rectifySide } from "@paper-vault/imaging";
 import {
   composeBody,
-  embedProof,
-  extractProof,
   inspect,
+  pdfSignatureIn,
+  signPdf,
 } from "@paper-vault/pdf";
 import { instantOf } from "@paper-vault/validators";
 
@@ -63,31 +61,15 @@ import { pathsOf, readVaultHome } from "./vault-home.ts";
 const CEREMONY_WINDOW_MS = 10 * 60 * 1000;
 const REQUEST_WINDOW_MS = 5 * 60 * 1000;
 
-const embed = (body: Uint8Array, embedded: EmbeddedProof) =>
-  embedProof(body, canonicalBytes(embedded));
-
-const extract = (file: Uint8Array): unknown => {
-  const embedded = extractProof(file);
-  const [, value] = attempt(
-    (): unknown => embedded && JSON.parse(new TextDecoder().decode(embedded)),
-  );
-  return value ?? undefined;
-};
-
 const clock = () => instantOf(Date.now());
 
 /** All a Verifier needs: no vault, no key, no account, no network. */
 export const offlinePorts: OfflinePorts = {
-  extract,
-  embed,
-  hash,
-  hashStatement,
-  keyIdOf,
-  verifyAttestation,
-  verifyCountersignature,
+  pdfSignatureIn,
+  readPdfSignature,
   qrCodesIn,
   readDigitalSeal,
-  verifyDigitalSeal,
+  keyIdOf,
   clock,
 };
 
@@ -100,7 +82,15 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
   const paths = pathsOf(home);
   const { db, unitOfWork, close } = openDatabase(paths.database);
   const masterKey = fromBase64Url(keys.masterKey);
-  const vaultKey = publicKeyOf(keys.vaultPrivateKey);
+  const { name: principalName } = settings.principal;
+  const privateKey = keys.vaultPrivateKey;
+  const vaultKey = publicKeyOf(privateKey);
+  const vaultKeyId = keyIdOf(vaultKey);
+  const certificate = vaultCertificateOf({
+    privateKey,
+    principalName,
+    keyCreatedAt: keys.vaultKeyCreatedAt,
+  });
 
   const audit: AuditPorts = { ledger: ledgerStore(db), hashEntry, clock };
   const recordEvent = record(audit);
@@ -114,8 +104,8 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     keyIdOf,
     hashInput,
     verifyRequest,
-    vaultKey,
-    principalName: settings.principal.name,
+    vaultKeyId,
+    principalName,
     defaultCertification: settings.defaultCertification,
     timeZone: settings.timeZone,
     record: recordEvent,
@@ -145,46 +135,45 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     outbox: outboxIn(paths.outbox),
     sourceDocument: sourceDocuments.find,
     handwrittenSignature: handwrittenSignatures.find,
-    composeBody: (draft, sourceDocumentId) => {
+    composeBody: async (draft, sourceDocumentId) => {
       const released = releaseSourceDocument(custody)(sourceDocumentId);
       invariant(
         released !== undefined,
         `${sourceDocumentId} is not in the vault`,
       );
-      return composeBody({
+      const digitalSeal = digitalSealOf(
+        digitalSealMessageOf(draft, principalName, released.document.kind),
+        privateKey,
+      );
+      const body = await composeBody({
         statement: draft,
         source: released.files,
         ink:
           draft.handwrittenSignature &&
           releaseInk(custody)(draft.handwrittenSignature.id),
-        principalName: settings.principal.name,
+        principalName,
         timeZone: settings.timeZone,
-        digitalSeal: digitalSealOf(
-          digitalSealMessageOf(
-            draft,
-            settings.principal.name,
-            released.document.kind,
-          ),
-          keys.vaultPrivateKey,
-        ),
+        digitalSeal,
       });
+      return { ...body, digitalSeal };
     },
-    embed: (body, embedded) => {
-      const issued = embed(body, embedded);
-      invariant(issued !== undefined, "A composed Body takes a proof");
-      return issued;
-    },
+    signPdf: ({ bytes, digitalSeal }, signedAt) =>
+      signPdf(bytes, {
+        name: principalName,
+        signedAt,
+        digitalSeal,
+        sign: (signedBytes) =>
+          signPdfBytes(signedBytes, { privateKey, certificate }),
+      }),
     record: recordEvent,
     unitOfWork,
     clock,
     mintIssuanceId,
-    vaultKey,
+    vaultKeyId,
     principalId: settings.principal.id,
-    keyIdOf,
     hash,
     hashStatement,
     verifyAttestation,
-    countersign: (message) => countersign(message, keys.vaultPrivateKey),
     defaultCertification: settings.defaultCertification,
     timeZone: settings.timeZone,
     ceremonyWindowMs: CEREMONY_WINDOW_MS,
@@ -192,33 +181,14 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
 
   const verification: RegistryPorts = {
     ...offlinePorts,
+    hash,
     registry: {
       vaultKey,
-      signer: (keyId) => {
-        const agent = access.agentKeys.find(keyId);
-        return (
-          agent && {
-            registeredAt: agent.registeredAt,
-            revokedAt: agent.state === "revoked" ? agent.revokedAt : undefined,
-          }
-        );
-      },
       issuance: (id) => {
         const found = issuances.find(id);
         return found === undefined || found.state === "prepared"
           ? undefined
           : { statement: found.statement, revoked: found.state === "revoked" };
-      },
-      entry: (index) => {
-        const entry = audit.ledger.at(index);
-        const issuanceId = entry?.event.details.issuanceId;
-        return (
-          entry && {
-            hash: entry.hash,
-            type: entry.event.type,
-            issuanceId: typeof issuanceId === "string" ? issuanceId : undefined,
-          }
-        );
       },
     },
   };
@@ -233,8 +203,7 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
   return {
     ports,
     home,
-    vaultKey,
-    vaultKeyId: keyIdOf(vaultKey),
+    vaultKeyId,
     settings,
     close,
   };

@@ -24,6 +24,9 @@ export type EntryContent = {
 
 export type Entry = EntryContent & { readonly hash: Hash };
 
+/** A place in the Ledger. */
+export type Position = { readonly index: number; readonly entryHash: Hash };
+
 export type LedgerBroken = {
   readonly kind: "ledger_broken";
   readonly index: number;

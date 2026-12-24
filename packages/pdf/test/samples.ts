@@ -9,10 +9,8 @@ import type { CertifiedCopy, SourceFile } from "../src/index.ts";
 type Pixel = readonly [number, number, number];
 type TranslucentPixel = readonly [number, number, number, number];
 
-/** As long as a Digital seal with a Thai name, purpose and recipient: 323 bytes, a QR code of version 13. */
-export const DIGITAL_SEAL = Uint8Array.from({ length: 323 }, (_, at) =>
-  at < 2 ? ([0x50, 0x56][at] ?? 0) : (at * 37) % 256,
-);
+/** As long as a Digital seal with a Thai name, purpose and recipient: a QR code of version 20. */
+export const DIGITAL_SEAL = `eyJ${"aZ3-".repeat(160)}`;
 
 export const statement = (
   overrides: Partial<Record<keyof StatementDraft, unknown>> = {},

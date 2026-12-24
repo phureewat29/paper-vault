@@ -1,12 +1,9 @@
-import type { PDFOperator, PDFPage } from "@cantoo/pdf-lib";
+import type { PDFOperator, PDFPage, PDFRef } from "@cantoo/pdf-lib";
 import {
   concatTransformationMatrix,
   drawObject,
   PDFDocument,
-  PDFHexString,
   PDFName,
-  PDFRef,
-  PDFString,
   popGraphicsState,
   pushGraphicsState,
 } from "@cantoo/pdf-lib";
@@ -25,7 +22,7 @@ import type {
 } from "./layout.ts";
 import type { Overlay } from "./overlay.ts";
 import { exifOrientation } from "./exif.ts";
-import { footerOps, footerTopOf, jetBrainsMono, MONO, qrOf } from "./footer.ts";
+import { footerOps, footerTopOf, jetBrainsMono, MONO } from "./footer.ts";
 import { sarabun } from "./glyphs.ts";
 import {
   A4,
@@ -40,7 +37,8 @@ import {
   upright,
 } from "./layout.ts";
 import { overlayOf } from "./overlay.ts";
-import { PROOF_FILE } from "./proof.ts";
+import { qrOf, SEAL_CODE, sealCodeOps } from "./seal-code.ts";
+import { reserveSignature } from "./signature.ts";
 
 export type SourceFile = {
   readonly format: Format;
@@ -61,8 +59,8 @@ export type CertifiedCopy = {
   readonly principalName: string;
   /** The IANA zone the Caption's date is written in. */
   readonly timeZone: string;
-  /** The bytes of the Digital seal, for the Footer's QR code. */
-  readonly digitalSeal: Uint8Array;
+  /** The Digital seal, for the QR code. */
+  readonly digitalSeal: string;
 };
 
 type Body = { readonly bytes: Uint8Array; readonly pageCount: number };
@@ -210,32 +208,6 @@ const sheetOps = (
   drawObject(XOBJECTS.footer),
 ];
 
-/**
- * Names the proof attachment and points it at an object number one past
- * every object of the Body, which the Body leaves undefined. That number is
- * the trailer's `/Size`, and embedProof defines it later. Every other object
- * must already be registered, so this runs after the last flush.
- */
-const reserveProof = (doc: PDFDocument): void => {
-  const { context } = doc;
-  const embeddedFile = context.obj({});
-  const filespec = context.register(
-    context.obj({
-      Type: "Filespec",
-      F: PDFString.of(PROOF_FILE),
-      UF: PDFHexString.fromText(PROOF_FILE),
-      EF: embeddedFile,
-    }),
-  );
-  doc.catalog.set(
-    PDFName.of("Names"),
-    context.obj({
-      EmbeddedFiles: { Names: [PDFString.of(PROOF_FILE), filespec] },
-    }),
-  );
-  embeddedFile.set(PDFName.of("F"), PDFRef.of(context.largestObjectNumber + 1));
-};
-
 /** Composes the Body. The same copy always gives the same bytes: no clock, no randomness. */
 export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
   const { statement } = copy;
@@ -268,12 +240,20 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
   const qr = qrOf(copy.digitalSeal);
   const footerTop = footerTopOf(qr);
   const content = contentAbove(footerTop);
+  const sealCodeRef = doc.context.register(
+    doc.context.formXObject([...sealCodeOps(qr)], {
+      BBox: [0, 0, qr.size, qr.size],
+    }),
+  );
   const footerRef = doc.context.register(
     doc.context.formXObject(
       [...footerOps(statement, qr, (text) => mono.encodeText(text))],
       {
         BBox: [0, 0, A4.width, footerTop],
-        Resources: { Font: { [MONO]: mono.ref } },
+        Resources: {
+          Font: { [MONO]: mono.ref },
+          XObject: { [SEAL_CODE]: sealCodeRef },
+        },
       },
     ),
   );
@@ -295,7 +275,7 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
   doc.setCreationDate(issued);
   doc.setModificationDate(issued);
   await doc.flush();
-  reserveProof(doc);
+  reserveSignature(doc);
   const bytes = await doc.save({
     useObjectStreams: false,
     addDefaultPage: false,

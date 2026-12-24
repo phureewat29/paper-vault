@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { test } from "node:test";
+import { z } from "zod";
 
-import type { DigitalSealMessage } from "@paper-vault/validators";
-import { DigitalSealMessage as Message } from "@paper-vault/validators";
+import { DigitalSealMessage } from "@paper-vault/validators";
 
 import {
   digitalSealOf,
   generateKeyPair,
-  publicKeyOf,
+  keyIdOf,
   readDigitalSeal,
-  verifyDigitalSeal,
+  toBase64Url,
 } from "../src/index.ts";
 
-const MESSAGE: DigitalSealMessage = Message.parse({
+const MESSAGE = DigitalSealMessage.parse({
   issuanceId: `iss_${"ab".repeat(16)}`,
   principalName: "Phureewat A",
   kind: "national_id",
@@ -23,63 +24,92 @@ const MESSAGE: DigitalSealMessage = Message.parse({
 });
 
 const vault = generateKeyPair();
+const SEAL = digitalSealOf(MESSAGE, vault.privateKey);
+const [HEADER = "", CLAIMS = "", SIGNATURE = ""] = SEAL.split(".");
 
-const read = (bytes: Uint8Array) => {
-  const seal = readDigitalSeal(bytes);
-  assert.ok(seal !== undefined);
-  return seal;
-};
+const jsonOf = (part: string): unknown =>
+  JSON.parse(Buffer.from(part, "base64url").toString());
+const partOf = (value: unknown): string =>
+  toBase64Url(new TextEncoder().encode(JSON.stringify(value)));
 
 test("a Digital seal carries the message and the vault's public key, so it reads back whole", () => {
-  const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
-  assert.deepEqual(seal.message, MESSAGE);
-  assert.equal(seal.vaultKey, publicKeyOf(vault.privateKey));
+  assert.deepEqual(readDigitalSeal(SEAL), {
+    message: MESSAGE,
+    vaultKey: vault.publicKey,
+    verifies: true,
+  });
 });
 
 test("it reads back without a recipient or an expiry", () => {
   const { recipient: _recipient, expiresAt: _expiresAt, ...bare } = MESSAGE;
-  assert.deepEqual(read(digitalSealOf(bare, vault.privateKey)).message, bare);
+  assert.deepEqual(
+    readDigitalSeal(digitalSealOf(bare, vault.privateKey))?.message,
+    bare,
+  );
 });
 
-test("its signature verifies under the key it carries, with nothing from the vault", () => {
+test("it is a JWT whose claims carry their registered names", () => {
+  assert.deepEqual(jsonOf(CLAIMS), {
+    jti: MESSAGE.issuanceId,
+    name: "Phureewat A",
+    kind: "national_id",
+    purpose: MESSAGE.purpose,
+    recipient: MESSAGE.recipient,
+    iat: 1797501867.046,
+    exp: 1801414740,
+  });
+});
+
+test("a reader who has only the text and a standard library verifies it and works out the key id", () => {
+  const { alg, jwk } = z
+    .object({ alg: z.string(), jwk: z.record(z.string(), z.string()) })
+    .parse(jsonOf(HEADER));
+  const key = createPublicKey({ key: jwk, format: "jwk" });
+  assert.equal(alg, "ES256");
   assert.equal(
-    verifyDigitalSeal(read(digitalSealOf(MESSAGE, vault.privateKey))),
+    verify(
+      "sha256",
+      Buffer.from(`${HEADER}.${CLAIMS}`),
+      { key, dsaEncoding: "ieee-p1363" },
+      Buffer.from(SIGNATURE, "base64url"),
+    ),
     true,
   );
-});
-
-test("it fails once any word, the key or the signature changes", () => {
-  const seal = read(digitalSealOf(MESSAGE, vault.privateKey));
-  const other = read(digitalSealOf(MESSAGE, generateKeyPair().privateKey));
-  [
-    { ...seal, message: { ...MESSAGE, recipient: "Kasikornbank" } },
-    { ...seal, message: { ...MESSAGE, expiresAt: undefined } },
-    { ...seal, vaultKey: other.vaultKey },
-    { ...seal, signature: other.signature },
-  ].forEach((changed) => assert.equal(verifyDigitalSeal(changed), false));
-});
-
-test("a byte changed in the QR code's words fails the signature", () => {
-  const bytes = digitalSealOf(MESSAGE, vault.privateKey);
-  // The purpose's last byte comes before the recipient's 2-byte length, its text and the 64-byte signature.
-  const recipient = new TextEncoder().encode(MESSAGE.recipient).length;
-  const purposeByte = bytes.length - 64 - recipient - 2 - 1;
-  const changed = read(
-    Uint8Array.from(bytes, (byte, at) =>
-      at === purposeByte ? byte ^ 1 : byte,
-    ),
+  assert.equal(
+    createHash("sha256")
+      .update(key.export({ type: "spki", format: "der" }))
+      .digest("hex"),
+    keyIdOf(vault.publicKey),
   );
-  assert.equal(verifyDigitalSeal(changed), false);
 });
 
-test("bytes that hold no seal read as none", () => {
-  const bytes = digitalSealOf(MESSAGE, vault.privateKey);
+test("it fails once a claim, the key or the signature changes", () => {
+  const [otherHeader = "", , otherSignature = ""] = digitalSealOf(
+    MESSAGE,
+    generateKeyPair().privateKey,
+  ).split(".");
+  const claims = z.record(z.string(), z.unknown()).parse(jsonOf(CLAIMS));
   [
-    new Uint8Array(),
-    new TextEncoder().encode("https://example.com"),
-    bytes.subarray(0, bytes.length - 1),
-    Uint8Array.from([...bytes, 0]),
-    Uint8Array.from(bytes, (byte, at) => (at === 0 ? 0x51 : byte)),
-    Uint8Array.from(bytes, (byte, at) => (at === 62 ? 200 : byte)),
+    [HEADER, partOf({ ...claims, recipient: "Kasikornbank" }), SIGNATURE],
+    [HEADER, partOf({ ...claims, exp: undefined }), SIGNATURE],
+    [otherHeader, CLAIMS, SIGNATURE],
+    [HEADER, CLAIMS, otherSignature],
+  ].forEach((parts) =>
+    assert.equal(readDigitalSeal(parts.join("."))?.verifies, false),
+  );
+});
+
+test("text that is no seal reads as none", () => {
+  const claims = z.record(z.string(), z.unknown()).parse(jsonOf(CLAIMS));
+  const header = z.record(z.string(), z.unknown()).parse(jsonOf(HEADER));
+  [
+    "",
+    "https://example.com",
+    SEAL.slice(0, -1),
+    `${SEAL}A`,
+    [partOf({ ...header, alg: "none" }), CLAIMS, SIGNATURE].join("."),
+    [partOf({ ...header, alg: "HS256" }), CLAIMS, SIGNATURE].join("."),
+    [HEADER, partOf({ ...claims, admin: true }), SIGNATURE].join("."),
+    [HEADER, partOf({ ...claims, kind: "diploma" }), SIGNATURE].join("."),
   ].forEach((other) => assert.equal(readDigitalSeal(other), undefined));
 });

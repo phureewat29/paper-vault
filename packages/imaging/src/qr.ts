@@ -28,13 +28,13 @@ const readableByZxing = async (image: Uint8Array): Promise<Uint8Array> => {
 };
 
 /**
- * The bytes of the QR codes a photo or scan shows, none when it shows none
- * or is not a PNG, JPEG or HEIC. ZXing decodes all but HEIC itself and finds a code
- * at any angle, so the photo needs no turning first.
+ * The text of the QR codes a photo or scan shows, none when it shows none
+ * or is not a PNG, JPEG or HEIC. ZXing decodes all but HEIC itself and finds
+ * a code at any angle, so the photo needs no turning first.
  */
 export const qrCodesIn = async (
   image: Uint8Array,
-): Promise<readonly Uint8Array[]> => {
+): Promise<readonly string[]> => {
   await ready();
   const [, found] = await attemptAsync(async () =>
     readBarcodes(await readableByZxing(image), {
@@ -42,7 +42,5 @@ export const qrCodesIn = async (
       tryHarder: true,
     }),
   );
-  return (found ?? [])
-    .filter(({ isValid }) => isValid)
-    .map(({ bytes }) => bytes);
+  return (found ?? []).filter(({ isValid }) => isValid).map(({ text }) => text);
 };

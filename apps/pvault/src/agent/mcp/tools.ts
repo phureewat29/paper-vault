@@ -14,10 +14,8 @@ import {
   IssuanceId,
   KeyId,
   MAX_SIDES,
-  OFFLINE_CHECKS,
   PAPER_CHECKS,
-  PAPER_REGISTRY_CHECKS,
-  PublicKey,
+  PDF_CHECKS,
   Recipient,
   REGISTRY_CHECKS,
   RevokeInput,
@@ -64,7 +62,7 @@ const HandwrittenSignature = z.object({
   capturedAt: Instant,
 });
 
-/** An Issuance as a tool reports it: one Status, and no proof, which only the PDF needs. */
+/** An Issuance as a tool reports it: one Status, and no Attestation, which only the vault needs. */
 const Issuance = z.object({
   id: IssuanceId,
   status: Status,
@@ -120,17 +118,15 @@ const outboxOnly = (outboxPath: string): string =>
 const CHECK_MEANINGS: Readonly<Record<CheckName, string>> = {
   digital_seal_found:
     "the photo or scan shows a QR code that holds a Digital seal",
-  digital_seal_valid: "the seal's signature verifies",
-  proof_well_formed: "the PDF carries a statement and proof that can be read",
-  file_unmodified: "the file is byte for byte what was issued",
-  attestation_valid: "the agent's attestation over the statement verifies",
-  countersignature_valid: "the vault's countersignature verifies",
+  digital_seal_valid:
+    "the seal's signature verifies, in a PDF under the key that signed the file",
+  pdf_signature_found: "the PDF carries a vault's PDF signature",
+  pdf_signature_valid:
+    "the PDF signature verifies under the key in its certificate",
+  file_unmodified: "no byte has changed since the vault signed the file",
   issued_by_this_vault: "this vault signed the copy",
-  signer_registered:
-    "the signing agent key was registered when the copy was issued",
   recorded:
-    "this vault holds the issuance the copy names, and for a PDF with this statement",
-  anchored: "this vault's audit ledger holds the entry the proof points to",
+    "this vault holds the issuance the copy names, and a PDF starts with the pages it issued",
   not_revoked: "the copy has not been revoked",
   not_expired: "the copy's expiry, if it has one, has not passed",
 };
@@ -143,7 +139,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "whoami",
     title: "Who am I",
     description:
-      "Call this first. Returns principalName, the one person or company whose vault this is, who signs every copy and whose name it prints. A document they keep in it may name someone else, such as the company they direct: deposit and certify what the user gives; name and keyId, the agent key this agent signs with; agentKeyPath, that key's file; vault, the vault it talks to, with its url, keyId and publicKey; defaultCertification: the lines a copy carries unless overlayLines replace them, with {purpose}, {recipient} and {expiresAt} where certify_copy's purpose, recipient and expiry go. A line with {recipient} or {expiresAt} is printed only when certify_copy is given that value; the other lines are printed as they are. Their language is the language to write a purpose in; and timeZone, the IANA time zone, such as Asia/Bangkok, whose clocks the copy's dates are printed on.",
+      "Call this first. Returns principalName, the one person or company whose vault this is, who signs every copy and whose name it prints. A document they keep in it may name someone else, such as the company they direct: deposit and certify what the user gives; name and keyId, the agent key this agent signs with; agentKeyPath, that key's file; vault, the vault it talks to, with its url and keyId, the id of the key that signs its copies; defaultCertification: the lines a copy carries unless overlayLines replace them, with {purpose}, {recipient} and {expiresAt} where certify_copy's purpose, recipient and expiry go. A line with {recipient} or {expiresAt} is printed only when certify_copy is given that value; the other lines are printed as they are. Their language is the language to write a purpose in; and timeZone, the IANA time zone, such as Asia/Bangkok, whose clocks the copy's dates are printed on.",
     hints: READS,
     input: z.strictObject({}),
     fields: {},
@@ -151,7 +147,7 @@ export const TOOLS: readonly McpTool[] = [
       name: z.string(),
       keyId: KeyId,
       agentKeyPath: z.string(),
-      vault: z.object({ url: z.string(), keyId: KeyId, publicKey: PublicKey }),
+      vault: z.object({ url: z.string(), keyId: KeyId }),
       principalName: z.string(),
       defaultCertification: z.array(z.string()),
       timeZone: z.string(),
@@ -224,7 +220,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "certify_copy",
     title: "Certify a copy",
     description:
-      "Issues a certified copy of one source document as a signed PDF. The copy carries the default certification that whoami reports, with purpose, recipient and expiresAt in their places, unless overlayLines replace it. Narrow the copy to the one use the user asks for: purpose names that use, recipient whom the copy is handed to, and expiresAt until when it may be used, as far as the user's words say; never invent a recipient or an expiry the user did not give. Write purpose in the language of that certification, translating the user's words if they are in another language, and tell the user the exact words you used. Decide handwrittenSignature for each copy: the one the user names, or the only one list_signatures gives; when it gives several and the user named none, ask the user first. Every field is listed as required so that strict function calling works: pass JSON null for recipient, expiresAt and overlayLines unless the user gave them. The vault always keeps the PDF in its outbox, and with outputPath this tool also saves it at that path. Before anything is issued, it refuses an outputPath whose folder is missing or takes no new files, or where a file already is; it never overwrites a file. The result gives issuanceId, sourceDocumentId, status, recipient, expiresAt, the statement, outboxPath (where the vault keeps the PDF) and either savedTo (the absolute path of the saved file) or, when outputPath was null, notSaved (where the PDF is). statement.overlayLines are the lines printed on the copy: the default certification with purpose filled in, or the overlayLines you gave. statement holds recipient and expiresAt only when they were set.",
+      "Issues a certified copy of one source document as a signed PDF. The copy carries the default certification that whoami reports, with purpose, recipient and expiresAt in their places, unless overlayLines replace it. Narrow the copy to the one use the user asks for: purpose names that use, recipient whom the copy is handed to, and expiresAt until when it may be used, as far as the user's words say; never invent a recipient or an expiry the user did not give. Write purpose in the language of that certification, translating the user's words if they are in another language, and tell the user the exact words you used. Decide handwrittenSignature for each copy: the one the user names, or the only one list_signatures gives; when it gives several and the user named none, ask the user first. Every field is listed as required so that strict function calling works: pass JSON null for recipient, expiresAt and overlayLines unless the user gave them. The vault always keeps the PDF in its outbox, and with outputPath this tool also saves it at that path. Before anything is issued, it refuses an outputPath whose folder is missing or takes no new files, or where a file already is; it never overwrites a file. The result gives issuanceId, sourceDocumentId, status, recipient, expiresAt, the statement, outboxPath (where the vault keeps the PDF), and either savedTo (the absolute path of the saved file) or, when outputPath was null, notSaved (where the PDF is). statement.overlayLines are the lines printed on the copy: the default certification with purpose filled in, or the overlayLines you gave. statement holds recipient and expiresAt only when they were set.",
     hints: ADDS,
     input: CertifyRequest.extend({
       recipient: RecipientMeant.optional(),
@@ -235,15 +231,15 @@ export const TOOLS: readonly McpTool[] = [
       sourceDocumentId:
         "The source document to copy: src_ and 32 hex digits, from list_documents or deposit_document.",
       purpose:
-        "What the copy is for: a short phrase naming the one use, as narrowly as the user's words allow, that reads correctly as it stands in place of {purpose} in the default certification that whoami reports. Write it in that certification's language, translated from the user's words if they are in another language: for a Thai certification, 'to open a bank account' becomes เปิดบัญชีธนาคาร. One line, at most 200 characters, no space at either end. It goes into the certification and the statement exactly as given.",
+        "What the copy is for: a short phrase naming the one use, as narrowly as the user's words allow, that reads correctly as it stands in place of {purpose} in the default certification that whoami reports. Write it in that certification's language, translated from the user's words if they are in another language: for a Thai certification, 'to open a bank account' becomes เปิดบัญชีธนาคาร. One line, at most 150 characters, no space at either end. It goes into the certification and the statement exactly as given.",
       recipient:
-        "Whom the copy is handed to: the bank, company, embassy, office or person the user names as receiving it, as the user names it; never the vault's principal, whose document it is. The default certification prints it in place of {recipient}, so the copy may serve only that recipient. One line, at most 200 characters. Null: the user named none, and the copy names no recipient; never guess one. The text 'null', 'undefined' or 'none' is refused: pass JSON null.",
+        "Whom the copy is handed to: the bank, company, embassy, office or person the user names as receiving it, as the user names it; never the vault's principal, whose document it is. The default certification prints it in place of {recipient}, so the copy may serve only that recipient. One line, at most 150 characters. Null: the user named none, and the copy names no recipient; never guess one. The text 'null', 'undefined' or 'none' is refused: pass JSON null.",
       expiresAt:
         "When the copy stops being valid, as RFC 3339 with Z or a UTC offset; fractional seconds are allowed. The default certification prints it in place of {expiresAt} on the clocks of the timeZone that whoami reports, so write the time the user means on those clocks with that zone's offset: when the user names a last day, 23:59 of that day, so that with Asia/Bangkok, until 31 January 2027 is 2027-01-31T23:59:00+07:00. Null: the user gave no time limit, and the copy never expires.",
       overlayLines:
         "1 to 6 lines, each at most 300 characters, that replace the default certification on the copy. Null: the copy carries the default certification.",
       handwrittenSignature:
-        "Required. The handwritten signature that goes on this copy, by its hws_ id from list_signatures: the one the user names, or the only one there is. When there are several and the user named none, ask the user which before calling. 'none' only when the user wants none; the PDF is still signed by the agent and countersigned by the vault.",
+        "Required. The handwritten signature that goes on this copy, by its hws_ id from list_signatures: the one the user names, or the only one there is. When there are several and the user named none, ask the user which before calling. 'none' only when the user wants none; the vault still signs the PDF.",
       outputPath:
         "Absolute path of a new PDF file on this machine; '~' is not expanded. You need not check the path first: before anything is issued, the tool refuses it as folder_not_found, folder_unwritable or file_exists, and it never overwrites a file. After such a refusal, ask the user in your answer for another path, and use only what the user answers: never pick a folder or file name yourself, never look at, create or change a folder or file with a shell or any tool outside paper-vault, and do not call certify_copy again until the user answers. Until then, skip any step that uses this copy, such as verify_copy, say so, and never verify or report another copy in its place. Null: the PDF stays in the vault's outbox only; pass null only if the user asks for that.",
     },
@@ -309,7 +305,7 @@ export const TOOLS: readonly McpTool[] = [
   defineTool({
     name: "verify_copy",
     title: "Verify a copy",
-    description: `Checks a certified copy: an issued PDF, or a photo or scan of a printed copy as PNG, JPEG or HEIC, read by the Digital seal in its QR code. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy. Returns valid, true only when every check passes; issuanceId, the issuance the copy names; vaultKeyId, the key id of the vault whose signature on the copy verifies, absent when none does; for a photo or scan whose seal verifies, digitalSeal: principalName, kind, purpose, recipient, issuedAt and expiresAt; and checks, a list of {name, passed}. A PDF gets these checks: ${inWords([...OFFLINE_CHECKS, ...REGISTRY_CHECKS])}. A photo or scan gets these: ${inWords([...PAPER_CHECKS, ...PAPER_REGISTRY_CHECKS])}. For a photo or scan, give the user digitalSeal to compare with the paper: the seal covers those words only, so for the picture, ask for the PDF. A copy from another vault fails issued_by_this_vault: say so, give its vaultKeyId for the user to compare with a key id they trust, and say that only that vault can tell whether it was revoked.`,
+    description: `Checks a certified copy: an issued PDF, or a photo or scan of a printed copy as PNG, JPEG or HEIC, read by the Digital seal in its QR code, a signed JWT. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy. Returns valid, true only when every check passes; issuanceId, the issuance the copy names; vaultKeyId, the key id of the vault whose signature on the copy verifies, absent when none does; digitalSeal, the words of the copy that the vault signed, given only when the seal verifies: principalName, kind, purpose, recipient, issuedAt and expiresAt; and checks, a list of {name, passed}. A PDF gets these checks: ${inWords([...PDF_CHECKS, ...REGISTRY_CHECKS])}. A photo or scan gets these: ${inWords([...PAPER_CHECKS, ...REGISTRY_CHECKS])}. For a photo or scan, give the user digitalSeal to compare with the paper: the seal covers those words only, so for the picture, ask for the PDF. A copy from another vault fails issued_by_this_vault: say so, give its vaultKeyId for the user to compare with a key id they trust, and say that only that vault can tell whether it was revoked.`,
     hints: READS,
     input: z.strictObject({ path: AbsolutePath }),
     fields: {

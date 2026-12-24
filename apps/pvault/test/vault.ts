@@ -61,8 +61,7 @@ export const enrol = () => {
   const { publicKey, keyId } = z
     .object({ publicKey: z.string(), keyId: z.string() })
     .parse(pvault(["keygen"]).out);
-  // About 1 key in 64 starts with "-": written with "=", it is still a value.
-  pvault(["key", "add", "--name", "assistant", `--key=${publicKey}`]);
+  pvault(["key", "add", "--name", "assistant", "--key", publicKey]);
   return { publicKey, keyId };
 };
 

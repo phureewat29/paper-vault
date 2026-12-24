@@ -15,8 +15,8 @@ import {
 
 type Point = readonly [number, number];
 
-// Above a Footer whose QR code, version 13, stands 55.2 pt tall.
-const CONTENT = contentAbove(73.2);
+// Above a Footer whose QR code, version 20, stands 77.6 pt tall.
+const CONTENT = contentAbove(95.6);
 
 /** A point through `cm` operators written in this order: the last one written acts first. */
 const through = (matrices: readonly Matrix[], point: Point): Point =>

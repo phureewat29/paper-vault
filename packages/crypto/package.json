@@ -10,6 +10,7 @@
     "@noble/curves": "^2.5.0",
     "@noble/hashes": "^2.5.0",
     "@paper-vault/validators": "workspace:*",
-    "es-toolkit": "catalog:"
+    "es-toolkit": "catalog:",
+    "zod": "catalog:"
   }
 }

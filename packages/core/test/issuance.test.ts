@@ -5,13 +5,11 @@ import type { Statement } from "@paper-vault/validators";
 import {
   Attestation,
   CertifyRequest,
-  Countersignature,
   Hash,
   Instant,
   IssuanceId,
   KeyId,
   PrincipalId,
-  PublicKey,
   SourceDocumentId,
 } from "@paper-vault/validators";
 
@@ -64,14 +62,7 @@ const statementOf = (given: object = {}): Statement => {
     body: { hash: bodyHash, sizeBytes: 1000, pageCount: 1 },
   };
 };
-const proof = {
-  v: 1 as const,
-  signerKey: PublicKey.parse("A".repeat(43)),
-  attestation: Attestation.parse("B".repeat(86)),
-  vaultKey: PublicKey.parse("C".repeat(43)),
-  anchor: { index: 7, entryHash: bodyHash },
-  countersignature: Countersignature.parse("D".repeat(86)),
-};
+const attestation = Attestation.parse("B".repeat(86));
 
 test("without overlay lines the default certification names the purpose", () => {
   assert.deepEqual(statementOf().overlayLines, [
@@ -144,7 +135,7 @@ test("a draft is refused when its lines or its expiry break a rule", () => {
     err({ kind: "too_many_overlay_lines" }),
   );
   assert.deepEqual(
-    draft({ purpose: "p".repeat(200) }, ["{purpose} {purpose}"]),
+    draft({ purpose: "p".repeat(150) }, ["{purpose} {purpose}"]),
     err({ kind: "overlay_line_too_long" }),
   );
 });
@@ -184,7 +175,7 @@ test("finalize is for the preparing agent, in the window, with the same body and
 
 test("an issuance is finalized once and revoked once", () => {
   const issuance = prepared(statementOf(), sourceDocumentId);
-  const issued = finalized(issuance, proof);
+  const issued = finalized(issuance, attestation);
   const good = {
     signerKeyId: facts.signerKeyId,
     bodyHash,
@@ -216,7 +207,7 @@ test("an issuance is finalized once and revoked once", () => {
 test("expired is a status worked out from the clock, not a state", () => {
   const expiring = finalized(
     prepared(statementOf({ expiresAt: later(60) }), sourceDocumentId),
-    proof,
+    attestation,
   );
   assert.equal(statusOf(expiring, later(59)), "finalized");
   assert.equal(statusOf(expiring, later(60)), "expired");
@@ -229,7 +220,7 @@ test("expired is a status worked out from the clock, not a state", () => {
   );
   assert.equal(
     statusOf(
-      finalized(prepared(statementOf(), sourceDocumentId), proof),
+      finalized(prepared(statementOf(), sourceDocumentId), attestation),
       later(9999),
     ),
     "finalized",

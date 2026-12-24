@@ -39,7 +39,7 @@ export type AccessPorts = {
     signature: RequestSignature,
     agentKey: PublicKey,
   ) => boolean;
-  readonly vaultKey: PublicKey;
+  readonly vaultKeyId: KeyId;
   /** Whose vault this is. Whoami reports it (A8). */
   readonly principalName: string;
   /** The vault's setting that Issuance writes when an Agent gives no overlay lines. Whoami reports it (A6). */
@@ -148,7 +148,7 @@ export const whoami =
     name,
     keyId,
     principalName: ports.principalName,
-    vault: { keyId: ports.keyIdOf(ports.vaultKey), publicKey: ports.vaultKey },
+    vault: { keyId: ports.vaultKeyId },
     defaultCertification: ports.defaultCertification,
     timeZone: ports.timeZone,
   });

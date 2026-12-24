@@ -7,7 +7,7 @@ An agent in one file, `agent.ts`: a model on OpenRouter works the vault through 
 1. The agent deposits a phone photo of a drawn ID card, a HEIC as an iPhone takes it. The vault straightens it, and the agent certifies a copy with the only handwritten signature there is.
 2. The operator adds a second signature, and adds and removes a third. Asked for another copy, the agent asks which signature to use, then uses the one it is told.
 3. The agent revokes the first copy.
-4. The operator revokes the agent's key. The vault refuses it from then on, another computer's key still works, and the copy the revoked key signed still verifies.
+4. The operator revokes the agent's key. The vault refuses it from then on, another computer's key still works, and the copy it asked for still verifies.
 
 The run prints every check and exits 1 if one fails. To run it on the sources instead of the published package:
 

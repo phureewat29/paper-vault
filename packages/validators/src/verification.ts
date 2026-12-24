@@ -5,21 +5,12 @@ import { KeyId } from "./encodings.ts";
 import { IssuanceId } from "./ids.ts";
 
 /** What an issued PDF proves from the file alone, at the Verifier's time. */
-export const OFFLINE_CHECKS = [
-  "proof_well_formed",
+export const PDF_CHECKS = [
+  "pdf_signature_found",
+  "pdf_signature_valid",
   "file_unmodified",
-  "attestation_valid",
-  "countersignature_valid",
+  "digital_seal_valid",
   "not_expired",
-] as const;
-
-/** What only the vault that issued a PDF can tell. */
-export const REGISTRY_CHECKS = [
-  "issued_by_this_vault",
-  "signer_registered",
-  "recorded",
-  "anchored",
-  "not_revoked",
 ] as const;
 
 /** What a photo or scan of a printed copy proves from its Digital seal alone, at the Verifier's time. */
@@ -29,17 +20,17 @@ export const PAPER_CHECKS = [
   "not_expired",
 ] as const;
 
-/** The Registry's checks that a Digital seal can answer: it names no signer and no anchor. */
-export const PAPER_REGISTRY_CHECKS = [
+/** What only the vault that issued a copy can tell. */
+export const REGISTRY_CHECKS = [
   "issued_by_this_vault",
   "recorded",
   "not_revoked",
-] as const satisfies readonly (typeof REGISTRY_CHECKS)[number][];
+] as const;
 
 export const CheckName = z.enum([
-  ...OFFLINE_CHECKS,
-  ...REGISTRY_CHECKS,
+  ...PDF_CHECKS,
   ...PAPER_CHECKS,
+  ...REGISTRY_CHECKS,
 ]);
 export type CheckName = z.infer<typeof CheckName>;
 
@@ -47,12 +38,12 @@ export const Check = z.strictObject({ name: CheckName, passed: z.boolean() });
 export type Check = z.infer<typeof Check>;
 
 /**
- * `issuanceId` is what the file's proof or seal names, there whenever it can
+ * `issuanceId` is what the copy's Digital seal names, there whenever it can
  * be read, even if a Check fails. `vaultKeyId` names the vault key whose
- * signature on the copy verifies: the PDF's countersignature or the paper's
- * Digital seal. It proves which key signed, so the Verifier holds it against
- * a vault key they trust. `digitalSeal` is what the seal of a paper copy
- * says, there whenever its signature verifies.
+ * signature on the copy verifies: the PDF signature, or the paper's Digital
+ * seal. It proves which key signed, so the Verifier holds it against a key
+ * id they trust. `digitalSeal` is what the seal says, there whenever its
+ * signature verifies.
  */
 export const Verdict = z.strictObject({
   valid: z.boolean(),

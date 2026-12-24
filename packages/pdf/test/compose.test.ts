@@ -35,22 +35,28 @@ const bodies = {
 const load = (bytes: Uint8Array) =>
   PDFDocument.load(bytes, { updateMetadata: false });
 
+/** What each page draws, in order, as its content stream says it. */
+const contentsOf = async (bytes: Uint8Array): Promise<readonly string[]> => {
+  const doc = await load(bytes);
+  return doc.getPages().map((page) => {
+    const contents = page.node.Contents();
+    const stream =
+      contents instanceof PDFArray
+        ? doc.context.lookup(contents.get(0))
+        : contents;
+    return stream instanceof PDFRawStream
+      ? latin1.decode(decodePDFRawStream(stream).decode())
+      : "";
+  });
+};
+
 /** The size the first image on the first page is drawn at, in points. */
 const drawn = async (
   source: (typeof copies.png)["source"],
   digitalSeal = copies.png.digitalSeal,
 ) => {
   const body = await composeBody({ ...copies.png, source, digitalSeal });
-  const doc = await load(body.bytes);
-  const contents = doc.getPages().at(0)?.node.Contents();
-  const stream =
-    contents instanceof PDFArray
-      ? doc.context.lookup(contents.get(0))
-      : contents;
-  const written =
-    stream instanceof PDFRawStream
-      ? latin1.decode(decodePDFRawStream(stream).decode())
-      : "";
+  const [written = ""] = await contentsOf(body.bytes);
   const [, width, height] =
     /^([\d.]+) 0 0 ([\d.]+) [\d.]+ [\d.]+ cm$/m.exec(written) ?? [];
   return { width: Number(width), height: Number(height) };
@@ -88,7 +94,7 @@ describe("composeBody", () => {
     assert.doesNotMatch(text, /Sarabun/);
   });
 
-  test("points the proof attachment one past the Body's last object, even when a soft mask is added on flush", async () => {
+  test("points the PDF signature one past the Body's last object, even when a soft mask is added on flush", async () => {
     const translucent = png(30, 20, (x, y) => [200, 40, 40, (x * y) % 256]);
     const body = await composeBody({
       ...copies.png,
@@ -97,7 +103,8 @@ describe("composeBody", () => {
     const text = latin1.decode(body.bytes);
     const size = /trailer\n<<\n\/Size (\d+)\n/.exec(text)?.[1];
     assert.match(text, /\/SMask \d+ 0 R/);
-    assert.match(text, new RegExp(`/EF <<\\n/F ${size} 0 R`));
+    assert.match(text, new RegExp(`/DocMDP ${size} 0 R`));
+    assert.match(text, new RegExp(`/V ${size} 0 R`));
     assert.match(text, new RegExp(`\\nxref\\n0 ${size}\\n`));
   });
 
@@ -171,14 +178,14 @@ describe("composeBody", () => {
         png(100, 400, () => [250, 250, 250]),
       ),
     ];
-    const [beside323, beside150] = await Promise.all([
+    const [besideLong, besideShort] = await Promise.all([
       drawn(tall, DIGITAL_SEAL),
-      drawn(tall, DIGITAL_SEAL.subarray(0, 150)),
+      drawn(tall, DIGITAL_SEAL.slice(0, 400)),
     ]);
-    assert.ok(Math.abs(beside323.height - 720.69) < 0.01);
+    assert.ok(Math.abs(besideLong.height - 698.29) < 0.01);
     assert.ok(
-      Math.abs(beside150.height - (720.69 + 20 * 0.8)) < 0.01,
-      "version 8 stands 20 modules of 0.8 pt shorter than version 13",
+      Math.abs(besideShort.height - (698.29 + 20 * 0.8)) < 0.01,
+      "version 15 stands 20 modules of 0.8 pt shorter than version 20",
     );
   });
 
@@ -189,7 +196,7 @@ describe("composeBody", () => {
       composeBody({ ...copies.png, ink: undefined }),
       composeBody({
         ...copies.png,
-        digitalSeal: DIGITAL_SEAL.subarray(0, 150),
+        digitalSeal: DIGITAL_SEAL.slice(0, 400),
       }),
     ]);
     [renamed, rezoned, unsigned, resealed].forEach((body) =>

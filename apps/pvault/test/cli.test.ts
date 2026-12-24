@@ -126,18 +126,15 @@ test("an agent certifies a copy with the signature it was told to use, and anyon
   assert.equal(kindOf(pvault(["keygen"]).err), "agent_key_exists");
   assert.equal(
     kindOf(
-      pvault(["key", "add", "--name", "twin", `--key=${key.publicKey}`]).err,
+      pvault(["key", "add", "--name", "twin", "--key", key.publicKey]).err,
     ),
     "key_already_registered",
   );
+  const { publicKey: laptop } = z
+    .object({ publicKey: z.string() })
+    .parse(pvault(["keygen", "--out", file("laptop.key")]).out);
   assert.equal(
-    pvault([
-      "key",
-      "add",
-      "--name",
-      "laptop",
-      "--key=-dG1H_wqdOeZZpxwCkXsxOZeeYjqS32YE2EzCPqxrE8",
-    ]).status,
+    pvault(["key", "add", "--name", "laptop", "--key", laptop]).status,
     0,
   );
 
