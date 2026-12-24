@@ -106,15 +106,25 @@ const answerTo =
     };
   };
 
+/** What was said so far. A new one starts with nothing. */
+export type Conversation = readonly Message[];
+
 /**
- * Gives the model `task`, the vault's tools and the server's instructions,
- * calls each tool it asks for in order, and returns its last answer.
+ * Says `words` to the model as the user, with the vault's tools and the
+ * server's instructions, calls each tool it asks for in order, and returns
+ * its answer with the conversation to go on from.
  */
 export const ask = async (
   client: Client,
-  task: string,
   model: Model,
-): Promise<string> => {
+  words: string,
+  earlier: Conversation = [
+    { role: "system", content: client.getInstructions() ?? "" },
+  ],
+): Promise<{
+  readonly answer: string;
+  readonly conversation: Conversation;
+}> => {
   const tools = (await client.listTools()).tools.map(
     ({ name, description, inputSchema }) => ({
       type: "function",
@@ -126,13 +136,13 @@ export const ask = async (
     }),
   );
   const turn = async (
-    messages: readonly Message[],
+    messages: Conversation,
     callsLeft: number,
-  ): Promise<string> => {
+  ): ReturnType<typeof ask> => {
     const reply = await replyTo(model, messages, tools);
     const calls = reply.tool_calls ?? [];
     return calls.length === 0 || callsLeft === 1
-      ? (reply.content ?? "")
+      ? { answer: reply.content ?? "", conversation: [...messages, reply] }
       : turn(
           [
             ...messages,
@@ -148,11 +158,5 @@ export const ask = async (
           callsLeft - 1,
         );
   };
-  return turn(
-    [
-      { role: "system", content: client.getInstructions() ?? "" },
-      { role: "user", content: task },
-    ],
-    MAX_MODEL_CALLS,
-  );
+  return turn([...earlier, { role: "user", content: words }], MAX_MODEL_CALLS);
 };
