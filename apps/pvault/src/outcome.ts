@@ -5,7 +5,6 @@ import { attempt } from "es-toolkit";
 import { z } from "zod";
 
 import type { Result } from "@paper-vault/core/result";
-import type { Verdict } from "@paper-vault/validators";
 import { andThen, err, match, ok } from "@paper-vault/core/result";
 import {
   Label,
@@ -45,9 +44,6 @@ export const checked = (report: unknown, passed: boolean): Outcome => ({
 
 export const outcomeOf = (result: Result<unknown, Rejection>): Outcome =>
   match(result, { ok: done, err: failed });
-
-export const judged = (verdict: Verdict): Outcome =>
-  checked(verdict, verdict.valid);
 
 export type Command = (argv: readonly string[]) => Promise<Outcome>;
 

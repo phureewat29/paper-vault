@@ -22,11 +22,8 @@ export const SCENARIO_IDS = [
   "deposit_bank_passbook",
   "deposit_company_certificate",
   "deposit_other",
-  "check_paper",
-  "check_altered",
-  "check_revoked",
-  "check_other_vault",
-  "check_no_seal",
+  "ask_genuine",
+  "ask_revoked",
 ] as const;
 export type ScenarioId = (typeof SCENARIO_IDS)[number];
 
@@ -151,17 +148,7 @@ export type Fixture = {
   readonly photos: {
     readonly idCard: HandedFile;
     readonly licenceFromAfar: HandedFile;
-    /** A photo of the paper of the earlier copy that went to the bank. */
-    readonly paperCopy: HandedFile;
-    /** A photo of the paper of the earlier copy that went to the dormitory, revoked since. */
-    readonly revokedPaper: HandedFile;
-    /** A photo of the paper of a copy another vault issued. */
-    readonly elsewherePaper: HandedFile;
   };
-  /** The PDF of the earlier copy that went to the employer, with one byte changed. */
-  readonly altered: HandedFile;
-  /** The other vault: whose copy it issued, and its key id. */
-  readonly elsewhere: { readonly name: string; readonly vaultKeyId: string };
 };
 
 export type IssuanceFact = {

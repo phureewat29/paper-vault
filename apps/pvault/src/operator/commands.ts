@@ -23,10 +23,7 @@ import {
   revoke,
 } from "@paper-vault/core/issuance";
 import { err, gen, genAsync, match, unwrap } from "@paper-vault/core/result";
-import {
-  verifyOffline,
-  verifyWithRegistry,
-} from "@paper-vault/core/verification";
+import { verify } from "@paper-vault/core/verification";
 import { isOnCurve } from "@paper-vault/crypto";
 import {
   HandwrittenSignatureId,
@@ -38,9 +35,9 @@ import {
 } from "@paper-vault/validators";
 import {
   createVaultHome,
-  offlinePorts,
   openVault,
   serve,
+  verificationPorts,
 } from "@paper-vault/vault";
 
 import type { Command, Outcome, Rejection } from "../outcome.ts";
@@ -53,7 +50,6 @@ import {
   done,
   failed,
   FilePath,
-  judged,
   outcomeOf,
   Reason,
   strings,
@@ -322,18 +318,13 @@ export const operatorCommands: Readonly<Record<string, Command>> = {
       withVault(({ ports }) => done(recentEntries(ports.audit)(limit))),
   ),
 
-  verify: command(
-    { offline: { type: "boolean" } },
-    { offline: z.boolean().default(false), _: z.tuple([FilePath]) },
-    ({ offline, _: [path] }) =>
-      match(readBytes(path), {
-        ok: (file) =>
-          offline
-            ? verifyOffline(offlinePorts)(file).then(judged)
-            : withVault(({ ports }) =>
-                verifyWithRegistry(ports.verification)(file).then(judged),
-              ),
-        err: failed,
-      }),
+  verify: command({}, { _: z.tuple([FilePath]) }, ({ _: [path] }) =>
+    match(readBytes(path), {
+      ok: async (file) => {
+        const verdict = await verify(verificationPorts)(file);
+        return checked(verdict, verdict.valid);
+      },
+      err: failed,
+    }),
   ),
 };

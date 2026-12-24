@@ -285,10 +285,10 @@ const retake = (what: string): string =>
 
 const OfPhoto = z.object({ side: Side, path: z.string() });
 
-// A small model verified an older copy in place of one a refused save never
+// A small model reported an older copy in place of one a refused save never
 // made.
 const UNMADE_COPY =
-  "A step that uses this copy, such as verifying or sending it, depends on that answer: the agent skips it for now, says so, and never verifies or reports another copy in its place.";
+  "A step that uses this copy, such as sending it, depends on that answer: the agent skips it for now, says so, and never uses or reports another copy in its place.";
 
 /**
  * Each clause answers a small model's mistake: a bare "stop here" dropped

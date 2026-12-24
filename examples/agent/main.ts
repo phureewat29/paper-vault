@@ -91,11 +91,11 @@ const signatureOf = (label: string) =>
       "y\n",
     ),
   ).id;
-/** The handwritten signature on each copy the vault has issued. */
+/** The copies the vault has issued, the earliest first. */
+const issuances = () => Issuances.parse(pvault(["issuance", "list"]));
+/** The handwritten signature on each. */
 const signedWith = () =>
-  Issuances.parse(pvault(["issuance", "list"])).map(
-    ({ statement }) => statement.handwrittenSignature?.id,
-  );
+  issuances().map(({ statement }) => statement.handwrittenSignature?.id);
 
 pvault(["init", "--vault-only", "--name", PRINCIPAL_NAME]);
 const { keyId: agentKeyId } = keyAt(AGENT_KEY, "example");
@@ -127,7 +127,7 @@ copyFileSync(ours("id-card.heic"), photo);
 const job = await ask(
   client,
   model,
-  `Here is a photo of my ID card: ${photo}. Keep it in Paper Vault, then certify a copy for a job application at Siam Cement Group and save it at ${forJob}. Then check that the copy verifies.`,
+  `Here is a photo of my ID card: ${photo}. Keep it in Paper Vault, then certify a copy for a job application at Siam Cement Group and save it at ${forJob}.`,
 );
 const [deposited] = Documents.parse(pvault(["document", "list"]));
 const afterJob = {
@@ -135,8 +135,7 @@ const afterJob = {
     deposited?.files[0]?.rectifiedFrom ===
     createHash("sha256").update(readFileSync(photo)).digest("hex"),
   usedTheOnlySignature: existsSync(forJob) && isEqual(signedWith(), [everyday]),
-  jobCopyVerifies:
-    passes(["verify", "--offline", forJob]) && passes(["verify", forJob]),
+  jobCopyVerifies: passes(["verify", forJob]),
 };
 
 const formal = signatureOf("formal");
@@ -158,8 +157,7 @@ const afterChosen = {
   usedTheChosenSignature:
     existsSync(forBank) &&
     isEqual(new Set(signedWith()), new Set([everyday, formal])),
-  bankCopyVerifies:
-    passes(["verify", "--offline", forBank]) && passes(["verify", forBank]),
+  bankCopyVerifies: passes(["verify", forBank]),
 };
 
 const withdrawn = await ask(
@@ -169,8 +167,10 @@ const withdrawn = await ask(
   chosen.conversation,
 );
 const afterWithdrawn = {
-  revokedTheJobCopyOnly:
-    !passes(["verify", forJob]) && passes(["verify", forBank]),
+  revokedTheJobCopyOnly: isEqual(
+    issuances().map(({ status }) => status),
+    ["revoked", "finalized"],
+  ),
 };
 await client.close();
 

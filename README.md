@@ -21,13 +21,13 @@ Paper Vault issues certified copies of Thai documents, such as an ID card or a h
 
 Banks, employers, landlords and phone shops in Thailand usually want a photocopy of your ID card. You write สำเนาถูกต้อง ("certified true copy") on it, add what it is for, such as ใช้สำหรับสมัครงานเท่านั้น ("for a job application only"), and sign it. Nothing enforces that line: whoever has the paper can copy it again, and you cannot revoke it or tell whether someone changed it.
 
-Paper Vault writes the same lines onto a PDF and signs the file. A check shows any change to the file, and you can revoke a copy after handing it over. Whoever gets a copy can check it with standard tools, without Paper Vault.
+Paper Vault writes the same lines onto a PDF and signs the file. Whoever gets a copy can check it with standard tools, without Paper Vault, and any change to the file shows.
 
 ## How it works
 
 The operator, the person who runs the vault, deposits each document as one image per side, or as a scan of whole pages, in PNG, JPEG, HEIC or PDF. In a phone photo, the vault finds the document, crops it, straightens it and turns it upright, with small models that run on your machine. The operator also adds one or more handwritten signatures, from a photo, an SVG file or a signature pad.
 
-Each agent signs its requests with a key of its own. The operator registers the public key, and that key opens the whole vault until the operator revokes it. Agents work through eight MCP tools, or the `pvault remote` CLI.
+Each agent signs its requests with a key of its own. The operator registers the public key, and that key opens the whole vault until the operator revokes it. Agents work through seven MCP tools, or the `pvault remote` CLI.
 
 You decide which signature goes on each copy: name it when you ask, and with several to choose from the agent asks you.
 
@@ -122,9 +122,9 @@ uv run --with "pyjwt[crypto]" check.py <QR code text> <key id>
 
 Then compare what it prints with the words on the paper.
 
-`pvault verify --offline <file>` runs the same checks on a PDF or on a photo or scan of a printed copy, and also needs no vault and no network.
+`pvault verify <file>` runs the same checks on a PDF or on a photo or scan of a printed copy, and also needs no vault and no network.
 
-Only the vault knows whether a copy was revoked. Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vault that, and whether it issued the copy. Revoking is permanent. The vault records every change in a hash-chained ledger, which `pvault audit verify` checks.
+No check of a copy can show that it was revoked: only the vault knows. `pvault issuance list` and the agent's `list_issuances` show it by the issuance id in the footer, so tell whoever holds a copy when you revoke it. Revoking is permanent. The vault records every change in a hash-chained ledger, which `pvault audit verify` checks.
 
 ## Security
 

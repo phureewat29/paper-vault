@@ -6,10 +6,6 @@ import type { AuditPorts } from "@paper-vault/core/audit";
 import type { CustodyPorts } from "@paper-vault/core/custody";
 import type { IssuancePorts } from "@paper-vault/core/issuance";
 import type { Result } from "@paper-vault/core/result";
-import type {
-  OfflinePorts,
-  RegistryPorts,
-} from "@paper-vault/core/verification";
 import { agentKeyStore, nonceStore } from "@paper-vault/core/access";
 import { ledgerStore, record } from "@paper-vault/core/audit";
 import {
@@ -37,21 +33,14 @@ import {
   mintSourceDocumentId,
   open,
   publicKeyOf,
-  readDigitalSeal,
-  readPdfSignature,
   seal,
   signPdfBytes,
   vaultCertificateOf,
   verifyAttestation,
   verifyRequest,
 } from "@paper-vault/crypto";
-import { qrCodesIn, rectifySheet, rectifySide } from "@paper-vault/imaging";
-import {
-  composeBody,
-  inspect,
-  pdfSignatureIn,
-  signPdf,
-} from "@paper-vault/pdf";
+import { rectifySheet, rectifySide } from "@paper-vault/imaging";
+import { composeBody, inspect, signPdf } from "@paper-vault/pdf";
 import { instantOf } from "@paper-vault/validators";
 
 import type { KeyFile, Settings } from "./vault-home.ts";
@@ -62,16 +51,6 @@ const CEREMONY_WINDOW_MS = 10 * 60 * 1000;
 const REQUEST_WINDOW_MS = 5 * 60 * 1000;
 
 const clock = () => instantOf(Date.now());
-
-/** All a Verifier needs: no vault, no key, no account, no network. */
-export const offlinePorts: OfflinePorts = {
-  pdfSignatureIn,
-  readPdfSignature,
-  qrCodesIn,
-  readDigitalSeal,
-  keyIdOf,
-  clock,
-};
 
 /**
  * The composition root. Every adapter meets its port here and nowhere
@@ -179,26 +158,11 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     ceremonyWindowMs: CEREMONY_WINDOW_MS,
   };
 
-  const verification: RegistryPorts = {
-    ...offlinePorts,
-    hash,
-    registry: {
-      vaultKey,
-      issuance: (id) => {
-        const found = issuances.find(id);
-        return found === undefined || found.state === "prepared"
-          ? undefined
-          : { statement: found.statement, revoked: found.state === "revoked" };
-      },
-    },
-  };
-
   const ports: Ports & { readonly audit: AuditPorts } = {
     access,
     audit,
     custody,
     issuance,
-    verification,
   };
   return {
     ports,

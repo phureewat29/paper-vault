@@ -161,10 +161,6 @@ export const createAgentClient = (options: {
         await attemptCall(() => trpc.issuance.export.query({ issuanceId })),
         delivered,
       ),
-    verify: (file: Uint8Array) =>
-      attemptCall(() =>
-        trpc.verification.verify.mutate({ contentBase64: toBase64(file) }),
-      ),
   };
 };
 

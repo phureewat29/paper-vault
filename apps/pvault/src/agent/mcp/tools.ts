@@ -1,7 +1,6 @@
 import { isAbsolute } from "node:path";
 import { z } from "zod";
 
-import type { CheckName } from "@paper-vault/validators";
 import { map } from "@paper-vault/core/result";
 import {
   Actor,
@@ -14,17 +13,13 @@ import {
   IssuanceId,
   KeyId,
   MAX_SIDES,
-  PAPER_CHECKS,
-  PDF_CHECKS,
   Recipient,
-  REGISTRY_CHECKS,
   RevokeInput,
   Side,
   SourceDocumentId,
   SourceDocumentKind,
   Statement,
   Status,
-  Verdict,
 } from "@paper-vault/validators";
 
 import type { McpTool } from "./tool.ts";
@@ -118,25 +113,6 @@ const outboxOnly = (outboxPath: string): string =>
 /** Said with each copy and not only in the description, which models forget by the time they write the message. */
 const SEND_INSTRUCTIONS =
   "In any message you write to go with this copy, include verificationInstructions in full, in the message's language, with every name and the key id unchanged. Without them its reader cannot check the copy.";
-
-const CHECK_MEANINGS: Readonly<Record<CheckName, string>> = {
-  digital_seal_found:
-    "the photo or scan shows a QR code that holds a Digital seal",
-  digital_seal_valid:
-    "the seal's signature verifies, in a PDF under the key that signed the file",
-  pdf_signature_found: "the PDF carries a vault's PDF signature",
-  pdf_signature_valid:
-    "the PDF signature verifies under the key in its certificate",
-  file_unmodified: "no byte has changed since the vault signed the file",
-  issued_by_this_vault: "this vault signed the copy",
-  recorded:
-    "this vault holds the issuance the copy names, and a PDF starts with the pages it issued",
-  not_revoked: "the copy has not been revoked",
-  not_expired: "the copy's expiry, if it has one, has not passed",
-};
-
-const inWords = (names: readonly CheckName[]): string =>
-  names.map((name) => `${name} (${CHECK_MEANINGS[name]})`).join("; ");
 
 export const TOOLS: readonly McpTool[] = [
   defineTool({
@@ -245,7 +221,7 @@ export const TOOLS: readonly McpTool[] = [
       handwrittenSignature:
         "Required. The handwritten signature that goes on this copy, by its hws_ id from list_signatures: the one the user names, or the only one there is. When there are several and the user named none, ask the user which before calling. 'none' only when the user wants none; the vault still signs the PDF.",
       outputPath:
-        "Absolute path of a new PDF file on this machine; '~' is not expanded. You need not check the path first: before anything is issued, the tool refuses it as folder_not_found, folder_unwritable or file_exists, and it never overwrites a file. After such a refusal, ask the user in your answer for another path, and use only what the user answers: never pick a folder or file name yourself, never look at, create or change a folder or file with a shell or any tool outside paper-vault, and do not call certify_copy again until the user answers. Until then, skip any step that uses this copy, such as verify_copy, say so, and never verify or report another copy in its place. Null: the PDF stays in the vault's outbox only; pass null only if the user asks for that.",
+        "Absolute path of a new PDF file on this machine; '~' is not expanded. You need not check the path first: before anything is issued, the tool refuses it as folder_not_found, folder_unwritable or file_exists, and it never overwrites a file. After such a refusal, ask the user in your answer for another path, and use only what the user answers: never pick a folder or file name yourself, never look at, create or change a folder or file with a shell or any tool outside paper-vault, and do not call certify_copy again until the user answers. Until then, skip any step that uses this copy, such as the message to send with it, say so, and never use or report another copy in its place. Null: the PDF stays in the vault's outbox only; pass null only if the user asks for that.",
     },
     output: z.object({
       issuanceId: IssuanceId,
@@ -284,7 +260,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "list_issuances",
     title: "List issuances",
     description:
-      "Lists the vault's issuances, the earliest first. Each gives id (the value certify_copy returns as issuanceId); status; sourceDocumentId; statement, which names the agent key that signed it as signerKeyId and holds recipient and expiresAt only when they were set; while the vault keeps its PDF, the outboxPath where it is; and, once revoked, revokedAt, revokedBy and reason. finalized: issued. expired: issued, and its expiry has passed. revoked: withdrawn for good, and the PDF is gone from the outbox. prepared: signing did not finish, and no PDF was issued.",
+      "Lists the vault's issuances, the earliest first. Only the vault knows which copies it issued and which it revoked: find a copy someone holds by the issuance id printed at its foot. Each gives id (the value certify_copy returns as issuanceId); status; sourceDocumentId; statement, which names the agent key that signed it as signerKeyId and holds recipient and expiresAt only when they were set; while the vault keeps its PDF, the outboxPath where it is; and, once revoked, revokedAt, revokedBy and reason. finalized: issued. expired: issued, and its expiry has passed. revoked: withdrawn for good, and the PDF is gone from the outbox. prepared: signing did not finish, and no PDF was issued.",
     hints: READS,
     input: z.strictObject({}),
     fields: {},
@@ -298,7 +274,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "revoke_issuance",
     title: "Revoke an issuance",
     description:
-      "Revokes a finalized issuance, with a reason. Permanent: verification fails for its PDF from then on. The result gives the issuance, revoked, in the form list_issuances lists.",
+      "Revokes a finalized issuance, with a reason. Permanent, and recorded only in the vault: the copy's own signatures still verify, so tell the user to tell whoever holds it. The result gives the issuance, revoked, in the form list_issuances lists.",
     hints: REVOKES,
     input: RevokeInput,
     fields: {
@@ -309,17 +285,5 @@ export const TOOLS: readonly McpTool[] = [
     output: z.object({ issuance: Issuance }),
     run: async (agent, input) =>
       map(await agent.revoke(input), (issuance) => ({ issuance })),
-  }),
-  defineTool({
-    name: "verify_copy",
-    title: "Verify a copy",
-    description: `Checks a certified copy: an issued PDF, or a photo or scan of a printed copy as PNG, JPEG or HEIC, read by the Digital seal in its QR code, a signed JWT. Call it on a copy you certify only after certify_copy has answered with its savedTo or outboxPath, never in the same batch of calls as certify_copy. Returns valid, true only when every check passes; issuanceId, the issuance the copy names; vaultKeyId, the key id of the vault whose signature on the copy verifies, absent when none does; digitalSeal, the words of the copy that the vault signed, given only when the seal verifies: principalName, kind, purpose, recipient, issuedAt and expiresAt; and checks, a list of {name, passed}. A PDF gets these checks: ${inWords([...PDF_CHECKS, ...REGISTRY_CHECKS])}. A photo or scan gets these: ${inWords([...PAPER_CHECKS, ...REGISTRY_CHECKS])}. For a photo or scan, give the user digitalSeal to compare with the paper: the seal covers those words only, so for the picture, ask for the PDF. A copy from another vault fails issued_by_this_vault: say so, give its vaultKeyId for the user to compare with a key id they trust, and say that only that vault can tell whether it was revoked.`,
-    hints: READS,
-    input: z.strictObject({ path: AbsolutePath }),
-    fields: {
-      path: "Absolute path, on this machine, of the PDF or of the PNG, JPEG or HEIC photo or scan of a printed copy. '~' is not expanded. When the vault runs on this machine, the outboxPath that certify_copy or list_issuances gives is such a path.",
-    },
-    output: Verdict,
-    run: (agent, { path }) => agent.verifyFile(path),
   }),
 ];

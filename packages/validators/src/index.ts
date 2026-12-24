@@ -6,4 +6,3 @@ export * from "./ids.ts";
 export * from "./issuance.ts";
 export * from "./statement.ts";
 export * from "./tags.ts";
-export * from "./verification.ts";

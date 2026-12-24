@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { crc32, deflateSync, inflateSync } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 
 import type { SourceDocumentKind } from "@paper-vault/validators";
 
@@ -30,7 +30,6 @@ const TABLE = 0x40;
 const RULE = 0x6e;
 const TEXT = 0x9c;
 const PHOTO = 0x86;
-const INK = 0x22;
 
 const chunk = (type: string, data: Buffer) => {
   const typed = Buffer.concat([Buffer.from(type, "latin1"), data]);
@@ -55,23 +54,15 @@ const pictureOf = (drawn: Sheet): Picture => ({
   greyAt: (x, y) => greyIn(drawn)(x / drawn.widthPx, y / drawn.heightPx),
 });
 
-/** What lies in front of the camera: its size, and its grey at a point given in fractions of its width and height. */
-type Flat = {
-  readonly widthPx: number;
-  readonly heightPx: number;
-  readonly grey: (u: number, v: number) => number;
-};
-
-const flatOf = (drawn: Sheet): Flat => ({ ...drawn, grey: greyIn(drawn) });
-
 const PHOTO_PX = { widthPx: 1600, heightPx: 1200 } as const;
 
 /** A phone photo taken from above of a sheet lying on a dark table, turned by `degrees`, `widthPx` wide in the photo. */
 const photographed = (
-  { grey, ...drawn }: Flat,
+  drawn: Sheet,
   degrees: number,
   widthPx: number,
 ): Picture => {
+  const grey = greyIn(drawn);
   const turn = (degrees * Math.PI) / 180;
   const heightPx = (widthPx * drawn.heightPx) / drawn.widthPx;
   return {
@@ -257,7 +248,7 @@ export const PHOTOS = {
   },
   licenceFromAfar: {
     fileName: "IMG_3311.png",
-    content: pngOf(photographed(flatOf(cardFront("left", 0xa8)), -4, 380)),
+    content: pngOf(photographed(cardFront("left", 0xa8), -4, 380)),
   },
 } as const satisfies Readonly<Record<string, Specimen>>;
 
@@ -299,115 +290,3 @@ export const HANDED: Readonly<Record<SourceDocumentKind, readonly Specimen[]>> =
       },
     ],
   };
-
-const MM_PER_PT = 25.4 / 72;
-// The Footer's form spans the width of an A4 page.
-const A4_WIDTH_PT = 595.28;
-
-/** The QR code an issued PDF's Footer draws: its rows of dark modules, and in millimetres its module and its distance from the page's right and bottom edges. */
-type FooterQr = {
-  readonly modules: readonly (readonly boolean[])[];
-  readonly moduleMm: number;
-  readonly rightMm: number;
-  readonly bottomMm: number;
-};
-
-/** The content stream of the first form in `pdf` whose box matches, and the numbers the match holds. */
-const formIn = (pdf: Uint8Array, box: RegExp) => {
-  const text = Buffer.from(pdf).toString("latin1");
-  const found = box.exec(text);
-  const start = text.indexOf("stream\n", found?.index) + 7;
-  return {
-    numbers: found?.slice(1).map(Number) ?? [],
-    ops: inflateSync(
-      pdf.subarray(start, text.indexOf("\nendstream", start)),
-    ).toString("latin1"),
-  };
-};
-
-/** Reads the QR code from its form, one unit a module and one rectangle a run of dark ones, and its place from the Footer that shows it. */
-const footerQrOf = (pdf: Uint8Array): FooterQr => {
-  const code = formIn(pdf, /\/BBox \[ 0 0 (\d+) \1 \]/);
-  const footer = formIn(pdf, /\/BBox \[ 0 0 595\.28 [\d.]+ \]/);
-  const [size = 0] = code.numbers;
-  const [module = 0, left = 0, bottom = 0] =
-    /([\d.]+) 0 0 [\d.]+ ([\d.]+) ([\d.]+) cm/
-      .exec(footer.ops)
-      ?.slice(1)
-      .map(Number) ?? [];
-  const dark = new Set(
-    [...code.ops.matchAll(/(\d+) (\d+) (\d+) 1 re/g)]
-      .map((found) => found.slice(1, 4).map(Number))
-      .flatMap(([x = 0, y = 0, width = 0]) =>
-        Array.from(
-          { length: width },
-          (_, at) => `${String(size - 1 - y)},${String(x + at)}`,
-        ),
-      ),
-  );
-  return {
-    modules: Array.from({ length: size }, (_, row) =>
-      Array.from({ length: size }, (_, column) =>
-        dark.has(`${String(row)},${String(column)}`),
-      ),
-    ),
-    moduleMm: module * MM_PER_PT,
-    rightMm: (A4_WIDTH_PT - left - size * module) * MM_PER_PT,
-    bottomMm: bottom * MM_PER_PT,
-  };
-};
-
-// As the Footer draws them: five lines of 4.5 pt text, 5.6 pt apart.
-const LEADING_MM = 5.6 * MM_PER_PT;
-const CAP_MM = 0.73 * 4.5 * MM_PER_PT;
-const FOOT_MM = { width: 100, height: 40 };
-const PX_PER_MM = 10;
-
-/**
- * The foot of a printed copy, 100 mm of the sheet's right side by its
- * bottom 40 mm: the QR code where the Footer drew it, and beside it five
- * bars at the heights of the Footer's lines, the last baseline level with
- * the code's bottom.
- */
-const footOfPage = ({
-  modules,
-  moduleMm,
-  rightMm,
-  bottomMm,
-}: FooterQr): Flat => {
-  const side = modules.length * moduleMm;
-  const bottom = FOOT_MM.height - bottomMm;
-  const qr = { left: FOOT_MM.width - rightMm - side, top: bottom - side };
-  const size = {
-    widthPx: FOOT_MM.width * PX_PER_MM,
-    heightPx: FOOT_MM.height * PX_PER_MM,
-  };
-  const behind = greyIn({
-    ...size,
-    shapes: [30, 55, 35, 15, 50].map((lengthMm, line): Shape => {
-      const baseline = bottom - (4 - line) * LEADING_MM;
-      return [
-        0.05,
-        (baseline - CAP_MM) / FOOT_MM.height,
-        0.05 + lengthMm / FOOT_MM.width,
-        baseline / FOOT_MM.height,
-        TEXT,
-      ];
-    }),
-  });
-  return {
-    ...size,
-    grey: (u, v) =>
-      modules[Math.floor((v * FOOT_MM.height - qr.top) / moduleMm)]?.[
-        Math.floor((u * FOOT_MM.width - qr.left) / moduleMm)
-      ] === true
-        ? INK
-        : behind(u, v),
-  };
-};
-
-/** A phone photo of the foot of a printed copy of `pdf`, turned on a table, as whoever holds the paper takes it to check the Digital seal. */
-export const paperPhotoOf = (pdf: Uint8Array, fileName: string): Specimen => ({
-  fileName,
-  content: pngOf(photographed(footOfPage(footerQrOf(pdf)), 3, 1400)),
-});

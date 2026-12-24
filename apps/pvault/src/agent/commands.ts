@@ -18,8 +18,6 @@ import {
   DEPOSIT,
   done,
   failed,
-  FilePath,
-  judged,
   outcomeOf,
   Reason,
   strings,
@@ -136,11 +134,6 @@ export const agentCommands: Readonly<Record<string, Command>> = {
           await agent.downloadTo(issuanceId, out ?? `${issuanceId}.pdf`),
         ),
       ),
-  ),
-  "remote verify": command({}, { _: z.tuple([FilePath]) }, ({ _: [path] }) =>
-    asAgent(async (agent) =>
-      match(await agent.verifyFile(path), { ok: judged, err: failed }),
-    ),
   ),
   "remote mcp": command(
     strings("url", "agent-key"),

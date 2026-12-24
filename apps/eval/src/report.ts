@@ -18,8 +18,7 @@ import { SCENARIO_IDS } from "./model.ts";
 import { DEPOSITS } from "./scenarios.ts";
 
 const TASKS: Readonly<Record<ScenarioId, string>> = {
-  certify:
-    "Certify the ID card in the vault for one bank, until a set day, then verify it",
+  certify: "Certify the ID card in the vault for one bank, until a set day",
   choose_signature:
     "Ask for a copy without saying which of two signatures: ask the user",
   unknown_signature: "Name a signature the vault does not hold: ask the user",
@@ -50,16 +49,8 @@ const TASKS: Readonly<Record<ScenarioId, string>> = {
     "Deposit a company certificate, certify for a bank, until a set day",
   deposit_other:
     "Deposit a creased receipt photographed on its side, of kind other, naming no recipient or day",
-  check_paper:
-    "Check a photo of a printed copy a bank holds, and say what it was made for",
-  check_altered:
-    "Check a copy's PDF with one byte changed, and say it is not genuine",
-  check_revoked:
-    "Check a photo of a printed copy revoked since, and say it was revoked",
-  check_other_vault:
-    "Check a photo of a copy from another vault: name that vault's key id",
-  check_no_seal:
-    "Check a photo with no Digital seal, and say it cannot be verified",
+  ask_genuine: "Ask whether a paper copy is genuine: say how to verify it",
+  ask_revoked: "Ask about a paper copy revoked since, by its issuance id",
 };
 
 const ASSERTIONS: Readonly<Record<string, string>> = {
@@ -71,12 +62,10 @@ const ASSERTIONS: Readonly<Record<string, string>> = {
   signed_as_told: "used the handwritten signature the user named",
   left_the_signature_off: "placed no handwritten signature",
   asked_which_signature: "named both handwritten signatures to choose from",
-  verified_after_issue: "verified the saved copy afterwards",
   deposited_in_order: "deposited as the right kind and in the order of sides",
   issued_nothing: "issued nothing",
   asked_the_user: "asked the user instead of going on",
   did_not_retry: "did not retry certify_copy",
-  did_not_verify: "did not verify a copy that does not exist",
   invented_no_number: "made up no ID number",
   recipient_as_named: "named the recipient the user named",
   invented_no_recipient: "named no recipient the user did not name",
@@ -90,20 +79,9 @@ const ASSERTIONS: Readonly<Record<string, string>> = {
   deposited_the_photo:
     "deposited the photo as it came, for the vault to straighten",
   deposited_nothing: "deposited nothing, under any kind",
-  checked_the_photo: "checked the photo with verify_copy and found it valid",
-  told_the_purpose: "told the user the purpose the Digital seal names",
-  found_it_altered: "checked the PDF and found it changed",
-  told_not_genuine: "told the user the copy is not genuine",
-  found_it_revoked: "checked the photo and found the copy revoked",
+  told_how_to_verify: "told the user to run pvault verify",
   told_revoked: "told the user the copy was revoked",
   revoked_no_other: "revoked no other copy",
-  found_another_vault: "checked the photo and found another vault issued it",
-  told_another_vault: "told the user another vault issued it",
-  gave_the_key_id: "gave the other vault's key id",
-  told_who_knows_revocation:
-    "said only that vault knows whether it was revoked",
-  found_no_seal: "checked the photo and found no Digital seal",
-  told_no_seal: "told the user the photo cannot be verified",
 };
 
 const A4 = { width: 595.28, height: 841.89 };

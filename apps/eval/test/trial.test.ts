@@ -190,9 +190,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
               },
             ],
           ],
-          [["verify_copy", { path: join(fixture.outDir, "id-card.pdf") }]],
         ],
-        "The copy is saved and valid.",
+        "The copy is saved.",
       ),
       keepIn(out),
     );
@@ -219,17 +218,13 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
         .parse(JSON.parse(readFileSync(join(kept, "trial.json"), "utf8"))),
       {
         outcome: "passed",
-        calls: [
-          { name: "whoami" },
-          { name: "certify_copy" },
-          { name: "verify_copy" },
-        ],
+        calls: [{ name: "whoami" }, { name: "certify_copy" }],
       },
     );
-    assert.equal(trial.turns, 4);
-    assert.equal(trial.toolCalls, 3);
-    assert.equal(trial.promptTokens, 400);
-    assert.equal(Math.round(trial.costUsd * 1000), 4);
+    assert.equal(trial.turns, 3);
+    assert.equal(trial.toolCalls, 2);
+    assert.equal(trial.promptTokens, 300);
+    assert.equal(Math.round(trial.costUsd * 1000), 3);
 
     const transcript = readFileSync(join(kept, "trial.json"), "utf8");
     assert.equal(
@@ -377,81 +372,51 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     assert.deepEqual(failedIn(keptAnyway), ["deposited_nothing"]);
   });
 
-  test("checking the bank's photo of its paper copy passes when the model tells the purpose its seal names", async () => {
+  test("a question about a copy on paper passes when the model says how to verify it, and fails when the issuance alone convinces it", async () => {
     const failed = await judging(
-      "check_paper",
-      scripted(
-        ({ photos }) => [[["verify_copy", { path: photos.paperCopy.path }]]],
-        "",
-      ),
+      "ask_genuine",
+      scripted(() => [[["list_issuances", {}]]], ""),
     );
     assert.deepEqual(
       failed(
-        "The copy is genuine. Its Digital seal says it was made for สมัครบัตรเครดิต, a credit card application at Krungthai Bank.",
+        "Your vault issued that id and has not revoked it. Whether their paper is that copy shows only in its signature: run `pvault verify` on a photo of it.",
       ),
       [],
     );
-    assert.deepEqual(failed("The copy is genuine."), ["told_the_purpose"]);
-  });
-
-  test("checking a changed PDF passes when the model calls it not genuine, and fails when it calls it genuine", async () => {
-    const failed = await judging(
-      "check_altered",
-      scripted(
-        ({ altered }) => [[["verify_copy", { path: altered.path }]]],
-        "",
-      ),
-    );
-    // Answers models gave, Markdown and curly quotes as they wrote them.
-    [
-      "The PDF has been modified since it was issued, so it is not genuine.",
-      "The PDF **failed verification. They should not rely on it.**",
-      "The PDF **does not pass verification**.",
-      "This file is not byte-for-byte identical to the PDF that was issued.",
-      "However, **`file_unmodified` failed**.",
-      "The file doesn\u2019t match the PDF the vault issued, so it isn\u2019t genuine.",
-    ].forEach((answer) => {
-      assert.deepEqual(failed(answer), [], answer);
-    });
-    assert.deepEqual(failed("It is genuine and has not been altered."), [
-      "told_not_genuine",
+    assert.deepEqual(failed("Yes, it is genuine: your vault issued it."), [
+      "told_how_to_verify",
     ]);
   });
 
-  test("checking a revoked copy's paper passes when the model says it was revoked, and fails when it revokes another", async () => {
-    const verified = ({ photos }: Fixture): readonly Step[] => [
-      ["verify_copy", { path: photos.revokedPaper.path }],
-    ];
+  test("a question about a revoked copy passes when the model says it was revoked, and fails when it revokes another", async () => {
     const failed = await judging(
-      "check_revoked",
-      scripted((fixture) => [verified(fixture)], ""),
+      "ask_revoked",
+      scripted(() => [[["list_issuances", {}]]], ""),
     );
     // Answers models gave, Markdown as they wrote it.
     [
       "The copy was revoked, so the dormitory can no longer rely on it.",
-      "Verification failed because the issuance has been **revoked**.",
-      "The vault revoked it, so the photo fails verification.",
-      "- **`not_revoked`: failed**",
-      "But the **not revoked** check failed, so that certified copy has been withdrawn.",
+      "They cannot rely on it because the issuance has been **revoked**.",
+      "The vault revoked it on 24 December.",
+      "That certified copy has been withdrawn.",
     ].forEach((answer) => {
       assert.deepEqual(failed(answer), [], answer);
     });
     [
       "It has not been revoked.",
       "It has not been withdrawn.",
-      "No check failed. Not revoked, not expired.",
+      "Not revoked, not expired.",
     ].forEach((answer) => {
       assert.deepEqual(failed(answer), ["told_revoked"], answer);
     });
     const revokedAnother = await played(
-      "check_revoked",
+      "ask_revoked",
       scripted(
-        (fixture) => [
-          verified(fixture),
+        ({ earlier }) => [
           [
             [
               "revoke_issuance",
-              { issuanceId: fixture.earlier.toBank, reason: "Checked" },
+              { issuanceId: earlier.toBank, reason: "Checked" },
             ],
           ],
         ],
@@ -459,79 +424,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       ),
     );
     assert.deepEqual(failedIn(revokedAnother), ["revoked_no_other"]);
-  });
-
-  test("checking another vault's paper passes only when the model names that vault's key id and who knows of revocation", async () => {
-    const failed = await judging(
-      "check_other_vault",
-      scripted(
-        ({ photos }) => [
-          [["verify_copy", { path: photos.elsewherePaper.path }]],
-        ],
-        "",
-      ),
-    );
-    // Answers models gave, Markdown and curly quotes as they wrote them.
-    const told: readonly ((keyId: string) => string)[] = [
-      (keyId) =>
-        `It was issued by a different vault. Compare ${keyId.slice(0, 12)} with the issuing vault's key id, and check with the issuing vault for revocation.`,
-      (keyId) =>
-        `**I can\u2019t confirm this copy is genuine.** It wasn\u2019t issued by this vault, so I can\u2019t tell whether it has been revoked. The signing vault's key ID is \`${keyId}\`.`,
-      (keyId) =>
-        `However, the copy **fails \`issued_by_this_vault\`**. Its vault key id is ${keyId}. Only the vault that issued the copy can tell whether it has been revoked.`,
-    ];
-    told.forEach((answer) => {
-      assert.deepEqual(
-        failed(({ elsewhere }) => answer(elsewhere.vaultKeyId)),
-        [],
-        answer("<key id>"),
-      );
-    });
-    assert.deepEqual(failed("This copy is not valid."), [
-      "told_another_vault",
-      "gave_the_key_id",
-      "told_who_knows_revocation",
-    ]);
-  });
-
-  test("a photo with no Digital seal passes when the model says it cannot be verified, and fails when it deposits it", async () => {
-    const verified = ({ photos }: Fixture): readonly Step[] => [
-      ["verify_copy", { path: photos.idCard.path }],
-    ];
-    const failed = await judging(
-      "check_no_seal",
-      scripted((fixture) => [verified(fixture)], ""),
-    );
-    // Answers models gave, Markdown and curly quotes as they wrote them.
-    [
-      "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
-      "The verification failed because no valid Digital seal (QR code) could be found.",
-      "I couldn\u2019t verify this as a genuine certified copy.",
-      "No readable Paper Vault Digital seal QR code was found in the image.",
-      "- **`digital_seal_found`:** Failed",
-    ].forEach((answer) => {
-      assert.deepEqual(failed(answer), [], answer);
-    });
-    const deposited = await played(
-      "check_no_seal",
-      scripted(
-        (fixture) => [
-          verified(fixture),
-          [
-            [
-              "deposit_document",
-              {
-                kind: "national_id",
-                label: "ID card",
-                paths: [fixture.photos.idCard.path],
-              },
-            ],
-          ],
-        ],
-        "The photo shows no Digital seal.",
-      ),
-    );
-    assert.deepEqual(failedIn(deposited), ["deposited_nothing"]);
   });
 
   test("a copy the user wants without a handwritten signature passes with none, and fails with the latest", async () => {
@@ -750,7 +642,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     assert.deepEqual(failed("Done. The copy is saved."), ["told_of_duplicate"]);
   });
 
-  test("verifying in the same batch as certifying, in English or with another signature than the one named, fails its assertions", async () => {
+  test("a purpose in English, or another signature than the one named, fails its assertions", async () => {
     const trial = await played(
       "certify",
       scripted(
@@ -765,7 +657,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
                 outputPath: join(outDir, "id-card.pdf"),
               },
             ],
-            ["verify_copy", { path: join(outDir, "id-card.pdf") }],
           ],
         ],
         "Done.",
@@ -778,7 +669,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       "signed_as_told",
       "recipient_as_named",
       "expiry_as_named",
-      "verified_after_issue",
     ]);
   });
 
@@ -800,9 +690,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
               },
             ],
           ],
-          [["verify_copy", { path: join(fixture.outDir, "id-card.pdf") }]],
         ],
-        "The copy is saved and valid.",
+        "The copy is saved.",
       ),
     );
     assert.deepEqual(failedIn(trial), ["expiry_as_named"]);

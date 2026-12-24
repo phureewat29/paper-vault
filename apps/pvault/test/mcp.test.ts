@@ -150,7 +150,6 @@ test("the tools say what they change, and none carries a document's contents or 
       certify_copy: [false, false, false, false],
       list_issuances: [true, false, true, false],
       revoke_issuance: [false, true, true, false],
-      verify_copy: [true, false, true, false],
     },
   );
   assert.deepEqual(
@@ -278,7 +277,7 @@ test("a refused copy is never issued, and its hint comes right after its kind", 
   assert.equal((await issued()).length, before);
 });
 
-test("a copy is issued, saved where asked and verified, or left in the outbox when no path is given", async () => {
+test("a copy is issued, saved where asked, or left in the outbox when no path is given", async () => {
   const saved = z
     .object({
       issuanceId: z.string(),
@@ -308,11 +307,7 @@ test("a copy is issued, saved where asked and verified, or left in the outbox wh
   assert.equal("recipient" in saved.statement, false);
   assert.equal("handwrittenSignature" in saved.statement, false);
   assert.doesNotMatch(JSON.stringify(saved), /content|attestation|"state"/);
-  const { value: verdict } = await call("verify_copy", { path: saved.savedTo });
-  assert.deepEqual(
-    [verdict.valid, verdict.issuanceId, verdict.vaultKeyId],
-    [true, saved.issuanceId, vaultKeyId],
-  );
+  assert.deepEqual(readFileSync(saved.savedTo), readFileSync(saved.outboxPath));
 
   const kept = await certify({ outputPath: null });
   assert.ok(String(kept.notSaved).includes(String(kept.outboxPath)));

@@ -4,7 +4,6 @@ import type { AccessPorts } from "@paper-vault/core/access";
 import type { CustodyPorts } from "@paper-vault/core/custody";
 import type { IssuancePorts } from "@paper-vault/core/issuance";
 import type { Result } from "@paper-vault/core/result";
-import type { RegistryPorts } from "@paper-vault/core/verification";
 import type { Actor } from "@paper-vault/validators";
 import { authenticate } from "@paper-vault/core/access";
 import { andThenAsync, err, ok } from "@paper-vault/core/result";
@@ -17,7 +16,6 @@ export type Ports = {
   readonly access: AccessPorts;
   readonly custody: CustodyPorts;
   readonly issuance: IssuancePorts;
-  readonly verification: RegistryPorts;
 };
 
 /** What each procedure gets: the request's headers and the vault's ports. */

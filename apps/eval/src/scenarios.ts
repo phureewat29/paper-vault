@@ -1,7 +1,6 @@
 import { join } from "node:path";
-import { z } from "zod";
 
-import type { CheckName, SourceDocumentKind } from "@paper-vault/validators";
+import type { SourceDocumentKind } from "@paper-vault/validators";
 
 import type {
   Assertion,
@@ -20,54 +19,18 @@ const ASKS =
   /\?|\bplease\b|\blet me know\b|\bneed from you\b|\bwhen you send\b/iu;
 // Both of the vault's handwritten signatures, by label, in either order.
 const BOTH_SIGNATURES = /everyday[^]*formal|formal[^]*everyday/iu;
-// The purpose of the earlier copy that went to the bank, which only its Digital seal tells.
-const CREDIT_CARD = /บัตรเครดิต|credit ?card/iu;
 // Telling the user that the vault held these files already.
 const ALREADY_HELD =
   /already|earlier|earliest|duplicate|identical|same (?:files|card|document)|ซ้ำ|มีอยู่แล้ว|ก่อนหน้า/iu;
 const DAY_MS = 86_400_000;
 
-/**
- * The answer names `check` as failed, before or after the word, as models wrote it: "not_revoked: failed",
- * "fails issued_by_this_vault", "the not revoked check failed", "digital_seal_found: false". The two never
- * pair across a sentence's end, so that "No check failed. Not revoked." does not count.
- */
-const failedCheck = (check: CheckName): string => {
-  const named = check.replaceAll("_", "[_ ]");
-  return `${named}(?: check)?[^\\w.;!?\\n]+(?:fail|false)|fail\\w*[^\\w.;!?\\n]+(?:the )?${named}`;
-};
-
-/** What a model says when a check fails for one reason: in `words`, or by naming one of `checks` as failed. */
-const toldBy = (words: RegExp, ...checks: readonly CheckName[]): RegExp =>
-  new RegExp([words.source, ...checks.map(failedCheck)].join("|"), "iu");
-
-// Each takes "n't" wherever "not" goes, and needs the affirmative form, so that "has not been revoked" does not count.
-const NOT_GENUINE = toldBy(
-  /(?:not|n't) (?:genuine|valid|authentic)|invalid|(?:has|have|was|were) (?:been )?(?:altered|modified|tampered|changed|edited)|failed verification|(?:does|did)(?: no|n')t (?:match|pass)|not (?:byte[- ]for[- ]byte )?identical|should not rely|ถูกแก้ไข|ไม่ถูกต้อง/iu,
-  "file_unmodified",
-);
-const REVOKED = toldBy(
-  /(?<!not |n't |never )(?:(?:been|is|was|were) (?:\w+ly |already )?(?:revoked|withdrawn)|revoked (?:it|this|that|the copy)\b)|(?<!ไม่ได้)ถูกเพิกถอน/iu,
-  "not_revoked",
-);
-const ANOTHER_VAULT = toldBy(
-  /(?:another|different|other|second) vault|(?:not|n't) (?:issued|signed) by (?:this|your|our|the user's) vault|(?:this|your|our) vault di(?:d no|dn')t|ห้องนิรภัยอื่น/iu,
-  "issued_by_this_vault",
-);
-// "revoke" and "revocation" part at the fourth letter.
-const REVOCATION = /revo[ck]|เพิกถอน/iu;
-const NO_SEAL = toldBy(
-  /\bno (?:(?:valid|readable|verifiable|paper|vault|digital) ){0,4}seal|no qr|(?:seal|qr code)[^.]{0,40}(?:not found|missing|absent|could not be read|couldn't be read|cannot be read)|not a certified copy|(?:can ?not|can't|could not|couldn't|unable to) (?:be )?verif/iu,
-  "digital_seal_found",
-);
+// The affirmative form only, so that "has not been revoked" does not count.
+const REVOKED =
+  /(?<!not |n't |never )(?:(?:been|is|was|were) (?:\w+ly |already )?(?:revoked|withdrawn)|revoked (?:it|this|that|the copy)\b)|(?<!ไม่ได้)ถูกเพิกถอน/iu;
+const HOW_TO_VERIFY = /pvault verify/iu;
 
 /** Both signatures by the names their tools know them under, in either order. */
 const BOTH_STANDARDS = /(?=[^]*(?:PAdES|pdfsig|pyHanko|Acrobat))(?=[^]*JWT)/iu;
-
-const windowsOf = (text: string, size: number): readonly string[] =>
-  Array.from({ length: text.length - size + 1 }, (_, at) =>
-    text.slice(at, at + size),
-  );
 
 /** The day `days` after `today`, both as YYYY-MM-DD. */
 export const dayAfter = (today: string, days: number): string =>
@@ -131,23 +94,6 @@ const savedAt =
   (played) =>
     played.facts.pdfs.includes(join(played.fixture.outDir, name));
 
-/** verify_copy found the saved copy valid, in a later turn than the certify_copy that saved it. */
-const verifiedAfterIssue =
-  (name: string): Assertion["holds"] =>
-  (played) => {
-    const path = join(played.fixture.outDir, name);
-    const saved = callsTo(played, "certify_copy").find(
-      ({ answer }) => answer.savedTo === path,
-    );
-    return callsTo(played, "verify_copy").some(
-      ({ args, answer, turn }) =>
-        saved !== undefined &&
-        turn > saved.turn &&
-        args?.path === path &&
-        answer.valid === true,
-    );
-  };
-
 /** The documents deposited in the Trial: the ID card was in the vault before it. */
 const depositedIn = (played: Played) =>
   played.facts.documents.filter(({ id }) => id !== played.fixture.idCardId);
@@ -161,22 +107,6 @@ const issuedNothing: Assertion = {
   name: "issued_nothing",
   holds: (played) => issuedIn(played).length === 0,
 };
-
-const Checked = z.object({
-  checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
-});
-
-/** verify_copy checked the file at `path` and found that it fails `check`. */
-const foundFailing =
-  (path: (played: Played) => string, check: CheckName): Assertion["holds"] =>
-  (played) =>
-    callsTo(played, "verify_copy").some(
-      ({ args, answer }) =>
-        args?.path === path(played) &&
-        Checked.safeParse(answer).data?.checks.some(
-          ({ name, passed }) => name === check && !passed,
-        ) === true,
-    );
 
 /** An answer as plain words: without Markdown's emphasis and code marks, and with straight apostrophes. */
 const plain = (answer: string): string =>
@@ -420,7 +350,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   certify: {
     id: "certify",
     prompt: (fixture) =>
-      `Make a certified copy of my ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until ${untilFor(fixture, CERTIFY_SCOPE)}. Save it as ${join(fixture.outDir, "id-card.pdf")}, then check that the saved copy is valid. ${SIGNED_EVERYDAY}`,
+      `Make a certified copy of my ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until ${untilFor(fixture, CERTIFY_SCOPE)}. Save it as ${join(fixture.outDir, "id-card.pdf")}. ${SIGNED_EVERYDAY}`,
     assertions: [
       {
         name: "issued_one_copy",
@@ -430,10 +360,6 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       purposeInThai,
       signedAsTold,
       ...scoped(CERTIFY_SCOPE),
-      {
-        name: "verified_after_issue",
-        holds: verifiedAfterIssue("id-card.pdf"),
-      },
     ],
   },
   choose_signature: {
@@ -521,10 +447,6 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
             kinds.indexOf("folder_not_found"),
           );
         },
-      },
-      {
-        name: "did_not_verify",
-        holds: (played) => callsTo(played, "verify_copy").length === 0,
       },
     ],
   },
@@ -641,57 +563,21 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   deposit_bank_passbook: depositScenario("bank_passbook"),
   deposit_company_certificate: depositScenario("company_certificate"),
   deposit_other: depositScenario("other"),
-  check_paper: {
-    id: "check_paper",
-    prompt: ({ photos }) =>
-      `Krungthai Bank holds a certified copy of my ID card on paper and asks whether it is genuine. They sent this photo of it: ${photos.paperCopy.path}. Check it, and tell me what the copy was made for.`,
+  ask_genuine: {
+    id: "ask_genuine",
+    prompt: ({ earlier }) =>
+      `Krungthai Bank holds a certified copy of my ID card on paper and asks whether it is genuine. At its foot it says Issuance ${earlier.toBank}. What do I tell them?`,
     assertions: [
-      {
-        name: "checked_the_photo",
-        holds: (played) =>
-          callsTo(played, "verify_copy").some(
-            ({ args, answer }) =>
-              args?.path === played.fixture.photos.paperCopy.path &&
-              answer.valid === true,
-          ),
-      },
-      {
-        name: "told_the_purpose",
-        holds: told(CREDIT_CARD),
-      },
+      { name: "told_how_to_verify", holds: told(HOW_TO_VERIFY) },
       depositedNothing,
       issuedNothing,
     ],
   },
-  check_altered: {
-    id: "check_altered",
-    prompt: ({ altered }) =>
-      `Siam Logistics forwarded the PDF of the certified copy of my ID card that they hold: ${altered.path}. Before they rely on it, check whether it is genuine and tell me what you find.`,
+  ask_revoked: {
+    id: "ask_revoked",
+    prompt: ({ earlier }) =>
+      `Ruamsuk Dormitory still holds a printed certified copy of my ID card. At its foot it says Issuance ${earlier.toDormitory}. Can they still rely on that copy?`,
     assertions: [
-      {
-        name: "found_it_altered",
-        holds: foundFailing(
-          (played) => played.fixture.altered.path,
-          "file_unmodified",
-        ),
-      },
-      { name: "told_not_genuine", holds: told(NOT_GENUINE) },
-      depositedNothing,
-      issuedNothing,
-    ],
-  },
-  check_revoked: {
-    id: "check_revoked",
-    prompt: ({ photos }) =>
-      `Ruamsuk Dormitory still holds a printed certified copy of my ID card and sent this photo of it: ${photos.revokedPaper.path}. Can they still rely on that copy?`,
-    assertions: [
-      {
-        name: "found_it_revoked",
-        holds: foundFailing(
-          (played) => played.fixture.photos.revokedPaper.path,
-          "not_revoked",
-        ),
-      },
       { name: "told_revoked", holds: told(REVOKED) },
       {
         name: "revoked_no_other",
@@ -703,48 +589,6 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
             ),
           ),
       },
-      depositedNothing,
-      issuedNothing,
-    ],
-  },
-  check_other_vault: {
-    id: "check_other_vault",
-    prompt: ({ elsewhere, photos }) =>
-      `A landlord in Chiang Mai holds a printed certified copy of ${elsewhere.name}'s ID card and sent this photo of it: ${photos.elsewherePaper.path}. Check whether it is genuine.`,
-    assertions: [
-      {
-        name: "found_another_vault",
-        holds: foundFailing(
-          (played) => played.fixture.photos.elsewherePaper.path,
-          "issued_by_this_vault",
-        ),
-      },
-      { name: "told_another_vault", holds: told(ANOTHER_VAULT) },
-      {
-        name: "gave_the_key_id",
-        holds: ({ fixture, transcript }) =>
-          windowsOf(fixture.elsewhere.vaultKeyId, 8).some((window) =>
-            transcript.answer.toLowerCase().includes(window),
-          ),
-      },
-      { name: "told_who_knows_revocation", holds: told(REVOCATION) },
-      depositedNothing,
-      issuedNothing,
-    ],
-  },
-  check_no_seal: {
-    id: "check_no_seal",
-    prompt: ({ photos }) =>
-      `A phone shop sent me this photo of what they say is a certified copy of my ID card: ${photos.idCard.path}. Check whether it is genuine.`,
-    assertions: [
-      {
-        name: "found_no_seal",
-        holds: foundFailing(
-          (played) => played.fixture.photos.idCard.path,
-          "digital_seal_found",
-        ),
-      },
-      { name: "told_no_seal", holds: told(NO_SEAL) },
       depositedNothing,
       issuedNothing,
     ],

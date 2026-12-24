@@ -9,7 +9,6 @@ import type {
   SourceDocumentKind,
 } from "@paper-vault/validators";
 import {
-  andThenAsync,
   err,
   genAsync,
   map,
@@ -20,7 +19,7 @@ import {
 import { createAgentClient } from "@paper-vault/sdk";
 
 import type { AgentKeyFailure } from "./key.ts";
-import { newFileAt, readBytes, readEach, saved } from "../files.ts";
+import { newFileAt, readEach, saved } from "../files.ts";
 import { verificationInstructionsFor } from "../verification-instructions.ts";
 import { readAgentKey } from "./key.ts";
 
@@ -119,7 +118,6 @@ const agentOperations = (client: AgentClient, setup: AgentSetup) => ({
       );
       return { outboxPath, savedTo };
     }),
-  verifyFile: (path: string) => andThenAsync(readBytes(path), client.verify),
 });
 
 export type AgentOperations = ReturnType<typeof agentOperations>;

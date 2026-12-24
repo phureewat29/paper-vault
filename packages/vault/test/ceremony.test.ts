@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { after, suite, test } from "node:test";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
+import type { Verdict } from "@paper-vault/core/verification";
 import { appRouter } from "@paper-vault/api";
 import { registerAgentKey, revokeAgentKey } from "@paper-vault/core/access";
 import { recentEntries, verifyLedger } from "@paper-vault/core/audit";
@@ -23,10 +24,7 @@ import {
 } from "@paper-vault/core/custody";
 import { finalize, prepare } from "@paper-vault/core/issuance";
 import { err } from "@paper-vault/core/result";
-import {
-  verifyOffline,
-  verifyWithRegistry,
-} from "@paper-vault/core/verification";
+import { verify as verifyWith } from "@paper-vault/core/verification";
 import {
   generateKeyPair,
   hash,
@@ -39,17 +37,14 @@ import { createAgentClient } from "@paper-vault/sdk";
 import {
   Attestation,
   instantOf,
-  PAPER_CHECKS,
-  PDF_CHECKS,
-  REGISTRY_CHECKS,
   SIGNED_REQUEST_HEADERS,
 } from "@paper-vault/validators";
 
 import {
   createVaultHome,
-  offlinePorts,
   openVault,
   serve,
+  verificationPorts,
 } from "../src/index.ts";
 
 const chunk = (type: string, data: Uint8Array): Buffer => {
@@ -104,6 +99,7 @@ const opened = openVault(home);
 assert.ok(opened.ok);
 const vault = opened.value;
 const { ports } = vault;
+const verify = verifyWith(verificationPorts);
 const { server, url } = await serve(ports, { host: "127.0.0.1", port: 0 });
 
 const deposited = await deposit(ports.custody)(OPERATOR, {
@@ -165,10 +161,8 @@ const whoamiWith = async (headers: Record<string, string>) => {
   const response = await fetch(`${url}/access.whoami`, { headers });
   return { status: response.status, body: await response.text() };
 };
-const failedChecks = (verdict: {
-  checks: { name: string; passed: boolean }[];
-}) =>
-  verdict.checks.filter((check) => !check.passed).map((check) => check.name);
+const failedChecks = ({ checks }: Verdict) =>
+  checks.filter(({ passed }) => !passed).map(({ name }) => name);
 /**
  * A 300 dpi scan of the QR code that a printer puts on paper from an issued
  * PDF: its rectangles, read from their content stream, 4 pixels a
@@ -227,7 +221,6 @@ suite("access", () => {
       "issuance.prepare",
       "issuance.read",
       "issuance.revoke",
-      "verification.verify",
     ]);
   });
 
@@ -537,7 +530,7 @@ suite("issuance and verification", () => {
       hash(file.subarray(0, issuance.statement.body.sizeBytes)),
       issuance.statement.body.hash,
     );
-    assert.deepEqual(await verifyOffline(offlinePorts)(file), {
+    assert.deepEqual(await verify(file), {
       valid: true,
       issuanceId: issuance.id,
       vaultKeyId: vault.vaultKeyId,
@@ -548,20 +541,17 @@ suite("issuance and verification", () => {
         purpose: "เปิดบัญชีธนาคาร",
         issuedAt: issuance.statement.issuedAt,
       },
-      checks: PDF_CHECKS.map((name) => ({ name, passed: true })),
+      checks: [
+        "pdf_signature_found",
+        "pdf_signature_valid",
+        "file_unmodified",
+        "digital_seal_valid",
+        "not_expired",
+      ].map((name) => ({ name, passed: true })),
     });
-    const verdict = await trusted.client.verify(file);
-    assert.ok(verdict.ok);
-    assert.deepEqual(
-      verdict.value.checks,
-      [...PDF_CHECKS, ...REGISTRY_CHECKS].map((name) => ({
-        name,
-        passed: true,
-      })),
-    );
   });
 
-  test("any change to the file fails offline verification", async () => {
+  test("any change to the file fails verification", async () => {
     const { outboxPath, issuance } = await certify({
       handwrittenSignature: "none",
     });
@@ -570,7 +560,6 @@ suite("issuance and verification", () => {
       file.map((byte, at) => (at === index ? byte ^ 1 : byte));
 
     assert.equal(issuance.statement.handwrittenSignature, undefined);
-    const verify = verifyOffline(offlinePorts);
     assert.deepEqual(failedChecks(await verify(flipped(200))), [
       "file_unmodified",
     ]);
@@ -594,10 +583,11 @@ suite("issuance and verification", () => {
   });
 
   test("a photo with no Digital seal fails every paper check", async () => {
-    assert.deepEqual(
-      failedChecks(await verifyOffline(offlinePorts)(png(1, 1))),
-      ["digital_seal_found", "digital_seal_valid", "not_expired"],
-    );
+    assert.deepEqual(failedChecks(await verify(png(1, 1))), [
+      "digital_seal_found",
+      "digital_seal_valid",
+      "not_expired",
+    ]);
   });
 
   test("the longest purpose and recipient still fit the Digital seal", async () => {
@@ -605,7 +595,7 @@ suite("issuance and verification", () => {
       purpose: "ก".repeat(150),
       recipient: "ข".repeat(150),
     });
-    const verdict = await verifyWithRegistry(ports.verification)(
+    const verdict = await verify(
       scannedQr(new Uint8Array(readFileSync(outboxPath))),
     );
     assert.equal(verdict.valid, true);
@@ -628,32 +618,15 @@ suite("issuance and verification", () => {
       expiresAt: "2099-01-31T16:59:00.000Z",
     };
 
-    const verdict = await trusted.client.verify(scan);
-    assert.ok(verdict.ok);
-    assert.deepEqual(verdict.value, {
+    assert.deepEqual(await verify(scan), {
       valid: true,
       issuanceId: issuance.id,
       vaultKeyId: vault.vaultKeyId,
       digitalSeal,
-      checks: [...PAPER_CHECKS, ...REGISTRY_CHECKS].map((name) => ({
-        name,
-        passed: true,
-      })),
+      checks: ["digital_seal_found", "digital_seal_valid", "not_expired"].map(
+        (name) => ({ name, passed: true }),
+      ),
     });
-  });
-
-  test("anyone can check a scan of the paper with no vault", async () => {
-    const { issuance, outboxPath } = await certify({
-      recipient: "ธนาคารกรุงเทพ",
-    });
-    const verdict = await verifyOffline(offlinePorts)(
-      scannedQr(new Uint8Array(readFileSync(outboxPath))),
-    );
-    assert.equal(verdict.valid, true);
-    assert.deepEqual(
-      [verdict.digitalSeal?.purpose, verdict.vaultKeyId],
-      [issuance.statement.purpose, vault.vaultKeyId],
-    );
   });
 
   test("a finalized issuance cannot be finalized again", async () => {
@@ -707,11 +680,10 @@ suite("issuance and verification", () => {
         handwrittenSignatureId: id,
       }),
     );
-    const verdict = await trusted.client.verify(content);
-    assert.equal(verdict.ok && verdict.value.valid, true);
+    assert.equal((await verify(content)).valid, true);
   });
 
-  test("revocation is permanent, empties the outbox and fails registry verification", async () => {
+  test("revocation is permanent, empties the outbox and shows in the vault, not on the copy", async () => {
     const { issuance, outboxPath } = await certify();
     const file = new Uint8Array(readFileSync(outboxPath));
 
@@ -727,52 +699,14 @@ suite("issuance and verification", () => {
       err({ kind: "not_finalized" }),
     );
 
-    assert.equal((await verifyOffline(offlinePorts)(file)).valid, true);
-    assert.equal(
-      (await verifyOffline(offlinePorts)(scannedQr(file))).valid,
-      true,
-    );
-    assert.deepEqual(
-      failedChecks(await verifyWithRegistry(ports.verification)(file)),
-      ["not_revoked"],
-    );
-    assert.deepEqual(
-      failedChecks(
-        await verifyWithRegistry(ports.verification)(scannedQr(file)),
-      ),
-      ["not_revoked"],
-    );
+    assert.equal((await verify(file)).valid, true);
+    assert.equal((await verify(scannedQr(file))).valid, true);
 
     const listed = await trusted.client.listIssuances();
     assert.ok(listed.ok);
     assert.equal(
       listed.value.find(({ id }) => id === issuance.id)?.status,
       "revoked",
-    );
-  });
-
-  test("a copy from another vault passes the checks from the file, and fails this vault's", async () => {
-    const { outboxPath } = await certify();
-    const file = new Uint8Array(readFileSync(outboxPath));
-    const otherHome = mkdtempSync(join(tmpdir(), "paper-vault-"));
-    assert.ok(createVaultHome(otherHome, "Malee Sukjai").ok);
-    const other = openVault(otherHome);
-    assert.ok(other.ok);
-
-    const verdict = await verifyWithRegistry(other.value.ports.verification)(
-      file,
-    );
-    const scanned = await verifyWithRegistry(other.value.ports.verification)(
-      scannedQr(file),
-    );
-    other.value.close();
-    rmSync(otherHome, { recursive: true, force: true });
-    [verdict, scanned].forEach((checked) =>
-      assert.deepEqual(failedChecks(checked), REGISTRY_CHECKS),
-    );
-    assert.deepEqual(
-      [verdict.vaultKeyId, scanned.vaultKeyId],
-      [vault.vaultKeyId, vault.vaultKeyId],
     );
   });
 });
@@ -814,7 +748,7 @@ suite("audit", () => {
       await trusted.client.whoami(),
       err({ kind: "agent_key_revoked" }),
     );
-    const verdict = await second.client.verify(content);
-    assert.equal(verdict.ok && verdict.value.valid, true);
+    assert.equal((await verify(content)).valid, true);
+    assert.ok((await second.client.whoami()).ok);
   });
 });

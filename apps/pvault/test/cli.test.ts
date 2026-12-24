@@ -78,7 +78,7 @@ test("an Agent's command loads neither native module, and an Operator's command 
 });
 
 test("a command reports every path absolute, however it was given", () => {
-  assert.deepEqual(pvault(["verify", "--offline", "nope.pdf"]).err, {
+  assert.deepEqual(pvault(["verify", "nope.pdf"]).err, {
     kind: "file_unreadable",
     path: resolve("nope.pdf"),
   });
@@ -200,14 +200,13 @@ test("an agent certifies a copy with the signature it was told to use, and anyon
   });
   assert.equal(JSON.stringify(certified.out).includes("content"), false);
 
-  assert.equal(pvault(["verify", "--offline", savedTo]).status, 0);
-  assert.equal(pvault(["verify", savedTo]).status, 0);
-  assert.equal(remote("verify", savedTo).status, 0);
+  const anyone = { ...environment, PVAULT_HOME: file("no-vault") };
+  assert.equal(pvault(["verify", savedTo], anyone).status, 0);
   writeFileSync(
     file("tampered.pdf"),
     Buffer.concat([readFileSync(savedTo), Buffer.from("\n")]),
   );
-  assert.equal(pvault(["verify", "--offline", file("tampered.pdf")]).status, 1);
+  assert.equal(pvault(["verify", file("tampered.pdf")], anyone).status, 1);
 
   writeFileSync(file("kept.txt"), "kept");
   const savers = {
@@ -229,8 +228,11 @@ test("an agent certifies a copy with the signature it was told to use, and anyon
     pvault(["issuance", "revoke", issuance.id, "--reason", "in error"]).status,
     0,
   );
-  assert.equal(pvault(["verify", savedTo]).status, 1);
-  assert.equal(pvault(["verify", "--offline", savedTo]).status, 0);
+  assert.equal(
+    pvault(["verify", savedTo]).status,
+    0,
+    "a revocation shows in the vault, not on the copy",
+  );
 
   assert.equal(pvault(["key", "revoke", key.keyId]).status, 0);
   assert.equal(kindOf(remote("whoami").err), "agent_key_revoked");

@@ -1,28 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Check } from "@paper-vault/validators";
 import {
   DigitalSealMessage,
   Instant,
   KeyId,
-  PAPER_CHECKS,
-  PDF_CHECKS,
   PublicKey,
-  REGISTRY_CHECKS,
 } from "@paper-vault/validators";
 
-import type {
-  Copy,
-  RegistryFacts,
-  SealFacts,
-} from "../src/verification/model.ts";
-import {
-  isPdf,
-  offlineChecks,
-  registryChecks,
-  verdictOf,
-} from "../src/verification/services.ts";
+import type { Copy, SealFacts } from "../src/verification/model.ts";
+import { isPdf, verdictOn } from "../src/verification/services.ts";
 
 const issuedAt = Instant.parse("2026-12-16T03:00:00.000Z");
 const after = Instant.parse("2026-12-20T00:00:00.000Z");
@@ -52,42 +39,51 @@ const signature = {
 const seal = { message, vaultKey, verifies: true };
 const pdf = { kind: "pdf", signature, seal } as const satisfies Copy;
 const paper = { kind: "paper", seal } as const satisfies Copy;
-const registry: RegistryFacts = {
-  vaultKey,
-  issuance: { revoked: false, sameBody: true },
-};
 
-const failed = (checks: readonly Check[]) =>
-  checks.filter((check) => !check.passed).map((check) => check.name);
-const verdictAt = (copy: Copy, now = issuedAt) =>
-  verdictOf(copy, offlineChecks(copy, now), keyIdOf);
+const verdictAt = (copy: Copy, now = issuedAt) => verdictOn(copy, now, keyIdOf);
+const failed = (copy: Copy, now = issuedAt) =>
+  verdictAt(copy, now)
+    .checks.filter(({ passed }) => !passed)
+    .map(({ name }) => name);
+
+const PDF_CHECKS = [
+  "pdf_signature_found",
+  "pdf_signature_valid",
+  "file_unmodified",
+  "digital_seal_valid",
+  "not_expired",
+];
+const PAPER_CHECKS = [
+  "digital_seal_found",
+  "digital_seal_valid",
+  "not_expired",
+];
 
 test("a file with no signature fails every check by name, and names no issuance", () => {
   const bare: readonly (readonly [Copy, readonly string[]])[] = [
     [{ kind: "pdf", signature: undefined, seal: undefined }, PDF_CHECKS],
     [{ kind: "paper", seal: undefined }, PAPER_CHECKS],
   ];
-  bare.forEach(([copy, names]) => {
-    const checks = [
-      ...offlineChecks(copy, issuedAt),
-      ...registryChecks(copy, { vaultKey, issuance: undefined }),
-    ];
-    assert.deepEqual(failed(checks), [...names, ...REGISTRY_CHECKS]);
-    assert.deepEqual(verdictOf(copy, checks, keyIdOf), {
+  bare.forEach(([copy, names]) =>
+    assert.deepEqual(verdictAt(copy), {
       valid: false,
-      checks,
-    });
-  });
+      checks: names.map((name) => ({ name, passed: false })),
+    }),
+  );
 });
 
 test("a valid copy's verdict says what its seal vouches for, with the key id of the vault that signed it", () => {
-  [pdf, paper].forEach((copy) =>
+  const whole: readonly (readonly [Copy, readonly string[]])[] = [
+    [pdf, PDF_CHECKS],
+    [paper, PAPER_CHECKS],
+  ];
+  whole.forEach(([copy, names]) =>
     assert.deepEqual(verdictAt(copy), {
       valid: true,
       issuanceId: message.issuanceId,
       vaultKeyId: keyIdOf(vaultKey),
       digitalSeal: message,
-      checks: offlineChecks(copy, issuedAt),
+      checks: names.map((name) => ({ name, passed: true })),
     }),
   );
 });
@@ -108,7 +104,7 @@ test("each check on a PDF fails for its own reason only", () => {
   const checks = (
     changed: Partial<Extract<Copy, { kind: "pdf" }>>,
     now = issuedAt,
-  ) => failed(offlineChecks({ ...pdf, ...changed }, now));
+  ) => failed({ ...pdf, ...changed }, now);
   assert.deepEqual(checks({}), []);
   assert.deepEqual(checks({ signature: { ...signature, verifies: false } }), [
     "pdf_signature_valid",
@@ -134,44 +130,15 @@ test("a photo with a PDF behind it is a PDF, as the readers that would open it s
 
 test("a seal lifted from another vault's copy fails in a PDF this vault signed", () => {
   const lifted = { ...pdf, seal: { ...seal, vaultKey: otherKey } };
-  assert.deepEqual(failed(offlineChecks(lifted, issuedAt)), [
-    "digital_seal_valid",
-  ]);
+  assert.deepEqual(failed(lifted), ["digital_seal_valid"]);
 });
 
 test("each check on paper fails for its own reason only", () => {
   const { expiresAt: _expiresAt, ...lasting } = message;
   const checks = (changed: Partial<SealFacts>, now = issuedAt) =>
-    failed(
-      offlineChecks({ kind: "paper", seal: { ...seal, ...changed } }, now),
-    );
+    failed({ kind: "paper", seal: { ...seal, ...changed } }, now);
   assert.deepEqual(checks({}), []);
   assert.deepEqual(checks({ verifies: false }), ["digital_seal_valid"]);
   assert.deepEqual(checks({}, after), ["not_expired"]);
   assert.deepEqual(checks({ message: lasting }, after), []);
-});
-
-test("each registry check fails for its own reason only", () => {
-  const checks = (changed: Partial<RegistryFacts>) =>
-    [pdf, paper].map((copy) =>
-      failed(registryChecks(copy, { ...registry, ...changed })),
-    );
-  const both = (...names: readonly string[]) => [names, names];
-  assert.deepEqual(checks({}), both());
-  assert.deepEqual(
-    checks({ vaultKey: otherKey }),
-    both("issued_by_this_vault"),
-  );
-  assert.deepEqual(
-    checks({ issuance: undefined }),
-    both("recorded", "not_revoked"),
-  );
-  assert.deepEqual(
-    checks({ issuance: { revoked: false, sameBody: false } }),
-    both("recorded"),
-  );
-  assert.deepEqual(
-    checks({ issuance: { revoked: true, sameBody: true } }),
-    both("not_revoked"),
-  );
 });
