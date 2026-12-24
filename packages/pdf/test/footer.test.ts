@@ -21,7 +21,7 @@ describe("footer", () => {
       `Vault     ${draft.vaultKeyId}`,
       `Issued    ${draft.issuedAt}`,
       "Expires   2027-01-31T00:00:00.000Z",
-      "Verify    QR code: JWT, ES256, key in its header. PDF: PAdES. Vault: SHA-256 of that key's SubjectPublicKeyInfo.",
+      "Verify    QR code: JWT, ES256, key in its header. PDF: PAdES. Vault: SHA-256 of that key's SubjectPublicKeyInfo. Watermark: the QR code again.",
     ]);
   });
 

@@ -13,7 +13,7 @@ import { encode } from "uqr";
 
 import { round } from "./layout.ts";
 
-/** What the Footer calls the form that holds the QR code. */
+/** What pages call the form that holds the QR code, which the Footer and the Watermark both show. */
 export const SEAL_CODE = "SealCode";
 
 /** The Digital seal as a QR code at error correction M, in the smallest version that holds it. */

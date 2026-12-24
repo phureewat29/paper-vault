@@ -94,6 +94,26 @@ describe("composeBody", () => {
     assert.doesNotMatch(text, /Sarabun/);
   });
 
+  test("draws the Watermark on every page, over the copy and under the certification, from the one QR code the Footer shows", async () => {
+    const pages = await contentsOf(bodies.pdf.bytes);
+    assert.equal(pages.length, 3);
+    pages.forEach((page) => {
+      const drawnInOrder = [...page.matchAll(/^\/(\w+) (?:Do|gs)$/gm)].map(
+        ([, name]) => name,
+      );
+      assert.deepEqual(drawnInOrder, [
+        "Copy1",
+        "Faint",
+        "SealCode",
+        "Overlay",
+        "Footer",
+      ]);
+    });
+    const text = latin1.decode(bodies.pdf.bytes);
+    assert.equal(text.match(/\/BBox \[ 0 0 97 97 \]/g)?.length, 1);
+    assert.match(text, /\/Type \/ExtGState\n\/ca 0\.05/);
+  });
+
   test("points the PDF signature one past the Body's last object, even when a soft mask is added on flush", async () => {
     const translucent = png(30, 20, (x, y) => [200, 40, 40, (x * y) % 256]);
     const body = await composeBody({

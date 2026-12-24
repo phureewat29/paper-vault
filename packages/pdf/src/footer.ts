@@ -48,7 +48,7 @@ const field = (label: string, value: string) =>
  * is, so that whoever has only the paper knows what to check and with what.
  */
 const VERIFY =
-  "QR code: JWT, ES256, key in its header. PDF: PAdES. Vault: SHA-256 of that key's SubjectPublicKeyInfo.";
+  "QR code: JWT, ES256, key in its header. PDF: PAdES. Vault: SHA-256 of that key's SubjectPublicKeyInfo. Watermark: the QR code again.";
 
 /** What a reader needs to verify the copy, one field a line. */
 export const footerLines = (statement: StatementDraft): readonly string[] => [

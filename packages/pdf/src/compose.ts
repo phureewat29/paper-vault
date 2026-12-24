@@ -39,6 +39,7 @@ import {
 import { overlayOf } from "./overlay.ts";
 import { qrOf, SEAL_CODE, sealCodeOps } from "./seal-code.ts";
 import { reserveSignature } from "./signature.ts";
+import { FAINT, OPACITY, watermarkOps } from "./watermark.ts";
 
 export type SourceFile = {
   readonly format: Format;
@@ -180,6 +181,7 @@ const copyName = (index: number): string => `Copy${index + 1}`;
 
 const sheetOps = (
   copies: readonly Placed<SourcePage>[],
+  watermark: readonly PDFOperator[],
   overlay: Overlay,
   content: Box,
 ): readonly PDFOperator[] => [
@@ -191,6 +193,7 @@ const sheetOps = (
     drawObject(copyName(index)),
     popGraphicsState(),
   ]),
+  ...watermark,
   pushGraphicsState(),
   concatTransformationMatrix(
     ...tiltedOnto(
@@ -245,6 +248,9 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
       BBox: [0, 0, qr.size, qr.size],
     }),
   );
+  const faintRef = doc.context.register(
+    doc.context.obj({ Type: "ExtGState", ca: OPACITY }),
+  );
   const footerRef = doc.context.register(
     doc.context.formXObject(
       [...footerOps(statement, qr, (text) => mono.encodeText(text))],
@@ -258,6 +264,7 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
     ),
   );
 
+  const watermark = watermarkOps(qr);
   const sheets = sheetsOf(sources, content);
   sheets.forEach((copies) => {
     const page = doc.addPage([A4.width, A4.height]);
@@ -266,7 +273,9 @@ export const composeBody = async (copy: CertifiedCopy): Promise<Body> => {
     });
     page.node.setXObject(PDFName.of(XOBJECTS.overlay), overlayRef);
     page.node.setXObject(PDFName.of(XOBJECTS.footer), footerRef);
-    page.pushOperators(...sheetOps(copies, overlay, content));
+    page.node.setXObject(PDFName.of(SEAL_CODE), sealCodeRef);
+    page.node.setExtGState(PDFName.of(FAINT), faintRef);
+    page.pushOperators(...sheetOps(copies, watermark, overlay, content));
   });
 
   const issued = new Date(statement.issuedAt);
