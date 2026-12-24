@@ -21,17 +21,17 @@ Paper Vault issues certified copies of Thai documents, such as an ID card or a h
 
 Banks, employers, landlords and phone shops in Thailand usually want a photocopy of your ID card. You write สำเนาถูกต้อง ("certified true copy") on it, add what it is for, such as ใช้สำหรับสมัครงานเท่านั้น ("for a job application only"), and sign it. Nothing enforces that line: whoever has the paper can copy it again, and you cannot revoke it or tell whether someone changed it.
 
-Paper Vault writes the same lines onto a PDF and signs the file. A check shows any change to the file, and you can revoke a copy after handing it over.
+Paper Vault writes the same lines onto a PDF and signs the file. A check shows any change to the file, and you can revoke a copy after handing it over. Whoever gets a copy can check it with standard tools, without Paper Vault.
 
 ## How it works
 
 The operator, the person who runs the vault, deposits each document as one image per side, or as a scan of whole pages, in PNG, JPEG, HEIC or PDF. In a phone photo, the vault finds the document, crops it, straightens it and turns it upright, with small models that run on your machine. The operator also adds one or more handwritten signatures, from a photo, an SVG file or a signature pad.
 
-Each agent signs its requests with an Ed25519 key of its own. The operator registers the public key, and that key opens the whole vault until the operator revokes it. Agents work through eight MCP tools, or the `pvault remote` CLI.
+Each agent signs its requests with a key of its own. The operator registers the public key, and that key opens the whole vault until the operator revokes it. Agents work through eight MCP tools, or the `pvault remote` CLI.
 
 You decide which signature goes on each copy: name it when you ask, and with several to choose from the agent asks you.
 
-To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault countersigns. The PDF shows the document at real size on A4, with the certification, the signature, and a footer whose QR code holds the copy's digital seal. Unless the agent writes its own lines, the certification reads:
+To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault then signs the PDF. The PDF shows the document at real size on A4, with the certification, the signature, a footer whose QR code holds the copy's digital seal, and the same code as a faint watermark. Unless the agent writes its own lines, the certification reads:
 
 ```
 สำเนาถูกต้อง
@@ -79,7 +79,7 @@ pvault key list
 pvault key revoke <key id>
 ```
 
-Every key opens everything in the vault. A revoked key stops working at once, and the copies it signed still verify.
+Every key opens everything in the vault. A revoked key stops working at once, and the copies it asked for still verify.
 
 A vault keeps one person's or company's documents. For another, set `PVAULT_HOME` to another folder and `PVAULT_PORT` to another port, and run `pvault init` again.
 
@@ -93,11 +93,40 @@ Or give this prompt to an agent that can edit its own settings:
 
 ## Checking a copy
 
-`pvault verify --offline <file>` needs no vault and no network, so anyone with `pvault` can check a copy. For a PDF, it checks that no byte has changed, that the agent's and the vault's signatures verify, and that the copy has not expired. For a photo or scan of a printed copy, it reads the QR code's digital seal: the holder's name, the document, the purpose, the recipient and the dates, signed by the vault. The seal covers those words, not the picture: to check the picture, ask for the PDF.
+A copy carries two signatures by the vault's key (ECDSA P-256), and anyone can check them, or have an AI do it, without Paper Vault and without a network:
 
-Both checks print the key id of the vault that signed. Compare it with one the operator gave you: a forger can print any id in the footer.
+- **The PDF** has a standard PDF signature (PAdES) over the whole file, which `pdfsig`, pyHanko and Adobe Acrobat check. Any change to the file shows.
+- **The QR code** on each page is a signed JWT (ES256) with the public key in its header. It holds the holder's name, the kind of document, the purpose, the recipient and the dates, for checking a printed copy. It covers those words, not the picture: to check the picture, ask for the PDF.
 
-Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vault whether it issued the copy and whether it has been revoked. Revoking is permanent. The vault records every change in a hash-chained ledger, which `pvault audit verify` checks.
+The same QR code also lies across the middle of each page as a very faint watermark. A picture pasted onto the page breaks its pattern, though a small patch is easy to miss. It is there for the eye, too faint to scan, and proves nothing by itself, since a careful forger can draw it again.
+
+The signatures show which key signed, not whose key it is. So the holder sends the vault's key id with the copy, and the reader compares: it is the SHA-256 of the public key in either signature. A forger can print any id in the footer. When an agent certifies a copy, it gets a paragraph for the email that says all this and gives the key id.
+
+For example, `check.py` checks the text of a QR code:
+
+```python
+import hashlib, sys
+import jwt
+from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+text, key_id = sys.argv[1:]
+key = jwt.PyJWK(jwt.get_unverified_header(text)["jwk"], algorithm="ES256").key
+spki = key.public_bytes(Encoding.DER, PublicFormat.SubjectPublicKeyInfo)
+assert hashlib.sha256(spki).hexdigest() == key_id, "signed with another key"
+print(jwt.decode(text, key, algorithms=["ES256"]))  # stops if it is changed or expired
+```
+
+Run it with the text any QR reader gives, and the key id you sent:
+
+```sh
+uv run --with "pyjwt[crypto]" check.py <QR code text> <key id>
+```
+
+Then compare what it prints with the words on the paper.
+
+`pvault verify --offline <file>` runs the same checks on a PDF or on a photo or scan of a printed copy, and also needs no vault and no network.
+
+Only the vault knows whether a copy was revoked. Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vault that, and whether it issued the copy. Revoking is permanent. The vault records every change in a hash-chained ledger, which `pvault audit verify` checks.
 
 ## Security
 
@@ -109,14 +138,15 @@ Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vau
 
 ## Limitations
 
-- Pages are A4, so a land title deed prints at about 71% of its size and a scanned A4 page at about 86%.
+- Pages are A4, so a land title deed prints at about 68% of its size and a scanned A4 page at about 83%.
 - The certification's font, Sarabun, covers Thai and Latin script only.
 - To find a document in a photo, the vault needs all of it in frame, in focus, at 150 pixels per inch or more. It crops a folded or curved page by its four corners, so its edges stay bent. It takes PNG, JPEG, PDF and an iPhone's HEIC.
-- A chat app that shrinks a photo to about 1600 pixels makes a full page's QR code unreadable. A close-up of the foot of the page still reads.
+- A chat app that shrinks a photo below about 1600 pixels makes a full page's QR code unreadable. A close-up of the QR code still reads.
+- The vault signs its own certificate, so a PDF reader shows the signer as unknown until the reader's user trusts it.
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 23 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, where every figure after Passed is a mean per task:
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model a set of tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, on 2026-12-22, had 23 tasks. In its results, every figure after Passed is a mean per task:
 
 | Model                               |   Passed | Model calls | Tool calls | Prompt tokens | Completion tokens |    Cost |
 | ----------------------------------- | -------: | ----------: | ---------: | ------------: | ----------------: | ------: |
