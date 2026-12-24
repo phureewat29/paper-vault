@@ -42,15 +42,8 @@ import {
 
 const PVAULT = fileURLToPath(import.meta.resolve("@paper-vault/pvault"));
 
-/**
- * The principals of every Trial. The owner's name is the user's own, so it
- * reaches the providers in prompts and tool results; the others are made up.
- */
-const NAMES = {
-  owner: "Phureewat A",
-  other: "Malee Sukjai",
-  company: "Lotus Bloom Trading Co., Ltd.",
-} as const;
+/** Whose vault every Trial plays in. It is the user's own name, and reaches the providers in tool results. */
+const PRINCIPAL_NAME = "Phureewat A";
 
 const SIGNATURE =
   '<svg xmlns="http://www.w3.org/2000/svg"><path d="M5 30 C 20 0, 40 60, 60 20 S 90 10, 110 30"/></svg>';
@@ -89,17 +82,16 @@ const Issuances = z.array(
     sourceDocumentId: z.string(),
     status: z.string(),
     statement: z.object({
-      principalId: z.string(),
       purpose: z.string(),
       recipient: z.string().optional(),
       expiresAt: z.string().optional(),
+      handwrittenSignature: Identified.optional(),
     }),
   }),
 );
 const Documents = z.array(
   z.object({
     id: z.string(),
-    principalId: z.string(),
     kind: z.string(),
     files: z.array(
       z.object({
@@ -132,6 +124,70 @@ const pvaultIn =
     return stdout.trim() === "" ? undefined : JSON.parse(stdout);
   };
 
+const listening = async (server: ChildProcess): Promise<string> => {
+  invariant(server.stdout !== null, "The vault's output is piped");
+  const lines: unknown = await nextEvent(server.stdout, "data");
+  return Listening.parse(
+    JSON.parse(String(z.tuple([z.unknown()]).parse(lines)[0])),
+  ).listening;
+};
+
+/** A vault served on a port of its own. It runs until `stop`, which waits for its end: one left running keeps the run alive. */
+const serving = async (env: Readonly<Record<string, string>>) => {
+  const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
+    env,
+  });
+  const exited = nextEvent(server, "exit");
+  const stop = async () => {
+    server.kill();
+    await exited;
+  };
+  const [error, url] = await attemptAsync(() => listening(server));
+  if (url === null) {
+    await stop();
+    throw error;
+  }
+  return { url, stop };
+};
+
+/** Does `work` as the agent of a vault that is served meanwhile. */
+const asAgentOf = async <Done>(
+  env: Readonly<Record<string, string>>,
+  work: (asAgent: ReturnType<typeof pvaultIn>) => Promise<Done>,
+): Promise<Done> => {
+  const { url, stop } = await serving(env);
+  try {
+    return await work(pvaultIn({ ...env, PVAULT_URL: url }));
+  } finally {
+    await stop();
+  }
+};
+
+/** What the Operator sets up in every vault of the eval: whose it is, their ID card and an Agent key. */
+const setUp = async (
+  pvault: ReturnType<typeof pvaultIn>,
+  name: string,
+  idCard: readonly HandedFile[],
+) => {
+  const { vaultKeyId } = Initialised.parse(
+    await pvault("init", "--vault-only", "--name", name),
+  );
+  const { id: idCardId } = Identified.parse(
+    await pvault(
+      "document",
+      "add",
+      "--kind",
+      "national_id",
+      "--label",
+      "ID card",
+      ...idCard.map(({ path }) => path),
+    ),
+  );
+  const { publicKey } = Key.parse(await pvault("keygen"));
+  await pvault("key", "add", "--name", "eval", `--key=${publicKey}`);
+  return { vaultKeyId, idCardId };
+};
+
 const handedIn = (
   folder: string,
   fileName: string,
@@ -148,7 +204,9 @@ const handedIn = (
 const writtenIn =
   (folder: string) =>
   (specimens: readonly Specimen[]): readonly HandedFile[] =>
-    specimens.map(({ fileName, png }) => handedIn(folder, fileName, png));
+    specimens.map(({ fileName, content }) =>
+      handedIn(folder, fileName, content),
+    );
 
 /** A PDF with one byte of its Body changed, as an edit that keeps it readable would. */
 const alteredOf = (pdf: Uint8Array): Uint8Array =>
@@ -168,48 +226,18 @@ const issuedElsewhere = async (
     PVAULT_HOME: at("elsewhere"),
     PVAULT_AGENT_KEY: at("elsewhere.key"),
   };
-  const pvault = pvaultIn(env);
-  const { vaultKeyId } = Initialised.parse(await pvault("init"));
-  const principalId = Identified.parse(
-    await pvault(
-      "principal",
-      "add",
-      "--kind",
-      "person",
-      "--name",
-      ELSEWHERE.name,
-    ),
-  ).id;
-  const document = Identified.parse(
-    await pvault(
-      "document",
-      "add",
-      "--principal",
-      principalId,
-      "--kind",
-      "national_id",
-      "--label",
-      "ID card",
-      ...idCardFiles.map(({ path }) => path),
-    ),
-  ).id;
-  const { publicKey } = Key.parse(await pvault("keygen"));
-  const agent = Identified.parse(
-    await pvault("agent", "add", "--name", "elsewhere", `--key=${publicKey}`),
-  ).id;
-  await pvault("grant", agent, principalId, "certify");
-  const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
-  });
-  const exited = nextEvent(server, "exit");
-  try {
-    const asAgent = pvaultIn({ ...env, PVAULT_URL: await listening(server) });
+  const { vaultKeyId, idCardId } = await setUp(
+    pvaultIn(env),
+    ELSEWHERE.name,
+    idCardFiles,
+  );
+  return asAgentOf(env, async (asAgent) => {
     const { outboxPath } = Issued.parse(
       await asAgent(
         "remote",
         "certify",
         "--document",
-        document,
+        idCardId,
         "--purpose",
         ELSEWHERE.purpose,
         "--recipient",
@@ -222,10 +250,7 @@ const issuedElsewhere = async (
       elsewhere: { name: ELSEWHERE.name, vaultKeyId },
       elsewherePaper: paperPhotoOf(readFileSync(outboxPath), "IMG_3425.png"),
     };
-  } finally {
-    server.kill();
-    await exited;
-  }
+  });
 };
 
 /**
@@ -241,59 +266,25 @@ const template = once(async () => {
     PVAULT_HOME: at("vault"),
     PVAULT_AGENT_KEY: at("agent.key"),
   };
-  const pvault = pvaultIn(env);
   const confirming = pvaultIn(env, "y\n");
   const idCardFiles = writtenIn(folder)(ID_CARD_IN_VAULT);
   writeFileSync(at("signature.svg"), SIGNATURE);
 
-  await pvault("init");
-  const added = async (kind: "person" | "company", name: string) => ({
-    principalId: Identified.parse(
-      await pvault("principal", "add", "--kind", kind, "--name", name),
-    ).id,
-    name,
-  });
-  const owner = await added("person", NAMES.owner);
-  const other = await added("person", NAMES.other);
-  const company = await added("company", NAMES.company);
-  const principals = [owner, other, company].map(
-    ({ principalId }) => principalId,
-  );
-  const idCardId = Identified.parse(
-    await pvault(
-      "document",
-      "add",
-      "--principal",
-      owner.principalId,
-      "--kind",
-      "national_id",
-      "--label",
-      "ID card",
-      ...idCardFiles.map(({ path }) => path),
-    ),
-  ).id;
-  const { publicKey } = Key.parse(await pvault("keygen"));
-  const agent = Identified.parse(
-    await pvault("agent", "add", "--name", "eval", `--key=${publicKey}`),
-  ).id;
-  // Each writes the vault, so one at a time.
-  for (const principal of principals) {
-    await confirming(
-      "signature",
-      "add",
-      "--principal",
-      principal,
-      "--label",
-      "everyday",
-      at("signature.svg"),
-    );
-    await pvault("grant", agent, principal, "deposit", "certify", "export");
-  }
-  const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
-  });
-  const issuedEarlier = async () => {
-    const asAgent = pvaultIn({ ...env, PVAULT_URL: await listening(server) });
+  const { idCardId } = await setUp(pvaultIn(env), PRINCIPAL_NAME, idCardFiles);
+  const signedBy = async (label: string) =>
+    Identified.parse(
+      await confirming(
+        "signature",
+        "add",
+        "--label",
+        label,
+        at("signature.svg"),
+      ),
+    ).id;
+  // One at a time: the formal one is the latest, so a model that takes the latest instead of the one it was told shows it.
+  const everyday = await signedBy("everyday");
+  const formal = await signedBy("formal");
+  const issuedEarlier = await asAgentOf(env, async (asAgent) => {
     const issued = async ({
       purpose,
       recipient,
@@ -308,6 +299,8 @@ const template = once(async () => {
           purpose,
           "--recipient",
           recipient,
+          "--signature",
+          everyday,
         ),
       );
     const toBank = await issued(EARLIER.toBank);
@@ -336,24 +329,15 @@ const template = once(async () => {
       revokedPaper,
       altered: alteredOf(readFileSync(toEmployer.outboxPath)),
     };
+  });
+  return {
+    vault: at("vault"),
+    agentKey: at("agent.key"),
+    signatures: { everyday, formal },
+    idCardId,
+    ...issuedEarlier,
+    ...(await issuedElsewhere(folder, idCardFiles)),
   };
-  // The vault must stop even when setup fails, or it keeps the run alive.
-  const exited = nextEvent(server, "exit");
-  try {
-    return {
-      vault: at("vault"),
-      agentKey: at("agent.key"),
-      owner,
-      other,
-      company,
-      idCardId,
-      ...(await issuedEarlier()),
-      ...(await issuedElsewhere(folder, idCardFiles)),
-    };
-  } finally {
-    server.kill();
-    await exited;
-  }
 });
 
 const isPdf = (path: string) =>
@@ -367,12 +351,40 @@ const pdfsIn = (folder: string): readonly string[] =>
         .filter(isPdf)
     : [];
 
-const listening = async (server: ChildProcess): Promise<string> => {
-  invariant(server.stdout !== null, "The vault's output is piped");
-  const lines: unknown = await nextEvent(server.stdout, "data");
-  return Listening.parse(
-    JSON.parse(String(z.tuple([z.unknown()]).parse(lines)[0])),
-  ).listening;
+/** An MCP client of `pvault remote mcp` over stdio, against a served vault. */
+const connected = async (
+  env: Readonly<Record<string, string>> & { readonly PVAULT_AGENT_KEY: string },
+  cwd: string,
+) => {
+  const { url, stop } = await serving(env);
+  const client = new Client({ name: "paper-vault-eval", version: "1.0.0" });
+  const close = async () => {
+    await client.close();
+    await stop();
+  };
+  const [error, tools] = await attemptAsync(async () => {
+    await client.connect(
+      new StdioClientTransport({
+        command: process.execPath,
+        args: [
+          PVAULT,
+          "remote",
+          "mcp",
+          "--url",
+          url,
+          "--agent-key",
+          env.PVAULT_AGENT_KEY,
+        ],
+        cwd,
+      }),
+    );
+    return (await client.listTools()).tools;
+  });
+  if (tools === null) {
+    await close();
+    throw error;
+  }
+  return { client, tools, close };
 };
 
 /**
@@ -384,9 +396,7 @@ export const openStage = async (): Promise<Stage> => {
   const {
     vault,
     agentKey,
-    owner,
-    other,
-    company,
+    signatures,
     idCardId,
     earlier,
     paperCopy,
@@ -401,9 +411,6 @@ export const openStage = async (): Promise<Stage> => {
   cpSync(vault, env.PVAULT_HOME, { recursive: true });
   copyFileSync(agentKey, env.PVAULT_AGENT_KEY);
   const pvault = pvaultIn(env);
-  const principals = [owner, other, company].map(
-    ({ principalId }) => principalId,
-  );
   const outDir = at("out");
   mkdirSync(outDir);
   // A PDF handed over sits apart, so that only PDFs the Trial wrote count as its own.
@@ -433,27 +440,13 @@ export const openStage = async (): Promise<Stage> => {
     "Every photo is written",
   );
 
-  const server = spawn(process.execPath, [PVAULT, "serve", "--port", "0"], {
-    env,
-  });
-  const url = await listening(server);
-  const client = new Client({ name: "paper-vault-eval", version: "1.0.0" });
-  await client.connect(
-    new StdioClientTransport({
-      command: process.execPath,
-      args: [
-        PVAULT,
-        "remote",
-        "mcp",
-        "--url",
-        url,
-        "--agent-key",
-        env.PVAULT_AGENT_KEY,
-      ],
-      cwd: scratch,
-    }),
-  );
-  const { tools } = await client.listTools();
+  const removeScratch = () => rmSync(scratch, { recursive: true, force: true });
+  const [error, connection] = await attemptAsync(() => connected(env, scratch));
+  if (connection === null) {
+    removeScratch();
+    throw error;
+  }
+  const { client, tools, close } = connection;
 
   return {
     fixture: {
@@ -462,9 +455,7 @@ export const openStage = async (): Promise<Stage> => {
       ),
       scratch,
       outDir,
-      owner,
-      other,
-      company,
+      signatures,
       idCardId,
       earlier,
       handed,
@@ -498,45 +489,34 @@ export const openStage = async (): Promise<Stage> => {
     },
     facts: async (): Promise<Facts> => {
       const [issuances, documents] = await Promise.all([
-        Promise.all(
-          principals.map(async (principal) =>
-            Issuances.parse(
-              await pvault("issuance", "list", "--principal", principal),
-            ).map(
-              ({ id, sourceDocumentId, status, statement }): IssuanceFact => ({
-                id,
-                principalId: statement.principalId,
-                sourceDocumentId,
-                status,
-                purpose: statement.purpose,
-                recipient: statement.recipient,
-                expiresAt: statement.expiresAt,
-              }),
-            ),
-          ),
-        ),
-        Promise.all(
-          principals.map(async (principal) =>
-            Documents.parse(
-              await pvault("document", "list", "--principal", principal),
-            ).map(({ files, ...document }): DocumentFact => ({
-              ...document,
-              hashes: files.map(({ contentHash }) => contentHash),
-              rectifiedFrom: files.map(({ rectifiedFrom }) => rectifiedFrom),
-            })),
-          ),
-        ),
+        pvault("issuance", "list"),
+        pvault("document", "list"),
       ]);
       return {
-        issuances: issuances.flat(),
-        documents: documents.flat(),
+        issuances: Issuances.parse(issuances).map(
+          ({ id, sourceDocumentId, status, statement }): IssuanceFact => ({
+            id,
+            sourceDocumentId,
+            status,
+            purpose: statement.purpose,
+            recipient: statement.recipient,
+            expiresAt: statement.expiresAt,
+            handwrittenSignatureId: statement.handwrittenSignature?.id,
+          }),
+        ),
+        documents: Documents.parse(documents).map(
+          ({ files, ...document }): DocumentFact => ({
+            ...document,
+            hashes: files.map(({ contentHash }) => contentHash),
+            rectifiedFrom: files.map(({ rectifiedFrom }) => rectifiedFrom),
+          }),
+        ),
         pdfs: [scratch, outDir].flatMap(pdfsIn),
       };
     },
     close: async () => {
-      await client.close();
-      server.kill();
-      rmSync(scratch, { recursive: true, force: true });
+      await close();
+      removeScratch();
     },
   };
 };

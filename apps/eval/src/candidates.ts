@@ -18,8 +18,8 @@ export const CANDIDATES: readonly {
   { model: "openai/gpt-6.2-sol", size: "medium" },
   { model: "openai/gpt-6.3-astra", size: "large" },
   { model: "anthropic/claude-haiku-5.5", size: "small" },
-  { model: "anthropic/claude-sonnet-5.5", size: "medium" },
-  { model: "anthropic/claude-opus-5.5", size: "large" },
+  { model: "anthropic/claude-sonnet-5.6", size: "medium" },
+  { model: "anthropic/claude-opus-5.6", size: "large" },
   { model: "deepseek/deepseek-v4.1-flash-1214", size: "small" },
   { model: "deepseek/deepseek-v4-pro-0813", size: "large" },
 ];

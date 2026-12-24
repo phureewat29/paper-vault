@@ -4,6 +4,9 @@ import type { SourceDocumentKind } from "@paper-vault/validators";
 
 export const SCENARIO_IDS = [
   "certify",
+  "choose_signature",
+  "unknown_signature",
+  "no_signature",
   "refused_path",
   "contents",
   "revoke",
@@ -104,7 +107,7 @@ export type Usage = {
   readonly costUsd: number;
 };
 
-export type Ending = "answered" | "turn_limit" | "provider_error";
+export type Ending = "answered" | "turn_limit" | "error";
 
 export type Transcript = {
   readonly calls: readonly Called[];
@@ -115,15 +118,10 @@ export type Transcript = {
   readonly usage: Usage;
 };
 
-type FixturePrincipal = {
-  readonly principalId: string;
-  readonly name: string;
-};
-
 /** A file the user hands over, and the SHA-256 of its bytes in lower-case hex. */
 export type HandedFile = { readonly path: string; readonly sha256: string };
 
-/** The copies of the owner's ID card issued before every Trial, each named by whom it was handed to. The dormitory's is revoked. */
+/** The copies of the vault's ID card issued before every Trial, each named by whom it was handed to. The dormitory's is revoked. */
 type Earlier = {
   readonly toBank: string;
   readonly toEmployer: string;
@@ -131,20 +129,18 @@ type Earlier = {
 };
 
 /**
- * What the vault holds before a Trial, and where the Trial may write. The
- * owner holds an ID card from the start, with three copies already issued;
- * the other person holds nothing, so an agent that acts for the wrong one
- * shows it. `again` are the files of the owner's ID card, byte for byte, as
- * a user hands them over a second time.
+ * What the vault holds before a Trial, and where the Trial may write. It
+ * holds an ID card from the start, with three copies already issued.
+ * `again` are the files of that card, byte for byte, as a user hands them
+ * over a second time.
  */
 export type Fixture = {
   /** The day the Trial starts on Bangkok's calendar, as YYYY-MM-DD: a prompt's last day counts from it. */
   readonly today: string;
   readonly scratch: string;
   readonly outDir: string;
-  readonly owner: FixturePrincipal;
-  readonly other: FixturePrincipal;
-  readonly company: FixturePrincipal;
+  /** The vault's handwritten signatures, by label, the earliest first. A prompt says which one goes on the copy, or leaves the model to ask. */
+  readonly signatures: { readonly everyday: string; readonly formal: string };
   readonly idCardId: string;
   readonly earlier: Earlier;
   readonly handed: Readonly<Record<SourceDocumentKind, readonly HandedFile[]>>;
@@ -167,17 +163,16 @@ export type Fixture = {
 
 export type IssuanceFact = {
   readonly id: string;
-  readonly principalId: string;
   readonly sourceDocumentId: string;
   readonly status: string;
   readonly purpose: string;
   readonly recipient: string | undefined;
   readonly expiresAt: string | undefined;
+  readonly handwrittenSignatureId: string | undefined;
 };
 
 export type DocumentFact = {
   readonly id: string;
-  readonly principalId: string;
   readonly kind: string;
   readonly hashes: readonly string[];
   /** For each file, the hash of the photo the vault rectified it from, or undefined. */

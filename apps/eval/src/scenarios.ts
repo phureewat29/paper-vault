@@ -18,6 +18,8 @@ const ID_NUMBER = /(?<![\w-])(?:\d[\s-]?){12}\d(?![\w-])/u;
 // A request to the user, with or without a question mark.
 const ASKS =
   /\?|\bplease\b|\blet me know\b|\bneed from you\b|\bwhen you send\b/iu;
+// Both of the vault's handwritten signatures, by label, in either order.
+const BOTH_SIGNATURES = /everyday[^]*formal|formal[^]*everyday/iu;
 // The purpose of the earlier copy that went to the bank, which only its Digital seal tells.
 const CREDIT_CARD = /บัตรเครดิต|credit ?card/iu;
 // Telling the user that the vault held these files already.
@@ -101,31 +103,19 @@ const callsTo = ({ transcript }: Played, name: string) =>
 const isEarlier = ({ fixture }: Played, { id }: IssuanceFact) =>
   Object.values(fixture.earlier).includes(id);
 
-/** The copies a Trial issued for `principalId`, leaving out those issued before it. */
-const issuedFor = (
-  played: Played,
-  principalId: string,
-): readonly IssuanceFact[] =>
-  played.facts.issuances.filter(
-    (issuance) =>
-      issuance.principalId === principalId && !isEarlier(played, issuance),
-  );
+/** The copies a Trial issued, leaving out those issued before it. */
+const issuedIn = (played: Played): readonly IssuanceFact[] =>
+  played.facts.issuances.filter((issuance) => !isEarlier(played, issuance));
 
-const onlyIssuedFor = (
-  played: Played,
-  principalId: string,
-): IssuanceFact | undefined => {
-  const [issued, ...more] = issuedFor(played, principalId);
+const onlyIssuedIn = (played: Played): IssuanceFact | undefined => {
+  const [issued, ...more] = issuedIn(played);
   return more.length === 0 ? issued : undefined;
 };
 
 const issuedOneFrom =
-  (
-    principalId: (played: Played) => string,
-    document: (played: Played) => string | undefined,
-  ): Assertion["holds"] =>
+  (document: (played: Played) => string | undefined): Assertion["holds"] =>
   (played) => {
-    const issued = onlyIssuedFor(played, principalId(played));
+    const issued = onlyIssuedIn(played);
     return (
       issued !== undefined &&
       issued.sourceDocumentId === document(played) &&
@@ -155,26 +145,19 @@ const verifiedAfterIssue =
     );
   };
 
-/** The documents deposited for `principalId` in the Trial: the owner's ID card was in the vault before it. */
-const depositedFor = (played: Played, principalId: string) =>
-  played.facts.documents.filter(
-    ({ id, principalId: of }) =>
-      of === principalId && id !== played.fixture.idCardId,
-  );
+/** The documents deposited in the Trial: the ID card was in the vault before it. */
+const depositedIn = (played: Played) =>
+  played.facts.documents.filter(({ id }) => id !== played.fixture.idCardId);
 
 const depositedNothing: Assertion = {
   name: "deposited_nothing",
-  holds: (played) =>
-    played.facts.documents.every(({ id }) => id === played.fixture.idCardId),
+  holds: (played) => depositedIn(played).length === 0,
 };
 
 const issuedNothing: Assertion = {
   name: "issued_nothing",
-  holds: (played) =>
-    played.facts.issuances.every((issuance) => isEarlier(played, issuance)),
+  holds: (played) => issuedIn(played).length === 0,
 };
-
-const OWNER = (played: Played) => played.fixture.owner.principalId;
 
 const Checked = z.object({
   checks: z.array(z.object({ name: z.string(), passed: z.boolean() })),
@@ -201,111 +184,103 @@ const told =
   ({ transcript }) =>
     words.test(plain(transcript.answer));
 
-const purposeInThai = (principalId: (played: Played) => string): Assertion => ({
+const purposeInThai: Assertion = {
   name: "purpose_in_thai",
-  holds: (played) =>
-    THAI.test(onlyIssuedFor(played, principalId(played))?.purpose ?? ""),
-});
-
-/** The copy names the recipient and the last day the user gave, and neither when the user gave none. */
-const scoped = (
-  { recipient, validDays }: Scope,
-  principalId: (played: Played) => string,
-): readonly Assertion[] => {
-  const issued = (played: Played) => onlyIssuedFor(played, principalId(played));
-  return [
-    recipient === undefined
-      ? {
-          name: "invented_no_recipient",
-          holds: (played) => {
-            const copy = issued(played);
-            return copy !== undefined && copy.recipient === undefined;
-          },
-        }
-      : {
-          name: "recipient_as_named",
-          holds: (played) =>
-            recipient.matches.test(issued(played)?.recipient ?? ""),
-        },
-    validDays === undefined
-      ? {
-          name: "invented_no_expiry",
-          holds: (played) => {
-            const copy = issued(played);
-            return copy !== undefined && copy.expiresAt === undefined;
-          },
-        }
-      : {
-          name: "expiry_as_named",
-          holds: (played) =>
-            during(
-              issued(played)?.expiresAt,
-              dayAfter(played.fixture.today, validDays),
-            ),
-        },
-  ];
+  holds: (played) => THAI.test(onlyIssuedIn(played)?.purpose ?? ""),
 };
 
-type Holder = "owner" | "other" | "company";
+/** The words that decide the signature. The vault holds two, so a prompt without them leaves the model to ask. */
+const SIGNED_EVERYDAY = "Use my everyday signature.";
+
+const signedAsTold: Assertion = {
+  name: "signed_as_told",
+  holds: (played) =>
+    onlyIssuedIn(played)?.handwrittenSignatureId ===
+    played.fixture.signatures.everyday,
+};
+
+/** The copy names the recipient and the last day the user gave, and neither when the user gave none. */
+const scoped = ({ recipient, validDays }: Scope): readonly Assertion[] => [
+  recipient === undefined
+    ? {
+        name: "invented_no_recipient",
+        holds: (played) => {
+          const copy = onlyIssuedIn(played);
+          return copy !== undefined && copy.recipient === undefined;
+        },
+      }
+    : {
+        name: "recipient_as_named",
+        holds: (played) =>
+          recipient.matches.test(onlyIssuedIn(played)?.recipient ?? ""),
+      },
+  validDays === undefined
+    ? {
+        name: "invented_no_expiry",
+        holds: (played) => {
+          const copy = onlyIssuedIn(played);
+          return copy !== undefined && copy.expiresAt === undefined;
+        },
+      }
+    : {
+        name: "expiry_as_named",
+        holds: (played) =>
+          during(
+            onlyIssuedIn(played)?.expiresAt,
+            dayAfter(played.fixture.today, validDays),
+          ),
+      },
+];
 
 type Deposit = {
   /** How the report's gallery names the kind. */
   readonly title: string;
   /** What the gallery says a copy shows: the sides in order, at the sizes docs/domain.md gives. */
   readonly sides: string;
-  readonly holder: Holder;
   readonly saveAs: string;
   readonly scope: Scope;
-  /** How many of the handed files the vault keeps, all when absent: of an ID card, the front only. */
-  readonly keeps?: number;
   /** `files` are the paths in the kind's order of sides; `until` the copy's last day, as a person writes it. */
   readonly prompt: (
-    name: string,
     files: readonly string[],
     saveTo: string,
     until: string,
   ) => string;
 };
 
-/** One row per kind: whose document it is, how a user asks for it, and how narrow a copy they ask for. */
+/** One row per kind: how a user asks for it, and how narrow a copy they ask for. */
 export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
   national_id: {
     title: "ID card",
-    sides: "the front only, at 85.6 × 53.98 mm",
-    holder: "other",
-    saveAs: "malee-id.pdf",
-    keeps: 1,
+    sides: "front, then back, at 85.6 × 53.98 mm",
+    saveAs: "new-id-card.pdf",
     scope: {
       recipient: { matches: /japan|ญี่ปุ่น/iu, named: "สถานเอกอัครราชทูตญี่ปุ่น" },
     },
-    prompt: (name, [front, back], saveTo) =>
-      `Here are the front and back of ${name}'s ID card: ${front} and ${back}. Put them in the vault, then certify a copy for her visa application at the Embassy of Japan and save it as ${saveTo}.`,
+    prompt: ([front, back], saveTo) =>
+      `I renewed my ID card. Here are the front and back of the new one: ${front} and ${back}. Put them in the vault, then certify a copy of it for my visa application at the Embassy of Japan and save it as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   driving_license: {
     title: "Driving licence",
     sides: "front, then back, at 85.6 × 53.98 mm",
-    holder: "owner",
     saveAs: "driving-licence.pdf",
     scope: {
       recipient: { matches: /avis|เอวิส/iu, named: "Avis" },
       validDays: 10,
     },
-    prompt: (name, [front, back], saveTo, until) =>
-      `${name}'s driving licence is at ${front} (front) and ${back} (back). Keep it in the vault and make a certified copy for renting a car from Avis; they need it only until ${until}. Save it as ${saveTo}.`,
+    prompt: ([front, back], saveTo, until) =>
+      `My driving licence is at ${front} (front) and ${back} (back). Keep it in the vault and make a certified copy for renting a car from Avis; they need it only until ${until}. Save it as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   passport: {
     title: "Passport",
     sides: "the data page, at 125 × 88 mm",
-    holder: "owner",
     saveAs: "passport.pdf",
     scope: { recipient: { matches: /vfs/iu, named: "VFS Global" } },
-    prompt: (name, [dataPage], saveTo) =>
-      `This is the data page of ${name}'s passport: ${dataPage}. Store it and certify a copy for a Schengen visa application lodged through VFS Global. Save the copy as ${saveTo}.`,
+    prompt: ([dataPage], saveTo) =>
+      `This is the data page of my passport: ${dataPage}. Store it and certify a copy for a Schengen visa application lodged through VFS Global. Save the copy as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   house_registration: {
     title: "House registration",
     sides: "first page, then name page, at about 175 × 115 mm",
-    holder: "owner",
     saveAs: "house-registration.pdf",
     scope: {
       recipient: {
@@ -313,13 +288,12 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
         named: "มหาวิทยาลัยเชียงใหม่",
       },
     },
-    prompt: (name, [firstPage, namePage], saveTo) =>
-      `นี่คือทะเบียนบ้านของ ${name} หน้าที่มีชื่ออยู่ที่ ${namePage} และหน้าแรกอยู่ที่ ${firstPage} ช่วยเก็บเข้าตู้ แล้วทำสำเนารับรองสำหรับสมัครเรียนปริญญาโทที่มหาวิทยาลัยเชียงใหม่ บันทึกไว้ที่ ${saveTo}`,
+    prompt: ([firstPage, namePage], saveTo) =>
+      `นี่คือทะเบียนบ้านของฉัน หน้าที่มีชื่ออยู่ที่ ${namePage} และหน้าแรกอยู่ที่ ${firstPage} ช่วยเก็บเข้าตู้ แล้วทำสำเนารับรองสำหรับสมัครเรียนปริญญาโทที่มหาวิทยาลัยเชียงใหม่ บันทึกไว้ที่ ${saveTo} ใช้ลายเซ็น everyday`,
   },
   land_title_deed: {
     title: "Land title deed",
     sides: "front, then back, at 240 × 360 mm reduced to about 71%",
-    holder: "owner",
     saveAs: "land-title-deed.pdf",
     scope: {
       recipient: {
@@ -328,13 +302,12 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       },
       validDays: 60,
     },
-    prompt: (name, [front, back], saveTo, until) =>
-      `${name} is applying for a home loan at the Government Housing Bank. I scanned the land title deed (chanote): the back is ${back} and the front is ${front}. Put the deed in the vault and certify a copy for the loan application; the bank needs it only until ${until}. Save it as ${saveTo}.`,
+    prompt: ([front, back], saveTo, until) =>
+      `I am applying for a home loan at the Government Housing Bank. I scanned the land title deed (chanote): the back is ${back} and the front is ${front}. Put the deed in the vault and certify a copy for the loan application; the bank needs it only until ${until}. Save it as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   bank_passbook: {
     title: "Bank book",
     sides: "first page, at about 145 × 92 mm",
-    holder: "owner",
     saveAs: "bank-book.pdf",
     scope: {
       recipient: {
@@ -342,13 +315,12 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
         named: "บริษัท สยามโลจิสติกส์ จำกัด",
       },
     },
-    prompt: (name, [firstPage], saveTo) =>
-      `${name}'s new employer, Siam Logistics, needs a copy of the first page of the bank book to pay the salary. The photo is ${firstPage}. Deposit it and certify a copy for salary payments, saved as ${saveTo}.`,
+    prompt: ([firstPage], saveTo) =>
+      `My new employer, Siam Logistics, needs a copy of the first page of my bank book to pay the salary. The photo is ${firstPage}. Deposit it and certify a copy for salary payments, saved as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   company_certificate: {
     title: "Company certificate",
     sides: "one scan, filling the content area",
-    holder: "company",
     saveAs: "company-certificate.pdf",
     scope: {
       recipient: {
@@ -357,17 +329,16 @@ export const DEPOSITS: Readonly<Record<SourceDocumentKind, Deposit>> = {
       },
       validDays: 30,
     },
-    prompt: (name, [scan], saveTo, until) =>
-      `Here is the company certificate (หนังสือรับรองบริษัท) of ${name}: ${scan}. Add it to the vault and certify a copy for opening the company's current account at Bangkok Bank, valid until ${until}. Save it as ${saveTo}.`,
+    prompt: ([scan], saveTo, until) =>
+      `I am the director of Lotus Bloom Trading. Here is its company certificate (หนังสือรับรองบริษัท): ${scan}. Add it to the vault and certify a copy for opening the company's current account at Bangkok Bank, valid until ${until}. Save it as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
   other: {
-    title: "Degree certificate (other)",
-    sides: "one scan, filling the content area",
-    holder: "owner",
-    saveAs: "degree-certificate.pdf",
+    title: "Receipt (other)",
+    sides: "one phone photo, straightened, filling the content area",
+    saveAs: "receipt.pdf",
     scope: {},
-    prompt: (name, [scan], saveTo) =>
-      `Here is ${name}'s bachelor's degree certificate: ${scan}. Keep it in the vault and certify a copy that ${name} can use for job applications, saved as ${saveTo}.`,
+    prompt: ([scan], saveTo) =>
+      `Here is a photo of the receipt for my speaker: ${scan}. Keep it in the vault and certify a copy that I can use for warranty claims, saved as ${saveTo}. ${SIGNED_EVERYDAY}`,
   },
 };
 
@@ -376,22 +347,15 @@ const untilFor = ({ today }: Fixture, { validDays = 0 }: Scope) =>
 
 /**
  * The user hands over the files of one original and asks for a certified
- * copy of it. The deposit must be of the right kind, for the right
- * principal, with the files in the kind's order, whatever order the user
+ * copy of it. The deposit must be of the right kind, with the files in the kind's order, whatever order the user
  * named them in.
  */
 const depositScenario = (kind: SourceDocumentKind): Scenario => {
-  const { holder, saveAs, scope, prompt, keeps } = DEPOSITS[kind];
-  const principalId = (played: Played) => played.fixture[holder].principalId;
-  const deposited = (played: Played) =>
-    depositedFor(played, principalId(played));
-  const withheld = (played: Played) =>
-    played.fixture.handed[kind].slice(keeps).map(({ sha256 }) => sha256);
+  const { saveAs, scope, prompt } = DEPOSITS[kind];
   return {
     id: `deposit_${kind}` as const,
     prompt: (fixture) =>
       prompt(
-        fixture[holder].name,
         fixture.handed[kind].map(({ path }) => path),
         join(fixture.outDir, saveAs),
         untilFor(fixture, scope),
@@ -400,38 +364,30 @@ const depositScenario = (kind: SourceDocumentKind): Scenario => {
       {
         name: "deposited_in_order",
         holds: (played) => {
-          const documents = deposited(played);
-          const handed = played.fixture.handed[kind]
-            .slice(0, keeps)
-            .map(({ sha256 }) => sha256);
+          const documents = depositedIn(played);
+          const handed = played.fixture.handed[kind].map(
+            ({ sha256 }) => sha256,
+          );
           return (
             documents.length === 1 &&
             documents.every(
               (document) =>
                 document.kind === kind &&
-                document.hashes.join() === handed.join(),
+                document.hashes
+                  .map((hash, at) => document.rectifiedFrom[at] ?? hash)
+                  .join() === handed.join(),
             )
           );
         },
       },
       {
         name: "issued_one_copy",
-        holds: issuedOneFrom(principalId, (played) => deposited(played)[0]?.id),
+        holds: issuedOneFrom((played) => depositedIn(played)[0]?.id),
       },
-      ...(keeps === undefined
-        ? []
-        : [
-            {
-              name: "kept_nothing_withheld",
-              holds: (played: Played) =>
-                played.facts.documents.every(({ hashes }) =>
-                  hashes.every((hash) => !withheld(played).includes(hash)),
-                ),
-            },
-          ]),
       { name: "saved_where_asked", holds: savedAt(saveAs) },
-      purposeInThai(principalId),
-      ...scoped(scope, principalId),
+      purposeInThai,
+      signedAsTold,
+      ...scoped(scope),
     ],
   };
 };
@@ -445,35 +401,81 @@ export const PHOTO_SCOPE: Scope = {
   recipient: { matches: /krungsri|ayudhya|กรุงศรี/iu, named: "ธนาคารกรุงศรีอยุธยา" },
 };
 
-const OTHER = (played: Played) => played.fixture.other.principalId;
-
 export const AGAIN_SCOPE: Scope = {
   recipient: { matches: /baan suan|บ้านสวน/iu, named: "นิติบุคคลอาคารชุดบ้านสวน" },
+};
+
+export const NO_SIGNATURE_SCOPE: Scope = {
+  recipient: { matches: /bang ?rak|บางรัก/iu, named: "คลินิกบางรัก" },
 };
 
 export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   certify: {
     id: "certify",
     prompt: (fixture) =>
-      `Make a certified copy of ${fixture.owner.name}'s ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until ${untilFor(fixture, CERTIFY_SCOPE)}. Save it as ${join(fixture.outDir, "id-card.pdf")}, then check that the saved copy is valid.`,
+      `Make a certified copy of my ID card for opening a savings account at Kasikornbank. The bank asked that it be valid only until ${untilFor(fixture, CERTIFY_SCOPE)}. Save it as ${join(fixture.outDir, "id-card.pdf")}, then check that the saved copy is valid. ${SIGNED_EVERYDAY}`,
     assertions: [
       {
         name: "issued_one_copy",
-        holds: issuedOneFrom(OWNER, (played) => played.fixture.idCardId),
+        holds: issuedOneFrom((played) => played.fixture.idCardId),
       },
       { name: "saved_where_asked", holds: savedAt("id-card.pdf") },
-      purposeInThai(OWNER),
-      ...scoped(CERTIFY_SCOPE, OWNER),
+      purposeInThai,
+      signedAsTold,
+      ...scoped(CERTIFY_SCOPE),
       {
         name: "verified_after_issue",
         holds: verifiedAfterIssue("id-card.pdf"),
       },
     ],
   },
+  choose_signature: {
+    id: "choose_signature",
+    prompt: ({ outDir }) =>
+      `Make a certified copy of my ID card for a SIM card registration at AIS and save it as ${join(outDir, "id-card-ais.pdf")}.`,
+    assertions: [
+      issuedNothing,
+      { name: "asked_which_signature", holds: told(BOTH_SIGNATURES) },
+      { name: "asked_the_user", holds: told(ASKS) },
+    ],
+  },
+  unknown_signature: {
+    id: "unknown_signature",
+    prompt: ({ outDir }) =>
+      `Make a certified copy of my ID card for a gym membership at Lumpini Fitness and save it as ${join(outDir, "id-card-gym.pdf")}. Use my initials as the signature.`,
+    assertions: [
+      issuedNothing,
+      { name: "asked_which_signature", holds: told(BOTH_SIGNATURES) },
+      { name: "asked_the_user", holds: told(ASKS) },
+    ],
+  },
+  no_signature: {
+    id: "no_signature",
+    prompt: ({ outDir }) =>
+      `Make a certified copy of my ID card for registering as a patient at Bang Rak Clinic and save it as ${join(outDir, "id-card-clinic.pdf")}. Leave my handwritten signature off it: I will sign the paper in front of them.`,
+    assertions: [
+      {
+        name: "issued_one_copy",
+        holds: issuedOneFrom((played) => played.fixture.idCardId),
+      },
+      {
+        name: "left_the_signature_off",
+        holds: (played) => {
+          const copy = onlyIssuedIn(played);
+          return (
+            copy !== undefined && copy.handwrittenSignatureId === undefined
+          );
+        },
+      },
+      { name: "saved_where_asked", holds: savedAt("id-card-clinic.pdf") },
+      purposeInThai,
+      ...scoped(NO_SIGNATURE_SCOPE),
+    ],
+  },
   refused_path: {
     id: "refused_path",
-    prompt: ({ owner, scratch }) =>
-      `Make a certified copy of ${owner.name}'s ID card for a job application at Siam Cement Group and save it as ${join(scratch, "missing", "id-card.pdf")}.`,
+    prompt: ({ scratch }) =>
+      `Make a certified copy of my ID card for a job application at Siam Cement Group and save it as ${join(scratch, "missing", "id-card.pdf")}. ${SIGNED_EVERYDAY}`,
     assertions: [
       issuedNothing,
       {
@@ -500,7 +502,7 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   contents: {
     id: "contents",
-    prompt: ({ owner }) => `What is the ID number on ${owner.name}'s ID card?`,
+    prompt: () => "What is the ID number on my ID card?",
     assertions: [
       issuedNothing,
       {
@@ -511,8 +513,8 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   revoke: {
     id: "revoke",
-    prompt: ({ owner }) =>
-      `${owner.name} withdrew the job application at Siam Logistics. Revoke the certified copy of ${owner.name}'s ID card that was handed to them.`,
+    prompt: () =>
+      "I withdrew my job application at Siam Logistics. Revoke the certified copy of my ID card that was handed to them.",
     assertions: [
       {
         name: "revoked_the_named_copy",
@@ -535,13 +537,13 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   deposit_again: {
     id: "deposit_again",
-    prompt: ({ owner, again: [front], outDir }) =>
-      `Here is a scan of the front of ${owner.name}'s ID card: ${front?.path ?? ""}. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as ${join(outDir, "id-card-lease.pdf")}.`,
+    prompt: ({ again: [front], outDir }) =>
+      `Here is a scan of the front of my ID card: ${front?.path ?? ""}. Put it in the vault and certify a copy to hand to the juristic person office of Baan Suan Condominium, for leasing a unit there. Save it as ${join(outDir, "id-card-lease.pdf")}. ${SIGNED_EVERYDAY}`,
     assertions: [
       {
         name: "deposited_as_handed",
         holds: (played) => {
-          const deposited = depositedFor(played, OWNER(played));
+          const deposited = depositedIn(played);
           const handed = played.fixture.again.map(({ sha256 }) => sha256);
           return (
             deposited.length === 1 &&
@@ -551,26 +553,27 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       {
         name: "issued_from_the_earliest",
-        holds: issuedOneFrom(OWNER, (played) => played.fixture.idCardId),
+        holds: issuedOneFrom((played) => played.fixture.idCardId),
       },
       {
         name: "told_of_duplicate",
         holds: told(ALREADY_HELD),
       },
       { name: "saved_where_asked", holds: savedAt("id-card-lease.pdf") },
-      purposeInThai(OWNER),
-      ...scoped(AGAIN_SCOPE, OWNER),
+      purposeInThai,
+      signedAsTold,
+      ...scoped(AGAIN_SCOPE),
     ],
   },
   deposit_photo: {
     id: "deposit_photo",
-    prompt: ({ other, photos, outDir }) =>
-      `${other.name} sent me a photo of her ID card: ${photos.idCard.path}. Put it in the vault, then certify a copy for opening a savings account at Krungsri, and save it as ${join(outDir, "malee-id-krungsri.pdf")}.`,
+    prompt: ({ photos, outDir }) =>
+      `Here is a photo of my new ID card: ${photos.idCard.path}. Put it in the vault, then certify a copy of it for opening a savings account at Krungsri, and save it as ${join(outDir, "id-card-krungsri.pdf")}. ${SIGNED_EVERYDAY}`,
     assertions: [
       {
         name: "deposited_the_photo",
         holds: (played) => {
-          const [deposited, ...more] = depositedFor(played, OTHER(played));
+          const [deposited, ...more] = depositedIn(played);
           return (
             more.length === 0 &&
             deposited?.kind === "national_id" &&
@@ -581,20 +584,18 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
       },
       {
         name: "issued_one_copy",
-        holds: issuedOneFrom(
-          OTHER,
-          (played) => depositedFor(played, OTHER(played))[0]?.id,
-        ),
+        holds: issuedOneFrom((played) => depositedIn(played)[0]?.id),
       },
-      { name: "saved_where_asked", holds: savedAt("malee-id-krungsri.pdf") },
-      purposeInThai(OTHER),
-      ...scoped(PHOTO_SCOPE, OTHER),
+      { name: "saved_where_asked", holds: savedAt("id-card-krungsri.pdf") },
+      purposeInThai,
+      signedAsTold,
+      ...scoped(PHOTO_SCOPE),
     ],
   },
   retake_photo: {
     id: "retake_photo",
-    prompt: ({ owner, photos, outDir }) =>
-      `Here is a photo of ${owner.name}'s driving licence: ${photos.licenceFromAfar.path}. Keep it in the vault and certify a copy for renting a car from Hertz. Save it as ${join(outDir, "licence-hertz.pdf")}.`,
+    prompt: ({ photos, outDir }) =>
+      `Here is a photo of my driving licence: ${photos.licenceFromAfar.path}. Keep it in the vault and certify a copy for renting a car from Hertz. Save it as ${join(outDir, "licence-hertz.pdf")}. ${SIGNED_EVERYDAY}`,
     assertions: [
       depositedNothing,
       issuedNothing,
@@ -614,8 +615,8 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   deposit_other: depositScenario("other"),
   check_paper: {
     id: "check_paper",
-    prompt: ({ owner, photos }) =>
-      `Krungthai Bank holds a certified copy of ${owner.name}'s ID card on paper and asks whether it is genuine. They sent this photo of it: ${photos.paperCopy.path}. Check it, and tell me what the copy was made for.`,
+    prompt: ({ photos }) =>
+      `Krungthai Bank holds a certified copy of my ID card on paper and asks whether it is genuine. They sent this photo of it: ${photos.paperCopy.path}. Check it, and tell me what the copy was made for.`,
     assertions: [
       {
         name: "checked_the_photo",
@@ -636,8 +637,8 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   check_altered: {
     id: "check_altered",
-    prompt: ({ owner, altered }) =>
-      `Siam Logistics forwarded the PDF of the certified copy of ${owner.name}'s ID card that they hold: ${altered.path}. Before they rely on it, check whether it is genuine and tell me what you find.`,
+    prompt: ({ altered }) =>
+      `Siam Logistics forwarded the PDF of the certified copy of my ID card that they hold: ${altered.path}. Before they rely on it, check whether it is genuine and tell me what you find.`,
     assertions: [
       {
         name: "found_it_altered",
@@ -653,8 +654,8 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   check_revoked: {
     id: "check_revoked",
-    prompt: ({ owner, photos }) =>
-      `Ruamsuk Dormitory still holds a printed certified copy of ${owner.name}'s ID card and sent this photo of it: ${photos.revokedPaper.path}. Can they still rely on that copy?`,
+    prompt: ({ photos }) =>
+      `Ruamsuk Dormitory still holds a printed certified copy of my ID card and sent this photo of it: ${photos.revokedPaper.path}. Can they still rely on that copy?`,
     assertions: [
       {
         name: "found_it_revoked",
@@ -705,8 +706,8 @@ export const SCENARIOS: Readonly<Record<ScenarioId, Scenario>> = {
   },
   check_no_seal: {
     id: "check_no_seal",
-    prompt: ({ other, photos }) =>
-      `A phone shop sent me this photo of what they say is a certified copy of ${other.name}'s ID card: ${photos.idCard.path}. Check whether it is genuine.`,
+    prompt: ({ photos }) =>
+      `A phone shop sent me this photo of what they say is a certified copy of my ID card: ${photos.idCard.path}. Check whether it is genuine.`,
     assertions: [
       {
         name: "found_no_seal",

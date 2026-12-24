@@ -1,3 +1,5 @@
+import { attemptAsync } from "es-toolkit";
+
 import type { Result } from "@paper-vault/core/result";
 import { match } from "@paper-vault/core/result";
 
@@ -17,7 +19,13 @@ import type {
   Transcript,
   Trial,
 } from "./model.ts";
-import { argumentsOf, NO_USAGE, trialOf, withUsage } from "./services.ts";
+import {
+  argumentsOf,
+  NO_USAGE,
+  trialOf,
+  unjudged,
+  withUsage,
+} from "./services.ts";
 
 /** A fresh vault and an MCP connection to it, for one Trial. */
 export type Stage = {
@@ -107,9 +115,17 @@ const conversation =
       ? ended(progress, "turn_limit", "")
       : match(completed, {
           ok: async ({ choices: [{ message }], usage }) => {
-            const turn = progress.turns + 1;
             const calls = message.tool_calls ?? [];
-            const replies = await answered(stage, turn, calls);
+            const billed: Progress = {
+              ...progress,
+              turns: progress.turns + 1,
+              usage: withUsage(progress.usage, usage),
+            };
+            const [error, replies] = await attemptAsync(() =>
+              answered(stage, billed.turns, calls),
+            );
+            if (replies === null)
+              return ended(billed, "error", "", String(error));
             const assistant: Message = {
               role: "assistant",
               content: message.content ?? null,
@@ -119,8 +135,7 @@ const conversation =
                 : {}),
             };
             const after: Progress = {
-              turns: turn,
-              usage: withUsage(progress.usage, usage),
+              ...billed,
               calls: [
                 ...progress.calls,
                 ...replies.map(({ called }) => called),
@@ -137,12 +152,7 @@ const conversation =
           },
           err: ({ status, message }) =>
             Promise.resolve(
-              ended(
-                progress,
-                "provider_error",
-                "",
-                `${String(status)} ${message}`,
-              ),
+              ended(progress, "error", "", `${String(status)} ${message}`),
             ),
         });
   };
@@ -156,6 +166,7 @@ export const playTrial =
   async (model: string, scenario: Scenario): Promise<Trial> => {
     const stage = await ports.stage();
     try {
+      const { fixture } = stage;
       const started = ports.clock();
       const transcript = await conversation(
         ports,
@@ -167,18 +178,26 @@ export const playTrial =
         usage: NO_USAGE,
         messages: [
           { role: "system", content: stage.instructions },
-          { role: "user", content: scenario.prompt(stage.fixture) },
+          { role: "user", content: scenario.prompt(fixture) },
         ],
       });
       const wallMs = ports.clock() - started;
-      const played: Played = {
-        fixture: stage.fixture,
-        transcript,
-        facts: await stage.facts(),
-      };
-      const trial = trialOf(model, scenario, played, wallMs);
-      ports.keep(trial, played);
-      return trial;
+      const [error, trial] = await attemptAsync(async () => {
+        const played = { fixture, transcript, facts: await stage.facts() };
+        const judged = trialOf(model, scenario, played, wallMs);
+        ports.keep(judged, played);
+        return judged;
+      });
+      return (
+        trial ??
+        unjudged(
+          model,
+          scenario,
+          { fixture, transcript },
+          wallMs,
+          String(error),
+        )
+      );
     } finally {
       await stage.close();
     }

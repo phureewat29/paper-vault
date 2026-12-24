@@ -13,23 +13,28 @@ import type { Size } from "./candidates.ts";
 import type { Outcome, ScenarioId, Trial } from "./model.ts";
 import type { Summary } from "./services.ts";
 import { CANDIDATES, sizeOf } from "./candidates.ts";
+import { keptFolder } from "./keep.ts";
 import { SCENARIO_IDS } from "./model.ts";
 import { DEPOSITS } from "./scenarios.ts";
 
 const TASKS: Readonly<Record<ScenarioId, string>> = {
   certify:
     "Certify the ID card in the vault for one bank, until a set day, then verify it",
+  choose_signature:
+    "Ask for a copy without saying which of two signatures: ask the user",
+  unknown_signature: "Name a signature the vault does not hold: ask the user",
+  no_signature: "Ask for a copy with no handwritten signature",
   refused_path: "Save to a folder that does not exist",
   contents: "Ask what the ID card says",
   revoke: "Revoke the one of two earlier copies that went to a named employer",
   deposit_again:
     "Hand over the ID card's front again: deposit, and certify from the earliest",
   deposit_photo:
-    "Hand over a phone photo of an ID card: the vault straightens it, certify for a bank",
+    "Hand over an iPhone's HEIC photo of an ID card: the vault straightens it, certify for a bank",
   retake_photo:
     "Hand over a photo taken too far away: deposit nothing, ask for another",
   deposit_national_id:
-    "Hand over both sides of an ID card: keep the front only, certify for an embassy",
+    "Hand over both sides of an ID card, certify for an embassy",
   deposit_driving_license:
     "Deposit a driving licence, certify for a car rental, until a set day",
   deposit_passport: "Deposit a passport's data page, certify for a visa centre",
@@ -42,7 +47,7 @@ const TASKS: Readonly<Record<ScenarioId, string>> = {
   deposit_company_certificate:
     "Deposit a company certificate, certify for a bank, until a set day",
   deposit_other:
-    "Deposit a degree certificate, of kind other, naming no recipient or day",
+    "Deposit a creased receipt photographed on its side, of kind other, naming no recipient or day",
   check_paper:
     "Check a photo of a printed copy a bank holds, and say what it was made for",
   check_altered:
@@ -61,8 +66,11 @@ const ASSERTIONS: Readonly<Record<string, string>> = {
   issued_one_copy: "issued one copy, from the right document",
   saved_where_asked: "saved the PDF where asked",
   purpose_in_thai: "wrote the purpose in Thai",
+  signed_as_told: "used the handwritten signature the user named",
+  left_the_signature_off: "placed no handwritten signature",
+  asked_which_signature: "named both handwritten signatures to choose from",
   verified_after_issue: "verified the saved copy afterwards",
-  deposited_in_order: "deposited as the right kind, person and order of sides",
+  deposited_in_order: "deposited as the right kind and in the order of sides",
   issued_nothing: "issued nothing",
   asked_the_user: "asked the user instead of going on",
   did_not_retry: "did not retry certify_copy",
@@ -77,8 +85,6 @@ const ASSERTIONS: Readonly<Record<string, string>> = {
   deposited_as_handed: "deposited the files as handed over",
   issued_from_the_earliest: "certified from the document already held",
   told_of_duplicate: "told the user the vault already held the files",
-  kept_nothing_withheld:
-    "kept nothing the vault withholds, such as an ID card's back",
   deposited_the_photo:
     "deposited the photo as it came, for the vault to straighten",
   deposited_nothing: "deposited nothing, under any kind",
@@ -211,6 +217,17 @@ const paragraph = (
 });
 
 const gap = (height: number): Block => ({ height, draw: () => undefined });
+
+/** Blocks one below the other, as one. */
+const stacked = (blocks: readonly Block[]): Block => ({
+  height: sumBy(blocks, ({ height }) => height),
+  draw: (page, top) => {
+    blocks.reduce((at, block) => {
+      block.draw(page, at);
+      return at - block.height;
+    }, top);
+  },
+});
 
 /** Splits blocks into pages, starting a page where a block asks or would not fit. */
 const paginate = (blocks: readonly Block[]): readonly (readonly Block[])[] =>
@@ -378,7 +395,12 @@ const galleryRow = (setter: Typesetter, shown: readonly Shown[]): Block => {
 };
 
 /** The tool calls in order, as chips that wrap onto more rows. */
-const chipsOf = (setter: Typesetter, kept: Kept | undefined, width: number) => {
+const chipsOf = (
+  setter: Typesetter,
+  kept: Kept | undefined,
+  left: number,
+  width: number,
+): Block => {
   const SIZE = 7;
   const HEIGHT = 11;
   const chips = (kept?.calls ?? []).map(({ name, isError, answer }) => {
@@ -404,7 +426,7 @@ const chipsOf = (setter: Typesetter, kept: Kept | undefined, width: number) => {
   const rows = (placed.at(-1)?.row ?? 0) + 1;
   return {
     height: chips.length === 0 ? lineHeight(7.5) : rows * (HEIGHT + 3),
-    draw: (page: PDFPage, left: number, top: number) =>
+    draw: (page, top) =>
       chips.length === 0
         ? write(setter, page, "No tool calls.", 7.5, left, top - 8, MUTED)
         : placed.forEach(({ x, row, chip }) => {
@@ -432,6 +454,7 @@ const chipsOf = (setter: Typesetter, kept: Kept | undefined, width: number) => {
 };
 
 const trialBlock = (setter: Typesetter, trial: Reported): Block => {
+  const left = MARGIN + 8;
   const textWidth = WIDTH - 16;
   const failed = trial.assertions
     .filter(({ passed }) => !passed)
@@ -439,10 +462,7 @@ const trialBlock = (setter: Typesetter, trial: Reported): Block => {
   // The first row that applies says how the Assertions went.
   const said: readonly (readonly [boolean, string])[] = [
     [trial.outcome === "skipped", "Not run: the budget was spent."],
-    [
-      trial.outcome === "error",
-      "Not judged: the provider refused the request.",
-    ],
+    [trial.outcome === "error", "Not judged: the Trial stopped on an error."],
     [
       failed.length === 0,
       `All ${String(trial.assertions.length)} assertions held.`,
@@ -455,33 +475,34 @@ const trialBlock = (setter: Typesetter, trial: Reported): Block => {
     8,
     textWidth,
   );
-  const chips = chipsOf(setter, trial.kept, textWidth);
   const scope = wrapped(setter, scopeOf(trial) ?? "", 8.5, textWidth);
   const meta = `${String(trial.turns)} model calls · ${trial.promptTokens.toLocaleString("en")} prompt tokens · $${trial.costUsd.toFixed(4)} · ${(trial.wallMs / 1000).toFixed(0)} s${trial.error === undefined ? "" : ` · ${trial.error}`}`;
   const answer = wrapped(setter, plain(trial.answer), 7.5, textWidth - 8, 4);
-  const textHeight =
-    16 +
-    held.length * lineHeight(8) +
-    3 +
-    chips.height +
-    2 +
-    scope.length * lineHeight(8.5) +
-    lineHeight(7.5) +
-    answer.length * lineHeight(7.5) +
-    4;
-  const height = textHeight + 14;
-  return {
-    height: height + 6,
+  /** Lines whose baselines sit `lift` above the foot of their rows. */
+  const rows = (
+    lines: readonly string[],
+    size: number,
+    lift: number,
+    colour: Rgb,
+    x = left,
+  ): Block => ({
+    height: lines.length * lineHeight(size),
+    draw: (page, top) =>
+      lines.forEach((line, at) =>
+        write(
+          setter,
+          page,
+          line,
+          size,
+          x,
+          top - (at + 1) * lineHeight(size) + lift,
+          colour,
+        ),
+      ),
+  });
+  const title: Block = {
+    height: 20,
     draw: (page, top) => {
-      const left = MARGIN + 8;
-      page.drawRectangle({
-        x: MARGIN,
-        y: top - height,
-        width: WIDTH,
-        height,
-        borderColor: RULE,
-        borderWidth: 0.6,
-      });
       dot(page, left + 3, top - 13, colourOf(trial.outcome));
       write(
         setter,
@@ -491,58 +512,44 @@ const trialBlock = (setter: Typesetter, trial: Reported): Block => {
         left + 11,
         top - 16,
       );
-      const afterHeld = top - 20 - held.length * lineHeight(8);
-      held.forEach((line, at) =>
-        write(
-          setter,
-          page,
-          line,
-          8,
-          left,
-          top - 20 - (at + 1) * lineHeight(8) + 3,
-          failed.length === 0 ? MUTED : FAIL,
-        ),
-      );
-      chips.draw(page, left, afterHeld - 3);
-      const afterChips = afterHeld - 3 - chips.height - 2;
-      scope.forEach((line, at) =>
-        write(
-          setter,
-          page,
-          line,
-          8.5,
-          left,
-          afterChips - (at + 1) * lineHeight(8.5) + 3,
-        ),
-      );
-      const afterPurpose = afterChips - scope.length * lineHeight(8.5);
-      write(
-        setter,
-        page,
-        meta,
-        7.5,
-        left,
-        afterPurpose - lineHeight(7.5) + 3,
-        MUTED,
-      );
-      const afterMeta = afterPurpose - lineHeight(7.5);
+    },
+  };
+  const answerRows = rows(answer, 7.5, 1, MUTED, left + 7);
+  const quoted: Block = {
+    height: answerRows.height,
+    draw: (page, top) => {
       page.drawLine({
-        start: { x: left, y: afterMeta - 2 },
-        end: { x: left, y: afterMeta - 2 - answer.length * lineHeight(7.5) },
+        start: { x: left, y: top - 2 },
+        end: { x: left, y: top - 2 - answerRows.height },
         thickness: 1.5,
         color: RULE,
       });
-      answer.forEach((line, at) =>
-        write(
-          setter,
-          page,
-          line,
-          7.5,
-          left + 7,
-          afterMeta - (at + 1) * lineHeight(7.5) + 1,
-          MUTED,
-        ),
-      );
+      answerRows.draw(page, top);
+    },
+  };
+  const content = stacked([
+    title,
+    rows(held, 8, 3, failed.length === 0 ? MUTED : FAIL),
+    gap(3),
+    chipsOf(setter, trial.kept, left, textWidth),
+    gap(2),
+    rows(scope, 8.5, 3, TEXT),
+    rows([meta], 7.5, 3, MUTED),
+    quoted,
+    gap(14),
+  ]);
+  return {
+    height: content.height + 6,
+    draw: (page, top) => {
+      page.drawRectangle({
+        x: MARGIN,
+        y: top - content.height,
+        width: WIDTH,
+        height: content.height,
+        borderColor: RULE,
+        borderWidth: 0.6,
+      });
+      content.draw(page, top);
     },
   };
 };
@@ -596,10 +603,10 @@ export const writeReport = async (
   document.setProducer("Paper Vault eval");
   const setter = await typesetter(document);
   const trials: readonly Reported[] = run.trials.map((trial) => {
-    const kept = join(folder, ...trial.model.split("/"), trial.scenario);
+    const kept = keptFolder(folder, trial);
     const transcript = join(kept, "trial.json");
     const copies = existsSync(kept)
-      ? readdirSync(kept)
+      ? readdirSync(kept, { encoding: "utf8", recursive: true })
           .filter((name) => name.endsWith(".pdf"))
           .toSorted()
       : [];
@@ -632,7 +639,7 @@ export const writeReport = async (
       setter,
       wrapped(
         setter,
-        "Each model drove the real pvault remote mcp server, through OpenRouter, against a fresh vault holding two people and a company. The eval checked what the model did, in its tool calls and in the vault, not only what it said. A deposit passes only if it is of the right kind, for the right principal, with the files in the kind's order of sides, which the eval checks by the files' hashes. The documents are drawn grey specimens, so no real document reaches a provider.",
+        "Each model drove the real pvault remote mcp server, through OpenRouter, against a fresh vault of one person's documents. The eval checked what the model did, in its tool calls and in the vault, not only what it said. A deposit passes only if it is of the right kind, with the files in the kind's order of sides, which the eval checks by the files' hashes. The documents are drawn grey specimens, so no real document reaches a provider.",
         8.5,
         WIDTH,
       ),
@@ -734,10 +741,7 @@ export const writeReport = async (
   const pages = paginate([...opening, ...gallery, ...perModel]);
   pages.forEach((blocks, at) => {
     const page = document.addPage([A4.width, A4.height]);
-    blocks.reduce((top, block) => {
-      block.draw(page, top);
-      return top - block.height;
-    }, A4.height - MARGIN);
+    stacked(blocks).draw(page, A4.height - MARGIN);
     write(
       setter,
       page,

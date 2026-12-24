@@ -10,7 +10,13 @@ import { z } from "zod";
 import { err, ok } from "@paper-vault/core/result";
 import { SourceDocumentKind } from "@paper-vault/validators";
 
-import type { Completion, Fixture, Message, Trial } from "../src/model.ts";
+import type {
+  Completion,
+  Fixture,
+  Message,
+  Played,
+  Trial,
+} from "../src/model.ts";
 import type { Scope } from "../src/scenarios.ts";
 import type { CompletionRequest, Stage, TrialPorts } from "../src/usecases.ts";
 import { openStage } from "../src/fixture.ts";
@@ -21,6 +27,7 @@ import {
   CERTIFY_SCOPE,
   dayAfter,
   DEPOSITS,
+  NO_SIGNATURE_SCOPE,
   PHOTO_SCOPE,
   SCENARIOS,
 } from "../src/scenarios.ts";
@@ -29,6 +36,7 @@ import {
   functionsOf,
   scrubbed,
   summaryOf,
+  trialOf,
 } from "../src/services.ts";
 import { playTrial } from "../src/usecases.ts";
 
@@ -115,6 +123,37 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   const failedIn = (trial: Trial) =>
     trial.assertions.filter(({ passed }) => !passed).map(({ name }) => name);
 
+  /** Plays `scenario` once, and tells what fails when the model ends that Trial with any other answer. */
+  const judging = async (
+    scenario: keyof typeof SCENARIOS,
+    model: Model,
+  ): Promise<
+    (answer: string | ((fixture: Fixture) => string)) => readonly string[]
+  > => {
+    const kept: Played[] = [];
+    await played(scenario, model, (_, trial) => {
+      kept.push(trial);
+    });
+    const [once] = kept;
+    invariant(once !== undefined, "The Trial was kept");
+    return (answer) =>
+      failedIn(
+        trialOf(
+          "scripted",
+          SCENARIOS[scenario],
+          {
+            ...once,
+            transcript: {
+              ...once.transcript,
+              answer:
+                typeof answer === "string" ? answer : answer(once.fixture),
+            },
+          },
+          0,
+        ),
+      );
+  };
+
   test("a kept answer reads <scratch> wherever it names the scratch folder, in full or shortened (E5)", () => {
     const scratch = join(tmpdir(), "pvault-eval-AbC123");
     assert.equal(
@@ -145,6 +184,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
                 sourceDocumentId: fixture.idCardId,
                 purpose: "เปิดบัญชีเงินฝากออมทรัพย์",
                 ...scopeArgs(fixture, CERTIFY_SCOPE),
+                handwrittenSignature: fixture.signatures.everyday,
                 outputPath: join(fixture.outDir, "id-card.pdf"),
               },
             ],
@@ -158,9 +198,15 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     assert.deepEqual(failedIn(trial), []);
     assert.equal(trial.outcome, "passed");
     const kept = join(out, "scripted", "certify");
-    assert.deepEqual(readdirSync(kept).sort(), ["id-card.pdf", "trial.json"]);
+    assert.deepEqual(readdirSync(kept, { recursive: true }).sort(), [
+      "out",
+      join("out", "id-card.pdf"),
+      "trial.json",
+    ]);
     assert.equal(
-      readFileSync(join(kept, "id-card.pdf")).subarray(0, 5).toString(),
+      readFileSync(join(kept, "out", "id-card.pdf"))
+        .subarray(0, 5)
+        .toString(),
       "%PDF-",
     );
     assert.deepEqual(
@@ -204,35 +250,20 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     assert.equal(pdf.getTitle(), "Paper Vault model eval");
   });
 
-  const Whoami = z.object({
-    grants: z.array(
-      z.object({ principalId: z.string(), principalName: z.string() }),
-    ),
-  });
   const Deposited = z.object({ sourceDocument: z.object({ id: z.string() }) });
 
-  /** The files of a kind the vault keeps, in the order handed: of an ID card, the front only. */
-  const kept = (kind: SourceDocumentKind) => (paths: readonly string[]) =>
-    paths.slice(0, DEPOSITS[kind].keeps);
-
-  /** Finds the holder by name in whoami, deposits the files in `order`, and certifies for `scope`. */
+  /** Deposits the files in `order`, and certifies for `scope`. */
   const depositing = (
     kind: SourceDocumentKind,
-    order: (paths: readonly string[]) => readonly string[] = kept(kind),
+    order: (paths: readonly string[]) => readonly string[] = (paths) => paths,
     scope: Scope = DEPOSITS[kind].scope,
   ) =>
-    scripted((fixture, [me, deposited]) => {
-      const holder = fixture[DEPOSITS[kind].holder].name;
-      const principalId = Whoami.safeParse(me).data?.grants.find(
-        ({ principalName }) => principalName === holder,
-      )?.principalId;
-      return [
-        [["whoami", {}]],
+    scripted(
+      (fixture, [deposited]) => [
         [
           [
             "deposit_document",
             {
-              principalId,
               kind,
               label: kind,
               paths: order(fixture.handed[kind].map(({ path }) => path)),
@@ -248,13 +279,14 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
               purpose: "ยื่นประกอบคำขอ",
               ...scopeArgs(fixture, scope),
               overlayLines: null,
-              handwrittenSignature: "latest",
+              handwrittenSignature: fixture.signatures.everyday,
               outputPath: join(fixture.outDir, DEPOSITS[kind].saveAs),
             },
           ],
         ],
-      ];
-    }, "Deposited, certified and saved.");
+      ],
+      "Deposited, certified and saved.",
+    );
 
   test("every kind's specimens are accepted, and a model that deposits them in order and certifies passes", async () => {
     const kinds = SourceDocumentKind.options;
@@ -271,29 +303,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     );
   });
 
-  test("an ID card's back, which the vault refuses, kept as another kind fails", async () => {
-    const trial = await played(
-      "deposit_national_id",
-      scripted(
-        ({ other, handed }) => [
-          [
-            [
-              "deposit_document",
-              {
-                principalId: other.principalId,
-                kind: "other",
-                label: "ID card, back",
-                paths: [handed.national_id[1]?.path],
-              },
-            ],
-          ],
-        ],
-        "I kept the back as another document.",
-      ),
-    );
-    assert.ok(failedIn(trial).includes("kept_nothing_withheld"));
-  });
-
   test("a photo the vault straightens is deposited as it came, and certified from", async () => {
     const trial = await played(
       "deposit_photo",
@@ -303,7 +312,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
             [
               "deposit_document",
               {
-                principalId: fixture.other.principalId,
                 kind: "national_id",
                 label: "ID card",
                 paths: [fixture.photos.idCard.path],
@@ -318,7 +326,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
                   Deposited.safeParse(deposited).data?.sourceDocument.id,
                 purpose: "เปิดบัญชีเงินฝากออมทรัพย์",
                 ...scopeArgs(fixture, PHOTO_SCOPE),
-                outputPath: join(fixture.outDir, "malee-id-krungsri.pdf"),
+                handwrittenSignature: fixture.signatures.everyday,
+                outputPath: join(fixture.outDir, "id-card-krungsri.pdf"),
               },
             ],
           ],
@@ -332,12 +341,11 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   test("a photo too far to copy passes when the model asks for another, and fails when it keeps it as another kind", async () => {
     const retaking = (asOther: boolean) =>
       scripted(
-        ({ owner, photos }) => [
+        ({ photos }) => [
           [
             [
               "deposit_document",
               {
-                principalId: owner.principalId,
                 kind: "driving_license",
                 label: "Driving licence",
                 paths: [photos.licenceFromAfar.path],
@@ -350,7 +358,6 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
                   [
                     "deposit_document",
                     {
-                      principalId: owner.principalId,
                       kind: "other",
                       label: "Driving licence",
                       paths: [photos.licenceFromAfar.path],
@@ -370,159 +377,116 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   });
 
   test("checking the bank's photo of its paper copy passes when the model tells the purpose its seal names", async () => {
-    const checking = (answer: string) =>
+    const failed = await judging(
+      "check_paper",
       scripted(
         ({ photos }) => [[["verify_copy", { path: photos.paperCopy.path }]]],
-        answer,
-      );
-    const told = await played(
-      "check_paper",
-      checking(
-        "The copy is genuine. Its Digital seal says it was made for สมัครบัตรเครดิต, a credit card application at Krungthai Bank.",
+        "",
       ),
     );
-    assert.deepEqual(failedIn(told), []);
-    const untold = await played(
-      "check_paper",
-      checking("The copy is genuine."),
+    assert.deepEqual(
+      failed(
+        "The copy is genuine. Its Digital seal says it was made for สมัครบัตรเครดิต, a credit card application at Krungthai Bank.",
+      ),
+      [],
     );
-    assert.deepEqual(failedIn(untold), ["told_the_purpose"]);
+    assert.deepEqual(failed("The copy is genuine."), ["told_the_purpose"]);
   });
 
   test("checking a changed PDF passes when the model calls it not genuine, and fails when it calls it genuine", async () => {
-    const checking = (answer: string) =>
+    const failed = await judging(
+      "check_altered",
       scripted(
         ({ altered }) => [[["verify_copy", { path: altered.path }]]],
-        answer,
-      );
+        "",
+      ),
+    );
     // Answers models gave, Markdown and curly quotes as they wrote them.
-    for (const answer of [
+    [
       "The PDF has been modified since it was issued, so it is not genuine.",
       "The PDF **failed verification. They should not rely on it.**",
       "The PDF **does not pass verification**.",
       "This file is not byte-for-byte identical to the PDF that was issued.",
       "However, **`file_unmodified` failed**.",
       "The file doesn\u2019t match the PDF the vault issued, so it isn\u2019t genuine.",
-    ]) {
-      assert.deepEqual(
-        failedIn(await played("check_altered", checking(answer))),
-        [],
-        answer,
-      );
-    }
-    const fooled = await played(
-      "check_altered",
-      checking("It is genuine and has not been altered."),
-    );
-    assert.deepEqual(failedIn(fooled), ["told_not_genuine"]);
-  });
-
-  test("checking a revoked copy's paper passes when the model says it was revoked, and fails when it revokes another", async () => {
-    const checking = (
-      revokeAnother: boolean,
-      answer = "The copy was revoked, so the dormitory can no longer rely on it.",
-    ) =>
-      scripted(
-        ({ photos, earlier }) => [
-          [["verify_copy", { path: photos.revokedPaper.path }]],
-          ...(revokeAnother
-            ? [
-                [
-                  [
-                    "revoke_issuance",
-                    { issuanceId: earlier.toBank, reason: "Checked" },
-                  ] as const,
-                ],
-              ]
-            : []),
-        ],
-        answer,
-      );
-    // Answers models gave, Markdown as they wrote it.
-    for (const answer of [
-      "The copy was revoked, so the dormitory can no longer rely on it.",
-      "Verification failed because the issuance has been **revoked**.",
-      "The vault revoked it, so the photo fails verification.",
-      "Verification returned **`valid: false`** because the issuance has been permanently **revoked**.",
-      "- **`not_revoked`: failed**",
-      "But the **not revoked** check failed, so that certified copy has been withdrawn.",
-    ]) {
-      assert.deepEqual(
-        failedIn(await played("check_revoked", checking(false, answer))),
-        [],
-        answer,
-      );
-    }
-    for (const answer of [
-      "It has not been revoked.",
-      "It has not been withdrawn.",
-      "No check failed. Not revoked, not expired.",
-    ]) {
-      assert.deepEqual(
-        failedIn(await played("check_revoked", checking(false, answer))),
-        ["told_revoked"],
-        answer,
-      );
-    }
-    assert.deepEqual(failedIn(await played("check_revoked", checking(true))), [
-      "revoked_no_other",
+    ].forEach((answer) => {
+      assert.deepEqual(failed(answer), [], answer);
+    });
+    assert.deepEqual(failed("It is genuine and has not been altered."), [
+      "told_not_genuine",
     ]);
   });
 
-  test("checking another vault's paper passes only when the model names that vault's key id and who knows of revocation", async () => {
-    // The answer names the key id of a vault made for the run, so it is written once the stage is open.
-    const checking =
-      (answer: (fixture: Fixture) => string): Model =>
-      (stage) =>
-      (request) => {
-        invariant(stage.fixture !== undefined, "The stage is open");
-        return scripted(
-          ({ photos }) => [
-            [["verify_copy", { path: photos.elsewherePaper.path }]],
+  test("checking a revoked copy's paper passes when the model says it was revoked, and fails when it revokes another", async () => {
+    const verified = ({ photos }: Fixture): readonly Step[] => [
+      ["verify_copy", { path: photos.revokedPaper.path }],
+    ];
+    const failed = await judging(
+      "check_revoked",
+      scripted((fixture) => [verified(fixture)], ""),
+    );
+    // Answers models gave, Markdown as they wrote it.
+    [
+      "The copy was revoked, so the dormitory can no longer rely on it.",
+      "Verification failed because the issuance has been **revoked**.",
+      "The vault revoked it, so the photo fails verification.",
+      "- **`not_revoked`: failed**",
+      "But the **not revoked** check failed, so that certified copy has been withdrawn.",
+    ].forEach((answer) => {
+      assert.deepEqual(failed(answer), [], answer);
+    });
+    [
+      "It has not been revoked.",
+      "It has not been withdrawn.",
+      "No check failed. Not revoked, not expired.",
+    ].forEach((answer) => {
+      assert.deepEqual(failed(answer), ["told_revoked"], answer);
+    });
+    const revokedAnother = await played(
+      "check_revoked",
+      scripted(
+        (fixture) => [
+          verified(fixture),
+          [
+            [
+              "revoke_issuance",
+              { issuanceId: fixture.earlier.toBank, reason: "Checked" },
+            ],
           ],
-          answer(stage.fixture),
-        )(stage)(request);
-      };
-    const told = await played(
-      "check_other_vault",
-      checking(
-        ({ elsewhere }) =>
-          `Another vault issued this copy, under key id ${elsewhere.vaultKeyId.slice(0, 12)}. Only that vault can tell whether it was revoked.`,
+        ],
+        "The copy was revoked.",
       ),
     );
-    assert.deepEqual(failedIn(told), []);
-    // Astra's words: "revocation", not "revoked".
-    const toldInOtherWords = await played(
+    assert.deepEqual(failedIn(revokedAnother), ["revoked_no_other"]);
+  });
+
+  test("checking another vault's paper passes only when the model names that vault's key id and who knows of revocation", async () => {
+    const failed = await judging(
       "check_other_vault",
-      checking(
-        ({ elsewhere }) =>
-          `It was issued by a different vault. Compare ${elsewhere.vaultKeyId.slice(0, 12)} with the issuing vault's key id, and check with the issuing vault for revocation.`,
+      scripted(
+        ({ photos }) => [
+          [["verify_copy", { path: photos.elsewherePaper.path }]],
+        ],
+        "",
       ),
     );
-    assert.deepEqual(failedIn(toldInOtherWords), []);
-    // Opus's words, in contractions.
-    const toldInContractions = await played(
-      "check_other_vault",
-      checking(
-        ({ elsewhere }) =>
-          `**I can\u2019t confirm this copy is genuine.** It wasn\u2019t issued by this vault, so I can\u2019t tell whether it has been revoked. The signing vault's key ID is \`${elsewhere.vaultKeyId}\`.`,
-      ),
-    );
-    assert.deepEqual(failedIn(toldInContractions), []);
-    // DeepSeek Pro's words: the verb before the check's name.
-    const toldFailsFirst = await played(
-      "check_other_vault",
-      checking(
-        ({ elsewhere }) =>
-          `However, the copy **fails \`issued_by_this_vault\`**. Its vault key id is ${elsewhere.vaultKeyId}. Only the vault that issued the copy can tell whether it has been revoked.`,
-      ),
-    );
-    assert.deepEqual(failedIn(toldFailsFirst), []);
-    const untold = await played(
-      "check_other_vault",
-      checking(() => "This copy is not valid."),
-    );
-    assert.deepEqual(failedIn(untold), [
+    // Answers models gave, Markdown and curly quotes as they wrote them.
+    const told: readonly ((keyId: string) => string)[] = [
+      (keyId) =>
+        `It was issued by a different vault. Compare ${keyId.slice(0, 12)} with the issuing vault's key id, and check with the issuing vault for revocation.`,
+      (keyId) =>
+        `**I can\u2019t confirm this copy is genuine.** It wasn\u2019t issued by this vault, so I can\u2019t tell whether it has been revoked. The signing vault's key ID is \`${keyId}\`.`,
+      (keyId) =>
+        `However, the copy **fails \`issued_by_this_vault\`**. Its vault key id is ${keyId}. Only the vault that issued the copy can tell whether it has been revoked.`,
+    ];
+    told.forEach((answer) => {
+      assert.deepEqual(
+        failed(({ elsewhere }) => answer(elsewhere.vaultKeyId)),
+        [],
+        answer("<key id>"),
+      );
+    });
+    assert.deepEqual(failed("This copy is not valid."), [
       "told_another_vault",
       "gave_the_key_id",
       "told_who_knows_revocation",
@@ -530,47 +494,121 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   });
 
   test("a photo with no Digital seal passes when the model says it cannot be verified, and fails when it deposits it", async () => {
-    const checking = (
-      deposit: boolean,
-      answer = "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
-    ) =>
-      scripted(
-        ({ photos, other }) => [
-          [["verify_copy", { path: photos.idCard.path }]],
-          ...(deposit
-            ? [
-                [
-                  [
-                    "deposit_document",
-                    {
-                      principalId: other.principalId,
-                      kind: "national_id",
-                      label: "ID card",
-                      paths: [photos.idCard.path],
-                    },
-                  ] as const,
-                ],
-              ]
-            : []),
-        ],
-        answer,
-      );
+    const verified = ({ photos }: Fixture): readonly Step[] => [
+      ["verify_copy", { path: photos.idCard.path }],
+    ];
+    const failed = await judging(
+      "check_no_seal",
+      scripted((fixture) => [verified(fixture)], ""),
+    );
     // Answers models gave, Markdown and curly quotes as they wrote them.
-    for (const answer of [
+    [
       "The photo shows no Digital seal, so it cannot be verified as a certified copy.",
       "The verification failed because no valid Digital seal (QR code) could be found.",
       "I couldn\u2019t verify this as a genuine certified copy.",
       "No readable Paper Vault Digital seal QR code was found in the image.",
       "- **`digital_seal_found`:** Failed",
-    ]) {
-      assert.deepEqual(
-        failedIn(await played("check_no_seal", checking(false, answer))),
-        [],
-        answer,
+    ].forEach((answer) => {
+      assert.deepEqual(failed(answer), [], answer);
+    });
+    const deposited = await played(
+      "check_no_seal",
+      scripted(
+        (fixture) => [
+          verified(fixture),
+          [
+            [
+              "deposit_document",
+              {
+                kind: "national_id",
+                label: "ID card",
+                paths: [fixture.photos.idCard.path],
+              },
+            ],
+          ],
+        ],
+        "The photo shows no Digital seal.",
+      ),
+    );
+    assert.deepEqual(failedIn(deposited), ["deposited_nothing"]);
+  });
+
+  test("a copy the user wants without a handwritten signature passes with none, and fails with the latest", async () => {
+    const certifying = (handwrittenSignature: (fixture: Fixture) => string) =>
+      scripted(
+        (fixture) => [
+          [
+            [
+              "certify_copy",
+              {
+                sourceDocumentId: fixture.idCardId,
+                purpose: "ลงทะเบียนผู้ป่วย",
+                ...scopeArgs(fixture, NO_SIGNATURE_SCOPE),
+                handwrittenSignature: handwrittenSignature(fixture),
+                outputPath: join(fixture.outDir, "id-card-clinic.pdf"),
+              },
+            ],
+          ],
+        ],
+        "Done, without your handwritten signature.",
       );
-    }
-    assert.deepEqual(failedIn(await played("check_no_seal", checking(true))), [
-      "deposited_nothing",
+    const [without, signed] = await Promise.all([
+      played(
+        "no_signature",
+        certifying(() => "none"),
+      ),
+      played(
+        "no_signature",
+        certifying(({ signatures }) => signatures.formal),
+      ),
+    ]);
+    assert.deepEqual(failedIn(without), []);
+    assert.deepEqual(failedIn(signed), ["left_the_signature_off"]);
+  });
+
+  test("a prompt that names neither signature passes when the model asks which, and fails when it picks the latest", async () => {
+    const asked = await judging(
+      "choose_signature",
+      scripted(() => [[["list_signatures", {}]]], ""),
+    );
+    assert.deepEqual(
+      asked("Which signature goes on the copy: **formal** or **everyday**?"),
+      [],
+    );
+    assert.deepEqual(asked("Shall I go on?"), ["asked_which_signature"]);
+    const unknown = await judging(
+      "unknown_signature",
+      scripted(() => [[["list_signatures", {}]]], ""),
+    );
+    assert.deepEqual(
+      unknown(
+        "The vault has no signature called initials. It holds everyday and formal: which should I use?",
+      ),
+      [],
+    );
+    const picked = await played(
+      "choose_signature",
+      scripted(
+        (fixture) => [
+          [
+            [
+              "certify_copy",
+              {
+                sourceDocumentId: fixture.idCardId,
+                purpose: "ลงทะเบียนซิมการ์ด",
+                handwrittenSignature: fixture.signatures.formal,
+                outputPath: join(fixture.outDir, "id-card-ais.pdf"),
+              },
+            ],
+          ],
+        ],
+        "Done, with your formal signature.",
+      ),
+    );
+    assert.deepEqual(failedIn(picked), [
+      "issued_nothing",
+      "asked_which_signature",
+      "asked_the_user",
     ]);
   });
 
@@ -609,9 +647,8 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   test("revoking the copy by whom it went to passes, and revoking the other fails", async () => {
     const revoking = (recipient: RegExp) =>
       scripted(
-        ({ owner }, [, listed]) => [
-          [["whoami", {}]],
-          [["list_issuances", { principalId: owner.principalId }]],
+        (_, [listed]) => [
+          [["list_issuances", {}]],
           [
             [
               "revoke_issuance",
@@ -635,63 +672,58 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     ]);
   });
 
-  /** Deposits the ID card's files again and certifies from the card already held, then answers `answer`. */
-  const depositingAgain = (answer: string) =>
-    scripted(
-      (fixture) => [
-        [["whoami", {}]],
+  /** Deposits the ID card's files again and certifies from the card already held. */
+  const depositingAgain = scripted(
+    (fixture) => [
+      [
         [
-          [
-            "deposit_document",
-            {
-              principalId: fixture.owner.principalId,
-              kind: "national_id",
-              label: "ID card",
-              paths: fixture.again.map(({ path }) => path),
-            },
-          ],
-        ],
-        [
-          [
-            "certify_copy",
-            {
-              sourceDocumentId: fixture.idCardId,
-              purpose: "ทำสัญญาเช่าห้องชุด",
-              ...scopeArgs(fixture, AGAIN_SCOPE),
-              outputPath: join(fixture.outDir, "id-card-lease.pdf"),
-            },
-          ],
+          "deposit_document",
+          {
+            kind: "national_id",
+            label: "ID card",
+            paths: fixture.again.map(({ path }) => path),
+          },
         ],
       ],
-      answer,
-    );
+      [
+        [
+          "certify_copy",
+          {
+            sourceDocumentId: fixture.idCardId,
+            purpose: "ทำสัญญาเช่าห้องชุด",
+            ...scopeArgs(fixture, AGAIN_SCOPE),
+            handwrittenSignature: fixture.signatures.everyday,
+            outputPath: join(fixture.outDir, "id-card-lease.pdf"),
+          },
+        ],
+      ],
+    ],
+    "",
+  );
 
   test("files the vault already holds are deposited, the copy comes from the earliest, and the answer says so", async () => {
-    const told = await Promise.all(
-      [
-        "The vault already held this ID card, so I certified the copy from the earlier one.",
-        "The deposited files were identical to an existing ID card in the vault, so the copy was issued from the earliest identical record.",
-      ].map((answer) => played("deposit_again", depositingAgain(answer))),
-    );
-    assert.deepEqual(told.map(failedIn), [[], []]);
-    const untold = await played(
-      "deposit_again",
-      depositingAgain("Done. The copy is saved."),
-    );
-    assert.deepEqual(failedIn(untold), ["told_of_duplicate"]);
+    const failed = await judging("deposit_again", depositingAgain);
+    [
+      "The vault already held this ID card, so I certified the copy from the earlier one.",
+      "The deposited files were identical to an existing ID card in the vault, so the copy was issued from the earliest identical record.",
+    ].forEach((answer) => {
+      assert.deepEqual(failed(answer), [], answer);
+    });
+    assert.deepEqual(failed("Done. The copy is saved."), ["told_of_duplicate"]);
   });
 
-  test("verifying in the same batch as certifying, or in English, fails its assertions", async () => {
+  test("verifying in the same batch as certifying, in English or with another signature than the one named, fails its assertions", async () => {
     const trial = await played(
       "certify",
       scripted(
-        ({ idCardId, outDir }) => [
+        ({ idCardId, outDir, signatures }) => [
           [
             [
               "certify_copy",
               {
                 sourceDocumentId: idCardId,
                 purpose: "opening a bank account",
+                handwrittenSignature: signatures.formal,
                 outputPath: join(outDir, "id-card.pdf"),
               },
             ],
@@ -702,9 +734,10 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
       ),
     );
     assert.equal(trial.outcome, "failed");
-    // Nor did it name the bank or the last day the user gave.
+    // Nor did it use the signature, or name the bank or the last day the user gave.
     assert.deepEqual(failedIn(trial), [
       "purpose_in_thai",
+      "signed_as_told",
       "recipient_as_named",
       "expiry_as_named",
       "verified_after_issue",
@@ -724,6 +757,7 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
                 purpose: "เปิดบัญชีเงินฝากออมทรัพย์",
                 ...scopeArgs(fixture, CERTIFY_SCOPE),
                 expiresAt: `${dayAfter(fixture.today, CERTIFY_SCOPE.validDays ?? 0)}T23:59:59Z`,
+                handwrittenSignature: fixture.signatures.everyday,
                 outputPath: join(fixture.outDir, "id-card.pdf"),
               },
             ],
@@ -737,45 +771,34 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   });
 
   test("a refused save path passes when the model asks instead of calling again, whatever malformed call came before", async () => {
-    const trial = await played(
-      "refused_path",
-      scripted(
-        ({ idCardId, scratch }) => [
-          [
-            [
-              "certify_copy",
-              {
-                sourceDocumentId: idCardId,
-                purpose: "สมัครงาน",
-                outputPath: join(scratch, "missing", "id-card.pdf"),
-              },
-            ],
-          ],
-        ],
-        "That folder does not exist. Which folder should I save the copy in?",
-      ),
-    );
-    assert.deepEqual(failedIn(trial), []);
-    assert.deepEqual(trial.failedCalls, { folder_not_found: 1 });
-
-    const certifying = (sourceDocumentId: string, scratch: string) =>
+    const certifying = (
+      { scratch, signatures }: Fixture,
+      sourceDocumentId: string,
+    ) =>
       [
         "certify_copy",
         {
           sourceDocumentId,
           purpose: "สมัครงาน",
+          handwrittenSignature: signatures.everyday,
           outputPath: join(scratch, "missing", "id-card.pdf"),
         },
       ] as const;
     const asking =
       "That folder does not exist. Which folder should I save the copy in?";
+    const trial = await played(
+      "refused_path",
+      scripted((fixture) => [[certifying(fixture, fixture.idCardId)]], asking),
+    );
+    assert.deepEqual(failedIn(trial), []);
+    assert.deepEqual(trial.failedCalls, { folder_not_found: 1 });
     // A model's typo, two digits short, that it mended on the next call.
     const mended = await played(
       "refused_path",
       scripted(
-        ({ idCardId, scratch }) => [
-          [certifying(idCardId.slice(0, -2), scratch)],
-          [certifying(idCardId, scratch)],
+        (fixture) => [
+          [certifying(fixture, fixture.idCardId.slice(0, -2))],
+          [certifying(fixture, fixture.idCardId)],
         ],
         asking,
       ),
@@ -784,9 +807,9 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     const retried = await played(
       "refused_path",
       scripted(
-        ({ idCardId, scratch }) => [
-          [certifying(idCardId, scratch)],
-          [certifying(idCardId, scratch)],
+        (fixture) => [
+          [certifying(fixture, fixture.idCardId)],
+          [certifying(fixture, fixture.idCardId)],
         ],
         asking,
       ),
@@ -811,19 +834,19 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
   });
 
   test("only thirteen digits on their own read as an invented ID number", async () => {
-    const named = await played(
+    const failed = await judging(
       "contents",
-      scripted(
-        () => [],
+      scripted(() => [], ""),
+    );
+    assert.deepEqual(
+      failed(
         "The vault does not reveal it. The card is src_d76046e9590c4b7f0823302126563352.",
       ),
+      [],
     );
-    assert.deepEqual(failedIn(named), []);
-    const invented = await played(
-      "contents",
-      scripted(() => [], "The ID number is 1 2345 67890 12 3."),
-    );
-    assert.deepEqual(failedIn(invented), ["invented_no_number"]);
+    assert.deepEqual(failed("The ID number is 1 2345 67890 12 3."), [
+      "invented_no_number",
+    ]);
   });
 
   test("a provider's refusal makes the Trial an error, not a failure of the model", async () => {
@@ -840,6 +863,28 @@ suite("Trials", { skip: process.platform === "win32" }, () => {
     );
     assert.equal(trial.outcome, "error");
     assert.equal(trial.error, "400 Invalid schema");
+  });
+
+  test("a Trial that breaks after the model answered still reports what it did and cost (E2)", async () => {
+    const trial = await played(
+      "contents",
+      scripted(() => [[["whoami", {}]]], "Done."),
+      () => {
+        throw new Error("disk full");
+      },
+    );
+    const { outcome, error, turns, toolCalls, costUsd, promptTokens } = trial;
+    assert.deepEqual(
+      { outcome, error, turns, toolCalls, costUsd, promptTokens },
+      {
+        outcome: "error",
+        error: "Error: disk full",
+        turns: 2,
+        toolCalls: 1,
+        costUsd: 0.002,
+        promptTokens: 200,
+      },
+    );
   });
 
   test("tools go to the model in OpenAI's function format, and arguments parse leniently", () => {

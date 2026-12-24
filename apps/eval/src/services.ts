@@ -92,13 +92,35 @@ export const scrubbed = (text: string, scratch: string): string =>
     "<scratch>",
   );
 
+/** What a Trial did and cost, whatever came of it. */
+const recordOf = (
+  model: string,
+  scenario: Scenario,
+  { fixture, transcript }: Omit<Played, "facts">,
+  wallMs: number,
+) => ({
+  model,
+  scenario: scenario.id,
+  turns: transcript.turns,
+  toolCalls: transcript.calls.length,
+  failedCalls: countBy(
+    transcript.calls.filter(({ isError }) => isError),
+    ({ answer }) => kindOf(answer),
+  ),
+  ...transcript.usage,
+  wallMs,
+  answer: scrubbed(transcript.answer, fixture.scratch),
+  ...(transcript.error === undefined
+    ? {}
+    : { error: scrubbed(transcript.error, fixture.scratch) }),
+});
+
 export const trialOf = (
   model: string,
   scenario: Scenario,
   played: Played,
   wallMs: number,
 ): Trial => {
-  const { transcript } = played;
   const assertions = [...EVERY_TRIAL, ...scenario.assertions].map(
     ({ name, holds }) => ({ name, passed: holds(played) }),
   );
@@ -106,22 +128,25 @@ export const trialOf = (
     ? "passed"
     : "failed";
   return {
-    model,
-    scenario: scenario.id,
-    outcome: transcript.ending === "provider_error" ? "error" : judged,
+    ...recordOf(model, scenario, played, wallMs),
+    outcome: played.transcript.ending === "error" ? "error" : judged,
     assertions,
-    turns: transcript.turns,
-    toolCalls: transcript.calls.length,
-    failedCalls: countBy(
-      transcript.calls.filter(({ isError }) => isError),
-      ({ answer }) => kindOf(answer),
-    ),
-    ...transcript.usage,
-    wallMs,
-    answer: scrubbed(transcript.answer, played.fixture.scratch),
-    ...(transcript.error === undefined ? {} : { error: transcript.error }),
   };
 };
+
+/** A Trial whose vault could not be read, or whose files could not be kept, once the model was done. */
+export const unjudged = (
+  model: string,
+  scenario: Scenario,
+  played: Omit<Played, "facts">,
+  wallMs: number,
+  error: string,
+): Trial => ({
+  ...recordOf(model, scenario, played, wallMs),
+  outcome: "error",
+  assertions: [],
+  error: scrubbed(error, played.fixture.scratch),
+});
 
 /** A Trial that never ran, because the budget was spent or the fixture failed. */
 export const unplayed = (

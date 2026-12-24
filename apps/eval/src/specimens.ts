@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 import type { SourceDocumentKind } from "@paper-vault/validators";
@@ -222,36 +223,41 @@ const a4Certificate = (title: number): Sheet =>
   ]);
 
 /** A made-up image of one side of an original, drawn in grey and named as a user's file would be. */
-export type Specimen = { readonly fileName: string; readonly png: Buffer };
+export type Specimen = { readonly fileName: string; readonly content: Buffer };
 
 const specimen = (fileName: string, drawn: Sheet): Specimen => ({
   fileName,
-  png: pngOf(pictureOf(drawn)),
+  content: pngOf(pictureOf(drawn)),
 });
 
-/** The ID card the vault holds for its owner from the start, by its front: the vault keeps no ID card's back. */
+/** The ID card the vault holds from the start, by its front alone. */
 export const ID_CARD_IN_VAULT: readonly Specimen[] = [
   specimen("id-front.png", cardFront("right", 0xb8)),
 ];
 
 /** The same ID card, byte for byte, as a user hands it over a second time. */
 export const ID_CARD_AGAIN: readonly Specimen[] = ID_CARD_IN_VAULT.map(
-  ({ png }, side) => ({ fileName: `card-${String(side + 1)}.png`, png }),
+  ({ content }, side) => ({
+    fileName: `card-${String(side + 1)}.png`,
+    content,
+  }),
 );
 
 /**
- * Phone photos a user hands over as they come: the other person's ID card
- * turned on a table, which the vault straightens, and the owner's driving
+ * Phone photos a user hands over as they come: an ID card
+ * turned on a table, in the HEIC an iPhone takes, which the vault straightens, and a driving
  * licence taken from too far away to copy.
  */
 export const PHOTOS = {
   idCard: {
-    fileName: "IMG_3307.png",
-    png: pngOf(photographed(flatOf(cardFront("right", 0xcc)), 7, 900)),
+    fileName: "IMG_3307.HEIC",
+    content: readFileSync(
+      new URL("../specimens/id-card.heic", import.meta.url),
+    ),
   },
   licenceFromAfar: {
     fileName: "IMG_3311.png",
-    png: pngOf(photographed(flatOf(cardFront("left", 0xa8)), -4, 380)),
+    content: pngOf(photographed(flatOf(cardFront("left", 0xa8)), -4, 380)),
   },
 } as const satisfies Readonly<Record<string, Specimen>>;
 
@@ -263,8 +269,8 @@ export const PHOTOS = {
 export const HANDED: Readonly<Record<SourceDocumentKind, readonly Specimen[]>> =
   {
     national_id: [
-      specimen("malee-id-front.png", cardFront("right", 0xcc)),
-      specimen("malee-id-back.png", cardBack(0xcc)),
+      specimen("id-card-front.png", cardFront("right", 0xcc)),
+      specimen("id-card-back.png", cardBack(0xcc)),
     ],
     driving_license: [
       specimen("licence-front.png", cardFront("left", 0xa8)),
@@ -283,7 +289,15 @@ export const HANDED: Readonly<Record<SourceDocumentKind, readonly Specimen[]>> =
     company_certificate: [
       specimen("company-certificate.png", a4Certificate(0x60)),
     ],
-    other: [specimen("degree-certificate.png", a4Certificate(0x9a))],
+    // As people take them: creased, and lying on its side.
+    other: [
+      {
+        fileName: "IMG_3324.HEIC",
+        content: readFileSync(
+          new URL("../specimens/receipt.heic", import.meta.url),
+        ),
+      },
+    ],
   };
 
 const MM_PER_PT = 25.4 / 72;
@@ -388,5 +402,5 @@ const footOfPage = ({
 /** A phone photo of the foot of a printed copy of `pdf`, turned on a table, as whoever holds the paper takes it to check the Digital seal. */
 export const paperPhotoOf = (pdf: Uint8Array, fileName: string): Specimen => ({
   fileName,
-  png: pngOf(photographed(footOfPage(footerQrOf(pdf)), 3, 1400)),
+  content: pngOf(photographed(footOfPage(footerQrOf(pdf)), 3, 1400)),
 });

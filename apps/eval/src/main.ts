@@ -8,7 +8,7 @@ import {
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { attempt, attemptAsync, sortBy } from "es-toolkit";
+import { attempt, attemptAsync, sortBy, uniq } from "es-toolkit";
 import { z } from "zod";
 
 import type { Result } from "@paper-vault/core/result";
@@ -40,8 +40,12 @@ const RUNS = fileURLToPath(new URL("../runs/", import.meta.url));
 const Options = z.object({
   model: z
     .array(z.string().min(1))
+    .transform(uniq)
     .default(CANDIDATES.map(({ model }) => model)),
-  scenario: z.array(z.enum(SCENARIO_IDS)).default([...SCENARIO_IDS]),
+  scenario: z
+    .array(z.enum(SCENARIO_IDS))
+    .transform(uniq)
+    .default([...SCENARIO_IDS]),
   "max-cost": z.coerce.number().positive().default(5),
   concurrency: z.coerce.number().int().min(1).max(16).default(4),
   out: z
@@ -82,13 +86,22 @@ const evaluate = async (options: Options, apiKey: string) => {
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(dirname(folder), { recursive: true });
   mkdirSync(folder);
+  // Counted as each answer arrives, so a Trial that stops on an error still counts what it cost.
+  const spent = { usd: 0 };
+  const complete = completeWith(apiKey);
   const play = playTrial({
     stage: openStage,
-    complete: completeWith(apiKey),
+    complete: async (request) => {
+      const completed = await complete(request);
+      spent.usd += match(completed, {
+        ok: ({ usage }) => usage?.cost ?? 0,
+        err: () => 0,
+      });
+      return completed;
+    },
     clock: () => performance.now(),
     keep: keepIn(folder),
   });
-  const spent = { usd: 0 };
   const played = async (model: string, scenario: Scenario): Promise<Trial> => {
     const [error, trial] = await attemptAsync(() => play(model, scenario));
     return trial ?? unplayed(model, scenario, "error", String(error));
@@ -104,7 +117,6 @@ const evaluate = async (options: Options, apiKey: string) => {
         spent.usd >= options["max-cost"]
           ? unplayed(model, scenario, "skipped", "The budget was spent.")
           : await played(model, scenario);
-      spent.usd += trial.costUsd;
       printed("stderr", trial);
       return trial;
     },

@@ -12,12 +12,30 @@ const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 const TIMEOUT_MS = 180_000;
 const RETRIES = 2;
 const RETRY_AFTER_MS = 3_000;
-const TRANSIENT: ReadonlySet<number> = new Set([429, 500, 502, 503, 504]);
+const TIMED_OUT = 504;
+const TRANSIENT: ReadonlySet<number> = new Set([429, 500, 502, 503, TIMED_OUT]);
 
-const ErrorBody = z.object({ error: z.object({ message: z.string() }) });
+const ProviderError = z.object({
+  code: z.number().optional().catch(undefined),
+  message: z.string(),
+});
+
+/** OpenRouter answers 200 before the model starts, so an error after that comes in the body, on its own or on the choice it cut short. */
+const Refused = z.union([
+  z.object({ error: ProviderError }).transform(({ error }) => error),
+  z
+    .object({ choices: z.tuple([z.object({ error: ProviderError })]) })
+    .transform(({ choices: [{ error }] }) => error),
+]);
 
 const reasonOf = (problem: unknown) =>
   problem instanceof Error ? problem.message : undefined;
+
+/** The timeout is this side's own, so the 200 that came before it says nothing. */
+const timedOut = (problem: unknown) =>
+  problem instanceof Error && problem.name === "TimeoutError"
+    ? TIMED_OUT
+    : undefined;
 
 const failure = (status: number, message: string): ProviderFailure => ({
   kind: "provider_error",
@@ -45,13 +63,16 @@ const once = async (
     response?.json(),
   );
   const completion = Completion.safeParse(body);
-  const status = response?.status ?? 0;
-  return response?.ok === true && completion.success
+  const refused = Refused.safeParse(body).data;
+  return response?.ok === true && completion.success && refused === undefined
     ? ok(completion.data)
     : err(
         failure(
-          status,
-          ErrorBody.safeParse(body).data?.error.message ??
+          refused?.code ??
+            timedOut(fetchError ?? bodyError) ??
+            response?.status ??
+            0,
+          refused?.message ??
             reasonOf(fetchError) ??
             reasonOf(bodyError) ??
             "The answer was not a completion.",
@@ -59,7 +80,7 @@ const once = async (
       );
 };
 
-/** Retries a rate limit or a server error, which say nothing about the model. */
+/** Retries a rate limit, a server error or a timeout, which say nothing about the model. */
 export const completeWith =
   (apiKey: string) =>
   async (
