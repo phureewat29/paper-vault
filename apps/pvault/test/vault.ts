@@ -11,7 +11,8 @@ import { z } from "zod";
 import { MAIN } from "./env.ts";
 
 const scratch = mkdtempSync(join(tmpdir(), "pvault-test-"));
-after(() => {
+// Not in an after hook: those run in the order they were added, so this one would come before the server stops, and Windows removes no file that is open.
+process.once("exit", () => {
   rmSync(scratch, { recursive: true, force: true });
 });
 
