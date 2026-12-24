@@ -290,6 +290,7 @@ test("a copy is issued, saved where asked and verified, or left in the outbox wh
       outboxPath: z.string(),
       statement: z.looseObject({ overlayLines: z.array(z.string()) }),
       verificationInstructions: z.string().includes(vaultKeyId),
+      hint: z.string().includes("verificationInstructions"),
     })
     .strict()
     .parse(

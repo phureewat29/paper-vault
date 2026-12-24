@@ -115,6 +115,10 @@ const RecipientMeant = Recipient.refine((text) => !SPELLED_NULL.test(text), {
 const outboxOnly = (outboxPath: string): string =>
   `The PDF is only in the vault's outbox, at ${outboxPath}, since no path to save it at was given. The copy is issued: do not certify it again. Tell the user where it is.`;
 
+/** Said with each copy and not only in the description, which models forget by the time they write the message. */
+const SEND_INSTRUCTIONS =
+  "In any message you write to go with this copy, include verificationInstructions in full, in the message's language, with every name and the key id unchanged. Without them its reader cannot check the copy.";
+
 const CHECK_MEANINGS: Readonly<Record<CheckName, string>> = {
   digital_seal_found:
     "the photo or scan shows a QR code that holds a Digital seal",
@@ -220,7 +224,7 @@ export const TOOLS: readonly McpTool[] = [
     name: "certify_copy",
     title: "Certify a copy",
     description:
-      "Issues a certified copy of one source document as a signed PDF. The copy carries the default certification that whoami reports, with purpose, recipient and expiresAt in their places, unless overlayLines replace it. Narrow the copy to the one use the user asks for: purpose names that use, recipient whom the copy is handed to, and expiresAt until when it may be used, as far as the user's words say; never invent a recipient or an expiry the user did not give. Write purpose in the language of that certification, translating the user's words if they are in another language, and tell the user the exact words you used. Decide handwrittenSignature for each copy: the one the user names, or the only one list_signatures gives; when it gives several and the user named none, ask the user first. Every field is listed as required so that strict function calling works: pass JSON null for recipient, expiresAt and overlayLines unless the user gave them. The vault always keeps the PDF in its outbox, and with outputPath this tool also saves it at that path. Before anything is issued, it refuses an outputPath whose folder is missing or takes no new files, or where a file already is; it never overwrites a file. The result gives issuanceId, sourceDocumentId, status, recipient, expiresAt, the statement, outboxPath (where the vault keeps the PDF), either savedTo (the absolute path of the saved file) or, when outputPath was null, notSaved (where the PDF is), and verificationInstructions, the words to send with the copy so that whoever gets it can check it without Paper Vault: put them in any message you write to go with it, translated if need be, with the key id as it is. statement.overlayLines are the lines printed on the copy: the default certification with purpose filled in, or the overlayLines you gave. statement holds recipient and expiresAt only when they were set.",
+      "Issues a certified copy of one source document as a signed PDF. The copy carries the default certification that whoami reports, with purpose, recipient and expiresAt in their places, unless overlayLines replace it. Narrow the copy to the one use the user asks for: purpose names that use, recipient whom the copy is handed to, and expiresAt until when it may be used, as far as the user's words say; never invent a recipient or an expiry the user did not give. Write purpose in the language of that certification, translating the user's words if they are in another language, and tell the user the exact words you used. Decide handwrittenSignature for each copy: the one the user names, or the only one list_signatures gives; when it gives several and the user named none, ask the user first. Every field is listed as required so that strict function calling works: pass JSON null for recipient, expiresAt and overlayLines unless the user gave them. The vault always keeps the PDF in its outbox, and with outputPath this tool also saves it at that path. Before anything is issued, it refuses an outputPath whose folder is missing or takes no new files, or where a file already is; it never overwrites a file. The result gives issuanceId, sourceDocumentId, status, recipient, expiresAt, the statement, outboxPath (where the vault keeps the PDF), either savedTo (the absolute path of the saved file) or, when outputPath was null, notSaved (where the PDF is), verificationInstructions, which tell whoever gets the copy how to check it without Paper Vault, and hint, which says where to put them. statement.overlayLines are the lines printed on the copy: the default certification with purpose filled in, or the overlayLines you gave. statement holds recipient and expiresAt only when they were set.",
     hints: ADDS,
     input: CertifyRequest.extend({
       recipient: RecipientMeant.optional(),
@@ -255,6 +259,7 @@ export const TOOLS: readonly McpTool[] = [
       savedTo: z.string().optional(),
       notSaved: z.string().optional(),
       verificationInstructions: z.string(),
+      hint: z.string(),
     }),
     run: async (agent, { outputPath, ...request }) =>
       map(
@@ -271,6 +276,7 @@ export const TOOLS: readonly McpTool[] = [
             ? { notSaved: outboxOnly(outboxPath) }
             : { savedTo }),
           verificationInstructions,
+          hint: SEND_INSTRUCTIONS,
         }),
       ),
   }),
