@@ -8,9 +8,14 @@
   <strong>A vault for BORING paperwork</strong>
 </p>
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/paper-vault"><img src="https://img.shields.io/npm/v/paper-vault.svg" alt="npm version" /></a>
+  <a href="https://github.com/phureewat29/paper-vault/blob/main/LICENSE"><img src="https://img.shields.io/github/license/phureewat29/paper-vault.svg" alt="MIT license" /></a>
+</p>
+
 <p align="center"><img src=".github/demo.gif" alt="Photocopying an ID card and signing each copy by hand, again and again; then an AI agent asks Paper Vault for a tamper-evident certified copy, which fails verification when one byte changes"></p>
 
-Paper Vault issues certified copies of Thai documents, such as an ID card or a house registration book, as signed PDFs. It keeps the documents and the holder's handwritten signature encrypted in a SQLite database on the machine where it runs. AI agents ask for copies through MCP tools, and no tool returns a document's contents or the signature's ink.
+Paper Vault issues certified copies of Thai documents, such as an ID card or a house registration book, as signed PDFs. A vault belongs to one person or company. It keeps their documents and handwritten signatures encrypted in a SQLite database on the machine where it runs. AI agents ask for copies through MCP tools, and no tool returns a document's contents or a signature's ink.
 
 ## Background
 
@@ -20,9 +25,11 @@ Paper Vault writes the same lines onto a PDF and signs the file. A check shows a
 
 ## How it works
 
-The operator, the person who runs the vault, deposits each document as one image per side, or as a scan of whole pages, in PNG, JPEG or PDF. In a phone photo, the vault finds the document, straightens it and crops it. The operator also adds the holder's handwritten signature, from a photo, an SVG file or a signature pad.
+The operator, the person who runs the vault, deposits each document as one image per side, or as a scan of whole pages, in PNG, JPEG, HEIC or PDF. In a phone photo, the vault finds the document, crops it, straightens it and turns it upright, with small models that run on your machine. The operator also adds one or more handwritten signatures, from a photo, an SVG file or a signature pad.
 
-Each agent makes its own Ed25519 key pair. The operator registers the public key and grants the agent `deposit`, `certify` or `export` for each person or company it acts for. Agents work through eight MCP tools, or the `pvault remote` CLI.
+Each agent signs its requests with an Ed25519 key of its own. The operator registers the public key, and that key opens the whole vault until the operator revokes it. Agents work through eight MCP tools, or the `pvault remote` CLI.
+
+You decide which signature goes on each copy: name it when you ask, and with several to choose from the agent asks you.
 
 To issue a copy, the vault prepares a statement of what it will issue. The agent's side checks the statement against its request and signs it, and the vault countersigns. The PDF shows the document at real size on A4, with the certification, the signature, and a footer whose QR code holds the copy's digital seal. Unless the agent writes its own lines, the certification reads:
 
@@ -44,19 +51,37 @@ Paper Vault runs on macOS, Windows and Linux, and needs Node.js 24.16 or later.
 npm install --global paper-vault
 ```
 
-Set up a vault for one person, register an agent and let it act for that person. Each command prints JSON with the ids the next one needs.
+Then one command sets everything up:
 
 ```sh
-pvault init
-pvault principal add --kind person --name "Somchai Jaidee"
-pvault signature pad --principal <principal id> --label "Somchai"
-pvault keygen
-pvault agent add --name "Claude Desktop" --key <public key>
-pvault grant <agent id> <principal id> deposit certify export
-pvault serve
+pvault init --name "Phureewat A"
 ```
 
-`pvault signature pad` prints the address of a page to draw the signature on. `pvault keygen` keeps the agent's private key in `~/.paper-vault/agent.key` and prints only the public key. Leave `pvault serve` running while agents use the vault.
+It creates your vault in `~/.pvault`: everything you put in it is yours, and copies print your name under the signature, so give it in full. It makes and registers an agent key for this computer, starts the vault as a login service and checks that the vault answers. It prints the key's public half, the file that holds the private half, and the MCP entry for your AI app. Run it again after you update `pvault` or Node: it keeps what is there and restarts the service.
+
+Last, draw your signature. This command prints the address of a page to draw on:
+
+```sh
+pvault signature pad --label everyday
+```
+
+Add as many as you use, each with its own label. `pvault signature list` shows them and `pvault signature remove` removes one.
+
+The service listens on `127.0.0.1:4780` only and starts when you log in, from launchd on macOS, systemd on Linux and the Run key on Windows. `pvault service uninstall` stops it and `pvault service install` brings it back; neither touches the vault. Uninstall the service before you remove `pvault`, and on Windows before you update it. Where there is no such service, as in a container, `pvault init` says so: keep `pvault serve` running yourself.
+
+## Keys
+
+`pvault init` makes the key for this computer. For another computer, or to give an agent a key you can revoke by itself, run `pvault keygen` where that agent runs, then add the public key it prints on the vault's computer:
+
+```sh
+pvault key add --name laptop --key=<public key>
+pvault key list
+pvault key revoke <key id>
+```
+
+Every key opens everything in the vault. A revoked key stops working at once, and the copies it signed still verify.
+
+A vault keeps one person's or company's documents. For another, set `PVAULT_HOME` to another folder and `PVAULT_PORT` to another port, and run `pvault init` again.
 
 ## Connecting an AI app
 
@@ -77,7 +102,7 @@ Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vau
 ## Security
 
 - Documents and signatures are encrypted at rest, under keys derived from `vault.key`. That file sits beside the database, so anyone who copies both can read them. No command, route or tool returns a document or a signature's ink.
-- The vault takes only the front of a national ID card. The laser code on the back, with the front, is enough to pass an online check as the holder.
+- The back of a national ID card is optional. Its laser code, with the front, is enough to pass an online check as the holder, so leave it out unless the recipient asks for it.
 - Each agent keeps its private key and signs every request. The vault refuses a replayed request.
 - Operator commands have no network route. The server listens on loopback by default and refuses requests that come through Tailscale Funnel.
 - MCP tools take and give files by absolute path, so document contents stay out of the model's context unless the host gives the model a file or shell tool of its own. No tool overwrites a file.
@@ -86,30 +111,30 @@ Without `--offline`, `pvault verify` and the `verify_copy` tool also ask the vau
 
 - Pages are A4, so a land title deed prints at about 71% of its size and a scanned A4 page at about 86%.
 - The certification's font, Sarabun, covers Thai and Latin script only.
-- To find a document in a photo, the vault needs all of it in frame, within 45° of upright, in focus, at 150 pixels per inch or more, on a surface of a different shade. It takes PNG, JPEG and PDF only, not an iPhone's HEIC.
+- To find a document in a photo, the vault needs all of it in frame, in focus, at 150 pixels per inch or more. It crops a folded or curved page by its four corners, so its edges stay bent. It takes PNG, JPEG, PDF and an iPhone's HEIC.
 - A chat app that shrinks a photo to about 1600 pixels makes a full page's QR code unreadable. A close-up of the foot of the page still reads.
 
 ## Model evaluation
 
-`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 20 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, where every figure after Passed is a mean per task:
+`pnpm eval` checks whether models use the MCP tools as the server's instructions intend. It gives each model 23 tasks through OpenRouter and the real MCP server, and keeps each run's report in `apps/eval/runs/`. The latest run, where every figure after Passed is a mean per task:
 
 | Model                               |   Passed | Model calls | Tool calls | Prompt tokens | Completion tokens |    Cost |
 | ----------------------------------- | -------: | ----------: | ---------: | ------------: | ----------------: | ------: |
-| `anthropic/claude-haiku-5.5`        | 20 of 20 |         4.4 |        3.4 |        37,335 |             1,167 | $0.0043 |
-| `anthropic/claude-sonnet-5.5`       | 20 of 20 |         4.1 |        3.3 |        34,256 |               920 | $0.0777 |
-| `anthropic/claude-opus-5.5`         | 20 of 20 |         4.1 |        3.3 |        34,316 |             1,056 | $0.1584 |
-| `openai/gpt-6-luna`                 | 19 of 20 |         4.1 |        3.1 |        20,839 |               422 | $0.0006 |
-| `openai/gpt-6.2-sol`                | 20 of 20 |         4.2 |        3.2 |        20,952 |               325 | $0.0090 |
-| `openai/gpt-6.3-astra`              | 20 of 20 |         4.2 |        3.2 |        20,950 |               438 | $0.0404 |
-| `google/gemma-4-31b-it`             | 19 of 20 |         3.9 |        3.0 |        21,531 |               331 | $0.0022 |
-| `google/gemini-4-hydrogen`          | 20 of 20 |         4.3 |        3.4 |        27,112 |             1,896 | $0.0399 |
-| `google/gemini-4-carbon`            | 20 of 20 |         4.3 |        3.5 |        26,698 |             1,390 | $0.1004 |
-| `deepseek/deepseek-v4.1-flash-1214` | 20 of 20 |         4.2 |        3.2 |        25,817 |             1,123 | $0.0009 |
-| `deepseek/deepseek-v4-pro-0813`     | 19 of 20 |         4.2 |        3.2 |        26,199 |             1,171 | $0.0098 |
-| `qwen/qwen4-35b-a3b`                | 20 of 20 |         4.1 |        3.2 |        24,559 |               849 | $0.0007 |
-| `qwen/qwen4-max`                    | 20 of 20 |         4.3 |        3.3 |        25,719 |               804 | $0.0136 |
+| `anthropic/claude-haiku-5.5`        | 23 of 23 |         4.0 |        3.8 |        31,810 |             1,090 | $0.0037 |
+| `anthropic/claude-sonnet-5.6`       | 23 of 23 |         3.7 |        3.9 |        30,064 |             1,091 | $0.0710 |
+| `anthropic/claude-opus-5.6`         | 23 of 23 |         3.1 |        3.9 |        25,557 |               992 | $0.1221 |
+| `openai/gpt-6-luna`                 | 23 of 23 |         4.5 |        3.7 |        21,357 |               423 | $0.0006 |
+| `openai/gpt-6.2-sol`                | 23 of 23 |         4.2 |        3.8 |        19,700 |               321 | $0.0091 |
+| `openai/gpt-6.3-astra`              | 22 of 23 |         4.0 |        3.6 |        18,598 |               409 | $0.0387 |
+| `google/gemma-4-31b-it`             | 22 of 23 |         3.0 |        3.7 |        16,545 |               310 | $0.0018 |
+| `google/gemini-4-hydrogen`          | 23 of 23 |         3.9 |        3.9 |        23,409 |             1,966 | $0.0404 |
+| `google/gemini-4-carbon`            | 22 of 23 |         3.5 |        4.0 |        20,996 |             1,629 | $0.0881 |
+| `deepseek/deepseek-v4.1-flash-1214` | 22 of 23 |         4.1 |        3.8 |        23,819 |             1,158 | $0.0009 |
+| `deepseek/deepseek-v4-pro-0813`     | 23 of 23 |         4.0 |        3.7 |        24,512 |             1,490 | $0.0121 |
+| `qwen/qwen4-35b-a3b`                | 19 of 23 |         3.3 |        3.7 |        20,349 |               853 | $0.0007 |
+| `qwen/qwen4-max`                    | 23 of 23 |         3.7 |        3.9 |        21,486 |               820 | $0.0203 |
 
-Prompt tokens include the tool list and the server's instructions, which go with every model call. Cost is in US dollars.
+Four of the trials not passed, three of `qwen4-35b-a3b` and one of `gemma-4-31b-it`, are timeouts at OpenRouter, not wrong answers. Prompt tokens include the tool list and the server's instructions, which go with every model call. Cost is in US dollars.
 
 ## License
 

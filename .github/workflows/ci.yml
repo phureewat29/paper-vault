@@ -72,9 +72,21 @@ jobs:
         shell: cmd
         run: pvault connect
       - name: Test the installed package
-        run: PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts
+        run: PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/{cli,signature,mcp}.test.ts
         env:
           NODE_OPTIONS: ${{ env.REPORTERS }}
+      # systemd keeps a user's services only while the user has a session, which a runner lacks.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+      - name: Set up a vault as a user would
+        run: |
+          pvault init --name "Malee Sukjai"
+          pvault service uninstall
+          pvault service install
+          pvault remote whoami
+          pvault service uninstall
 
   alpine:
     name: Install on Alpine Linux (musl)
@@ -93,4 +105,4 @@ jobs:
         run: >
           docker run --rm -v "$PWD:/repo" -w /repo -e NODE_OPTIONS="$REPORTERS" node:24-alpine sh -c
           'npm install --global ./paper-vault-*.tgz && pvault connect &&
-          PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test apps/pvault/test/pvault.test.ts'
+          PVAULT_MAIN="$(npm root --global)/paper-vault/bin/pvault.js" node --test "apps/pvault/test/{cli,signature,mcp}.test.ts"'
