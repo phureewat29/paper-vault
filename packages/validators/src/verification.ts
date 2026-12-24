@@ -64,4 +64,3 @@ export const Verdict = z.strictObject({
 export type Verdict = z.infer<typeof Verdict>;
 
 export const VerifyInput = z.strictObject({ contentBase64: z.base64() });
-export type VerifyInput = z.infer<typeof VerifyInput>;

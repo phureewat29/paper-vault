@@ -28,29 +28,22 @@ const unreadable = { condition: "unreadable" };
 
 describe("inspect", () => {
   test("reads what composeBody can embed", async () => {
-    assert.deepEqual(await inspect("png", png), {
-      condition: "readable",
-      width: 40,
-      height: 25,
-    });
-    assert.deepEqual(await inspect("pdf", pdf), {
-      condition: "readable",
-      width: 300,
-      height: 400,
-    });
-  });
-
-  test("measures a phone photo the way it shows upright", async () => {
-    assert.deepEqual(await inspect("jpeg", jpeg), {
-      condition: "readable",
-      width: 30,
-      height: 40,
-    });
+    assert.deepEqual(await inspect("png", png), { condition: "readable" });
+    assert.deepEqual(await inspect("pdf", pdf), { condition: "readable" });
+    assert.deepEqual(await inspect("jpeg", jpeg), { condition: "readable" });
   });
 
   test("tells an encrypted PDF apart", async () => {
     assert.deepEqual(await inspect("pdf", await encrypted()), {
       condition: "encrypted",
+    });
+  });
+
+  test("reads a PDF whose first page is blank", async () => {
+    const doc = await PDFDocument.create({ updateMetadata: false });
+    doc.addPage([300, 400]);
+    assert.deepEqual(await inspect("pdf", await doc.save()), {
+      condition: "readable",
     });
   });
 

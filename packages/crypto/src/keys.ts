@@ -2,7 +2,6 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { randomBytes } from "@noble/hashes/utils.js";
 
 import {
-  AgentId,
   HandwrittenSignatureId,
   IssuanceId,
   KeyId,
@@ -16,7 +15,7 @@ import {
 import { fromBase64Url, toBase64Url } from "./encoding.ts";
 import { hash } from "./hashing.ts";
 
-export type KeyPair = {
+type KeyPair = {
   readonly publicKey: PublicKey;
   readonly privateKey: PrivateKey;
 };
@@ -45,4 +44,3 @@ export const mintSourceDocumentId = (): SourceDocumentId =>
   SourceDocumentId.parse(`src_${randomHex()}`);
 export const mintHandwrittenSignatureId = (): HandwrittenSignatureId =>
   HandwrittenSignatureId.parse(`hws_${randomHex()}`);
-export const mintAgentId = (): AgentId => AgentId.parse(`agt_${randomHex()}`);

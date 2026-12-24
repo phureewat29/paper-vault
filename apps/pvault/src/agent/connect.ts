@@ -13,7 +13,7 @@ const realpathOf = (path: string): string | null =>
  * is this same binary, such as Homebrew's `/opt/homebrew/bin/node` rather
  * than the versioned folder it points to, and else the binary's own path.
  */
-const stableNode = (path: string, execPath: string): string => {
+export const stableNode = (path: string, execPath: string): string => {
   const real = realpathSync(execPath);
   return (
     path

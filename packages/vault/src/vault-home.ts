@@ -8,10 +8,13 @@ import { err, ok } from "@paper-vault/core/result";
 import {
   generateKeyPair,
   generateMasterKey,
+  mintPrincipalId,
   toBase64Url,
 } from "@paper-vault/crypto";
 import {
   MAX_OVERLAY_LINES,
+  PrincipalId,
+  PrincipalName,
   PrivateKey,
   textLine,
 } from "@paper-vault/validators";
@@ -29,6 +32,8 @@ export type KeyFile = z.infer<typeof KeyFile>;
 
 /** What the Operator may change by editing `vault.json`. */
 const Settings = z.strictObject({
+  /** Whose vault this is. Copies print the name, and their Statements carry the id. */
+  principal: z.strictObject({ id: PrincipalId, name: PrincipalName }),
   /**
    * The overlay lines written when an Agent gives none. `{purpose}`,
    * `{recipient}` and `{expiresAt}` stand for those; a line with a recipient
@@ -68,13 +73,17 @@ const writeJson = (path: string, value: unknown): void => {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
 };
 
-const writeNewHome = (paths: ReturnType<typeof pathsOf>): undefined => {
+const writeNewHome = (
+  paths: ReturnType<typeof pathsOf>,
+  name: string,
+): undefined => {
   mkdirSync(paths.outbox, { recursive: true, mode: 0o700 });
   const keys: KeyFile = {
     masterKey: toBase64Url(generateMasterKey()),
     vaultPrivateKey: generateKeyPair().privateKey,
   };
   const settings: Settings = {
+    principal: { id: mintPrincipalId(), name },
     defaultCertification: SEED_CERTIFICATION,
     timeZone: new Intl.DateTimeFormat().resolvedOptions().timeZone,
   };
@@ -85,11 +94,12 @@ const writeNewHome = (paths: ReturnType<typeof pathsOf>): undefined => {
 /** Makes a vault home: its master key, its vault key and its settings. Readable by the Operator only. */
 export const createVaultHome = (
   home: string,
+  principalName: string,
 ): Result<undefined, { readonly kind: "already_initialized" }> => {
   const paths = pathsOf(home);
   return existsSync(paths.keys)
     ? err({ kind: "already_initialized" })
-    : ok(writeNewHome(paths));
+    : ok(writeNewHome(paths, principalName));
 };
 
 const readJson = (path: string): unknown =>

@@ -1,6 +1,5 @@
 import type {
   Actor,
-  AgentId,
   Attestation,
   CertifyRequest,
   DigitalSealMessage,
@@ -53,37 +52,34 @@ const wallClock = (instant: Instant, timeZone: string): string => {
   return `${part("year")}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
 };
 
-/**
- * The slots of a default certification and what fills each. A line with a
- * slot that the request leaves empty is left out, so a copy never prints a
- * recipient or an expiry it was not given.
- */
-const slotsOf = (
-  request: CertifyRequest,
-  timeZone: string,
-): readonly (readonly [string, string | undefined])[] => [
-  ["{purpose}", request.purpose],
-  ["{recipient}", request.recipient],
-  [
-    "{expiresAt}",
-    request.expiresAt === undefined
-      ? undefined
-      : wallClock(request.expiresAt, timeZone),
-  ],
-];
+/** What fills each slot of a default certification. */
+const slotsOf = (request: CertifyRequest, timeZone: string) =>
+  new Map([
+    ["{purpose}", request.purpose],
+    ["{recipient}", request.recipient],
+    [
+      "{expiresAt}",
+      request.expiresAt === undefined
+        ? undefined
+        : wallClock(request.expiresAt, timeZone),
+    ],
+  ]);
 
+const SLOT = /\{(?:purpose|recipient|expiresAt)\}/g;
+
+/**
+ * A line with its slots filled in one pass, so that a slot's name inside
+ * the agent's own words stays as written. A line with a slot the request
+ * leaves empty is left out, so a copy never prints a recipient or an
+ * expiry it was not given.
+ */
 const filledIn = (
   line: string,
   slots: ReturnType<typeof slotsOf>,
 ): readonly string[] =>
-  slots.some(([slot, value]) => value === undefined && line.includes(slot))
+  (line.match(SLOT) ?? []).some((slot) => slots.get(slot) === undefined)
     ? []
-    : [
-        slots.reduce(
-          (text, [slot, value = ""]) => text.replaceAll(slot, () => value),
-          line,
-        ),
-      ];
+    : [line.replace(SLOT, (slot) => slots.get(slot) ?? "")];
 
 const expiryRules = (
   expiresAt: Instant | undefined,
@@ -147,12 +143,10 @@ export const draftOf = (statement: Statement): StatementDraft => {
 
 export const prepared = (
   statement: Statement,
-  agentId: AgentId,
   sourceDocumentId: SourceDocumentId,
 ): Prepared => ({
   state: "prepared",
   id: statement.issuanceId,
-  agentId,
   sourceDocumentId,
   statement,
 });
@@ -163,7 +157,7 @@ const elapsedMs = (from: Instant, to: Instant): number =>
 export const decideFinalize = (
   issuance: Issuance,
   facts: {
-    readonly agentId: AgentId;
+    readonly signerKeyId: KeyId;
     readonly bodyHash: Hash | undefined;
     readonly attestationValid: boolean;
     readonly now: Instant;
@@ -177,7 +171,10 @@ export const decideFinalize = (
     (held) =>
       map(
         firstBroken<FinalizeRejection>([
-          [held.agentId !== facts.agentId, { kind: "not_the_preparing_agent" }],
+          [
+            held.statement.signerKeyId !== facts.signerKeyId,
+            { kind: "not_the_preparing_agent" },
+          ],
           [
             elapsedMs(held.statement.issuedAt, facts.now) >
               facts.ceremonyWindowMs,
@@ -231,8 +228,6 @@ export const issuancePrepared = (
   actor,
   details: {
     issuanceId: issuance.id,
-    principalId: issuance.statement.principalId,
-    agentId: issuance.agentId,
     statementHash,
   },
 });

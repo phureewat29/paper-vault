@@ -29,17 +29,23 @@ const proof = utf8.encode(
     statement: { v: 1 },
   }),
 );
-const issued = embedProof(body.bytes, proof);
+/** The Body with `bytes` for its proof. */
+const issuedWith = (bytes: Uint8Array): Uint8Array =>
+  embedProof(body.bytes, bytes) ?? assert.fail("a Body takes a proof");
+
+const issued = issuedWith(proof);
 
 /** What a Verifier does with a file whose Statement names the Body's hash and size. */
 const unmodified = (file: Uint8Array): boolean => {
   const prefix = file.subarray(0, body.bytes.length);
   const extracted = extractProof(file);
+  const again = extracted && embedProof(prefix, extracted);
   return (
     sha256(prefix) === bodyHash &&
     extracted !== undefined &&
     Buffer.from(extracted).equals(proof) &&
-    Buffer.from(embedProof(prefix, extracted)).equals(file)
+    again !== undefined &&
+    Buffer.from(again).equals(file)
   );
 };
 
@@ -59,8 +65,8 @@ describe("embedProof", () => {
     assert.deepEqual(embedProof(body.bytes, proof), issued);
   });
 
-  test("refuses bytes that have no PDF trailer", () => {
-    assert.throws(() => embedProof(utf8.encode("not a pdf"), proof));
+  test("gives nothing for bytes that have no PDF trailer", () => {
+    assert.equal(embedProof(utf8.encode("not a pdf"), proof), undefined);
   });
 });
 
@@ -75,7 +81,7 @@ describe("extractProof", () => {
 
   test("returns exactly the embedded bytes, whatever they hold", () => {
     awkward.forEach((bytes) => {
-      assert.deepEqual(extractProof(embedProof(body.bytes, bytes)), bytes);
+      assert.deepEqual(extractProof(issuedWith(bytes)), bytes);
     });
     assert.deepEqual(extractProof(issued), proof);
   });

@@ -14,15 +14,14 @@ import { after, suite, test } from "node:test";
 import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 import { appRouter } from "@paper-vault/api";
-import {
-  listAgents,
-  registerAgent,
-  revokeAgent,
-  setGrant,
-} from "@paper-vault/core/access";
+import { registerAgentKey, revokeAgentKey } from "@paper-vault/core/access";
 import { recentEntries, verifyLedger } from "@paper-vault/core/audit";
-import { capture, createPrincipal, deposit } from "@paper-vault/core/custody";
-import { finalize } from "@paper-vault/core/issuance";
+import {
+  capture,
+  deposit,
+  removeHandwrittenSignature,
+} from "@paper-vault/core/custody";
+import { finalize, prepare } from "@paper-vault/core/issuance";
 import { err } from "@paper-vault/core/result";
 import {
   verifyOffline,
@@ -32,8 +31,8 @@ import {
   generateKeyPair,
   hash,
   hashInput,
-  keyIdOf,
   mintNonce,
+  signAttestation,
   signRequest,
 } from "@paper-vault/crypto";
 import { createAgentClient } from "@paper-vault/sdk";
@@ -97,19 +96,14 @@ const OPERATOR = { kind: "operator" } as const;
 const NAME = "Phureewat A";
 
 const home = mkdtempSync(join(tmpdir(), "paper-vault-"));
-assert.ok(createVaultHome(home).ok);
+assert.ok(createVaultHome(home, NAME).ok);
 const opened = openVault(home);
 assert.ok(opened.ok);
 const vault = opened.value;
 const { ports } = vault;
 const { server, url } = await serve(ports, { host: "127.0.0.1", port: 0 });
 
-const principal = createPrincipal(ports.custody)(OPERATOR, {
-  kind: "person",
-  name: NAME,
-});
 const deposited = await deposit(ports.custody)(OPERATOR, {
-  principalId: principal.id,
   kind: "driving_license",
   label: "Driving licence",
   contents: [FRONT, BACK],
@@ -117,7 +111,6 @@ const deposited = await deposit(ports.custody)(OPERATOR, {
 assert.ok(deposited.ok);
 const document = deposited.value;
 const captured = capture(ports.custody)(OPERATOR, {
-  principalId: principal.id,
   label: "everyday",
   drawing: {
     via: "pad",
@@ -135,32 +128,23 @@ assert.ok(captured.ok);
 
 const enrol = (name: string) => {
   const keys = generateKeyPair();
-  const registered = registerAgent(ports.access)({
+  const registered = registerAgentKey(ports.access)({
     name,
     publicKey: keys.publicKey,
   });
   assert.ok(registered.ok);
   return {
     keys,
-    agent: registered.value,
+    keyId: registered.value.keyId,
     client: createAgentClient({ url, privateKey: keys.privateKey }),
   };
 };
 const trusted = enrol("trusted");
-const stranger = enrol("stranger");
-const grant = (capabilities: readonly ("deposit" | "certify" | "export")[]) =>
-  assert.ok(
-    setGrant(ports.access)({
-      agentId: trusted.agent.id,
-      principalId: principal.id,
-      capabilities,
-    }).ok,
-  );
-grant(["deposit", "certify"]);
+const second = enrol("second");
 
 const signedHeaders = (path: string, input: unknown) => {
   const signed = {
-    keyId: keyIdOf(trusted.keys.publicKey),
+    keyId: trusted.keyId,
     timestamp: instantOf(Date.now()),
     nonce: mintNonce(),
   };
@@ -225,6 +209,7 @@ const certify = async (given: object = {}) => {
   const certified = await trusted.client.certify({
     sourceDocumentId: document.id,
     purpose: "เปิดบัญชีธนาคาร",
+    handwrittenSignature: captured.value.id,
     ...given,
   });
   assert.ok(certified.ok, JSON.stringify(certified));
@@ -238,7 +223,7 @@ after(() => {
 });
 
 suite("access", () => {
-  test("no route registers an agent, sets a grant, creates a principal or captures a handwritten signature", () => {
+  test("no route registers or revokes an agent key, or captures or removes a handwritten signature", () => {
     assert.deepEqual(Object.keys(appRouter._def.procedures).sort(), [
       "access.whoami",
       "custody.deposit",
@@ -254,18 +239,12 @@ suite("access", () => {
     ]);
   });
 
-  test("an agent learns who it is, which vault it talks to and what it may do", async () => {
+  test("an agent learns who it is, and which vault it talks to and whose it is", async () => {
     const me = await trusted.client.whoami();
     assert.ok(me.ok);
-    assert.equal(me.value.agentId, trusted.agent.id);
+    assert.equal(me.value.keyId, trusted.keyId);
     assert.equal(me.value.vault.keyId, vault.vaultKeyId);
-    assert.deepEqual(me.value.grants, [
-      {
-        principalId: principal.id,
-        principalName: NAME,
-        capabilities: ["deposit", "certify"],
-      },
-    ]);
+    assert.equal(me.value.principalName, NAME);
     assert.equal(
       me.value.timeZone,
       new Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -326,7 +305,6 @@ suite("access", () => {
     agent.destroy();
     assert.deepEqual(
       await trusted.client.deposit({
-        principalId: principal.id,
         kind: "other",
         label: "Scan",
         contents: [new Uint8Array(31 * 1024 * 1024)],
@@ -357,7 +335,7 @@ suite("access", () => {
     assert.match(forOtherPath.body, /signature_invalid/);
 
     const forOtherInput = await whoamiWith(
-      signedHeaders("access.whoami", { principalId: principal.id }),
+      signedHeaders("access.whoami", { issuanceId: "x" }),
     );
     assert.match(forOtherInput.body, /signature_invalid/);
 
@@ -368,25 +346,39 @@ suite("access", () => {
     assert.match(replayed.body, /nonce_reused/);
   });
 
-  test("an agent without a grant for the principal can do nothing with it", async () => {
-    const forbidden = err({ kind: "forbidden" });
+  test("every registered key opens the whole vault, but only the key that prepared an issuance finalizes it", async () => {
+    const documents = await second.client.listSourceDocuments();
+    assert.ok(documents.ok);
     assert.deepEqual(
-      await stranger.client.listSourceDocuments(principal.id),
-      forbidden,
+      documents.value.map(({ id }) => id),
+      [document.id],
     );
+    const { issuance } = await certify();
+    const listed = await second.client.listIssuances();
+    assert.ok(listed.ok);
     assert.deepEqual(
-      await stranger.client.listHandwrittenSignatures(principal.id),
-      forbidden,
+      listed.value.map(({ id }) => id),
+      [issuance.id],
     );
+    const statement = await prepare(ports.issuance)(
+      { keyId: trusted.keyId, publicKey: trusted.keys.publicKey },
+      {
+        sourceDocumentId: document.id,
+        purpose: "x",
+        handwrittenSignature: "none",
+      },
+    );
+    assert.ok(statement.ok);
     assert.deepEqual(
-      await stranger.client.listIssuances(principal.id),
-      forbidden,
+      await finalize(ports.issuance)(
+        { keyId: second.keyId, publicKey: second.keys.publicKey },
+        {
+          issuanceId: statement.value.issuanceId,
+          attestation: signAttestation(statement.value, second.keys.privateKey),
+        },
+      ),
+      err({ kind: "not_the_preparing_agent" }),
     );
-    const certified = await stranger.client.certify({
-      sourceDocumentId: document.id,
-      purpose: "x",
-    });
-    assert.deepEqual(certified, forbidden);
   });
 });
 
@@ -405,10 +397,9 @@ suite("custody", () => {
     );
   });
 
-  test("an agent with deposit deposits a source document, and lists never carry contents", async () => {
+  test("an agent deposits a source document, and lists never carry contents", async () => {
     const page = png(250, 176);
     const added = await trusted.client.deposit({
-      principalId: principal.id,
       kind: "passport",
       label: "Passport",
       contents: [page],
@@ -423,7 +414,7 @@ suite("custody", () => {
       },
     ]);
 
-    const listed = await trusted.client.listSourceDocuments(principal.id);
+    const listed = await trusted.client.listSourceDocuments();
     assert.ok(listed.ok);
     assert.equal(listed.value.length, 2);
     assert.deepEqual(Object.keys(listed.value[0] ?? {}).sort(), [
@@ -433,7 +424,6 @@ suite("custody", () => {
       "id",
       "kind",
       "label",
-      "principalId",
     ]);
     assert.deepEqual(
       listed.value.map((held) => held.files.map((file) => file.side)),
@@ -446,22 +436,18 @@ suite("custody", () => {
       "sizeBytes",
     ]);
 
-    const signatures = await trusted.client.listHandwrittenSignatures(
-      principal.id,
-    );
+    const signatures = await trusted.client.listHandwrittenSignatures();
     assert.ok(signatures.ok);
     assert.deepEqual(Object.keys(signatures.value[0] ?? {}).sort(), [
       "capturedAt",
       "hash",
       "id",
       "label",
-      "principalId",
     ]);
   });
 
   test("a file that is not PNG, JPEG or PDF is refused", async () => {
     const refused = await trusted.client.deposit({
-      principalId: principal.id,
       kind: "other",
       label: "Notes",
       contents: [new TextEncoder().encode("plain text")],
@@ -471,7 +457,6 @@ suite("custody", () => {
 
   test("a photo of a side is rectified, and names the photo it came from", async () => {
     const rectified = await trusted.client.deposit({
-      principalId: principal.id,
       kind: "national_id",
       label: "ID card",
       contents: [CARD_PHOTO],
@@ -490,7 +475,6 @@ suite("custody", () => {
       contents: readonly Uint8Array[],
     ) =>
       trusted.client.deposit({
-        principalId: principal.id,
         kind,
         label: "Offered",
         contents,
@@ -507,10 +491,6 @@ suite("custody", () => {
       }),
     );
     assert.deepEqual(
-      await offered("national_id", [FRONT, BACK]),
-      err({ kind: "too_many_files", sides: ["front"] }),
-    );
-    assert.deepEqual(
       await offered("passport", [png(250, 176), png(250, 176)]),
       err({ kind: "too_many_files", sides: ["data_page"] }),
     );
@@ -523,7 +503,7 @@ suite("custody", () => {
       whole.value.files.map((file) => file.side),
       ["scan"],
     );
-    const held = await trusted.client.listSourceDocuments(principal.id);
+    const held = await trusted.client.listSourceDocuments();
     assert.equal(held.ok && held.value.length, 4);
   });
 
@@ -543,7 +523,7 @@ suite("issuance and verification", () => {
   test("certify yields a finalized issuance and one PDF that verifies from the file alone", async () => {
     const { issuance, outboxPath, content } = await certify();
     assert.equal(issuance.status, "finalized");
-    assert.equal(content, undefined, "no bytes without the export capability");
+    assert.deepEqual(content, new Uint8Array(readFileSync(outboxPath)));
     assert.deepEqual(issuance.statement.overlayLines, [
       "สำเนาถูกต้อง",
       "ใช้สำหรับ เปิดบัญชีธนาคาร เท่านั้น",
@@ -596,6 +576,15 @@ suite("issuance and verification", () => {
     assert.deepEqual(failedChecks(await verify(flipped(200))), [
       "file_unmodified",
     ]);
+    // The Body's trailer is among them: without it, no proof can go back in.
+    const trailer = await Promise.all(
+      Array.from({ length: 300 }, (_, back) =>
+        verify(flipped(issuance.statement.body.sizeBytes - 1 - back)),
+      ),
+    );
+    trailer.forEach((verdict) => {
+      assert.deepEqual(failedChecks(verdict), ["file_unmodified"]);
+    });
     assert.equal((await verify(flipped(file.length - 3))).valid, false);
     assert.equal((await verify(new Uint8Array([...file, 0x0a]))).valid, false);
     assert.equal(
@@ -674,7 +663,7 @@ suite("issuance and verification", () => {
   test("a finalized issuance cannot be finalized again", async () => {
     const { issuance } = await certify();
     const again = await finalize(ports.issuance)(
-      { id: trusted.agent.id, publicKey: trusted.keys.publicKey },
+      { keyId: trusted.keyId, publicKey: trusted.keys.publicKey },
       {
         issuanceId: issuance.id,
         attestation: Attestation.parse("A".repeat(86)),
@@ -683,19 +672,47 @@ suite("issuance and verification", () => {
     assert.deepEqual(again, err({ kind: "not_prepared" }));
   });
 
-  test("with export an agent receives the bytes, at certify and at download", async () => {
-    grant(["certify", "export"]);
-    const { issuance, outboxPath, content } = await certify({
-      recipient: "Bangkok Bank",
+  test("an agent downloads a copy again, with its own overlay lines", async () => {
+    const { issuance, content } = await certify({
       overlayLines: ["Certified true copy", "For visa application only"],
     });
-    assert.deepEqual(content, new Uint8Array(readFileSync(outboxPath)));
-    assert.equal(issuance.statement.recipient, "Bangkok Bank");
-
+    assert.deepEqual(issuance.statement.overlayLines, [
+      "Certified true copy",
+      "For visa application only",
+    ]);
     const downloaded = await trusted.client.exportIssuedPdf(issuance.id);
     assert.ok(downloaded.ok);
     assert.deepEqual(downloaded.value.content, content);
-    grant(["deposit", "certify"]);
+  });
+
+  test("a removed handwritten signature goes on no new copy, and the copies that carry it still verify", async () => {
+    const added = capture(ports.custody)(OPERATOR, {
+      label: "initials",
+      drawing: { via: "svg", svg: '<svg><path d="M0 0 L9 9"/></svg>' },
+    });
+    assert.ok(added.ok);
+    const { id } = added.value;
+    const { issuance, content } = await certify({ handwrittenSignature: id });
+    assert.equal(issuance.statement.handwrittenSignature?.id, id);
+    const remove = removeHandwrittenSignature(ports.custody);
+    assert.ok(remove(OPERATOR, id).ok);
+    assert.deepEqual(
+      remove(OPERATOR, id),
+      err({ kind: "handwritten_signature_not_found" }),
+    );
+    assert.deepEqual(
+      await trusted.client.certify({
+        sourceDocumentId: document.id,
+        purpose: "x",
+        handwrittenSignature: id,
+      }),
+      err({
+        kind: "handwritten_signature_not_found",
+        handwrittenSignatureId: id,
+      }),
+    );
+    const verdict = await trusted.client.verify(content);
+    assert.equal(verdict.ok && verdict.value.valid, true);
   });
 
   test("revocation is permanent, empties the outbox and fails registry verification", async () => {
@@ -730,7 +747,7 @@ suite("issuance and verification", () => {
       ["not_revoked"],
     );
 
-    const listed = await trusted.client.listIssuances(principal.id);
+    const listed = await trusted.client.listIssuances();
     assert.ok(listed.ok);
     assert.equal(
       listed.value.find(({ id }) => id === issuance.id)?.status,
@@ -742,7 +759,7 @@ suite("issuance and verification", () => {
     const { outboxPath } = await certify();
     const file = new Uint8Array(readFileSync(outboxPath));
     const otherHome = mkdtempSync(join(tmpdir(), "paper-vault-"));
-    assert.ok(createVaultHome(otherHome).ok);
+    assert.ok(createVaultHome(otherHome, "Malee Sukjai").ok);
     const other = openVault(otherHome);
     assert.ok(other.ok);
 
@@ -782,13 +799,12 @@ suite("audit", () => {
 
     const types = new Set(entries.map((entry) => entry.event.type));
     assert.deepEqual([...types].sort(), [
-      "AgentRegistered",
-      "GrantReplaced",
+      "AgentKeyRegistered",
       "HandwrittenSignatureCaptured",
+      "HandwrittenSignatureRemoved",
       "IssuanceFinalized",
       "IssuancePrepared",
       "IssuanceRevoked",
-      "PrincipalCreated",
       "SourceDocumentDeposited",
     ]);
     const written = JSON.stringify(entries);
@@ -798,22 +814,20 @@ suite("audit", () => {
       entries.some(
         (entry) =>
           entry.event.actor.kind === "agent" &&
-          entry.event.actor.agentId === trusted.agent.id,
+          entry.event.actor.keyId === trusted.keyId,
       ),
       true,
     );
   });
 
-  test("a revoked agent is refused at once", async () => {
-    assert.ok(revokeAgent(ports.access)(trusted.agent.id).ok);
+  test("a revoked key is refused at once, the copies it signed still verify, and the other keys still work", async () => {
+    const { content } = await certify();
+    assert.ok(revokeAgentKey(ports.access)(trusted.keyId).ok);
     assert.deepEqual(
       await trusted.client.whoami(),
-      err({ kind: "agent_revoked" }),
+      err({ kind: "agent_key_revoked" }),
     );
-    assert.equal(
-      listAgents(ports.access)().find(({ id }) => id === trusted.agent.id)
-        ?.state,
-      "revoked",
-    );
+    const verdict = await second.client.verify(content);
+    assert.equal(verdict.ok && verdict.value.valid, true);
   });
 });

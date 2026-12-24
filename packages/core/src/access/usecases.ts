@@ -1,14 +1,8 @@
-import { invariant } from "es-toolkit";
-
 import type {
   Actor,
-  AgentId,
-  Capability,
   Hash,
   Instant,
   KeyId,
-  Need,
-  PrincipalId,
   PublicKey,
   RequestMessage,
   RequestSignature,
@@ -17,39 +11,27 @@ import type {
 
 import type { Result, UnitOfWork } from "../result.ts";
 import type {
-  Agent,
-  AgentEvent,
+  AgentKey,
+  AgentKeyEvent,
   AuthenticationRejection,
-  Grant,
-  GrantReplaced,
   KeyAlreadyRegistered,
   NotRegistered,
   Registered,
   Revoked,
-  SetGrantRejection,
 } from "./model.ts";
-import type { AgentStore, GrantStore, NonceStore } from "./repositories.ts";
+import type { AgentKeyStore, NonceStore } from "./repositories.ts";
 import { err, gen, ok, unwrap } from "../result.ts";
 import {
-  agentRegistered,
-  agentRevoked,
+  agentKeyEvent,
   checkRequest,
   decideRegister,
   decideRevoke,
-  decideSetGrant,
-  grantReplaced,
-  holds,
   nonceExpiry,
 } from "./services.ts";
 
-type AccessEvent = AgentEvent | GrantReplaced;
-
 export type AccessPorts = {
-  readonly agents: AgentStore;
-  readonly grants: GrantStore;
+  readonly agentKeys: AgentKeyStore;
   readonly nonces: NonceStore;
-  // Custody's answer: undefined when no Principal has the id.
-  readonly principalNameOf: (id: PrincipalId) => string | undefined;
   readonly keyIdOf: (key: PublicKey) => KeyId;
   readonly hashInput: (input: unknown) => Hash;
   readonly verifyRequest: (
@@ -58,20 +40,21 @@ export type AccessPorts = {
     agentKey: PublicKey,
   ) => boolean;
   readonly vaultKey: PublicKey;
+  /** Whose vault this is. Whoami reports it (A8). */
+  readonly principalName: string;
   /** The vault's setting that Issuance writes when an Agent gives no overlay lines. Whoami reports it (A6). */
   readonly defaultCertification: readonly string[];
   /** The IANA time zone whose clocks a copy's dates are written on. Whoami reports it (A9). */
   readonly timeZone: string;
-  readonly record: (event: AccessEvent) => unknown;
+  readonly record: (event: AgentKeyEvent) => unknown;
   readonly unitOfWork: UnitOfWork;
   readonly clock: () => Instant;
-  readonly mintAgentId: () => AgentId;
   readonly requestWindowMs: number;
 };
 
 const OPERATOR: Actor = { kind: "operator" };
 
-export const registerAgent =
+export const registerAgentKey =
   (ports: AccessPorts) =>
   (command: {
     readonly name: string;
@@ -81,64 +64,36 @@ export const registerAgent =
       gen(function* () {
         const keyId = ports.keyIdOf(command.publicKey);
         const agent = yield* unwrap(
-          decideRegister(ports.agents.ofKey(keyId), {
+          decideRegister(ports.agentKeys.find(keyId), {
             state: "registered",
-            id: ports.mintAgentId(),
+            keyId,
             name: command.name,
             publicKey: command.publicKey,
-            keyId,
             registeredAt: ports.clock(),
           }),
         );
-        ports.agents.save(agent);
-        ports.record(agentRegistered(agent, OPERATOR));
+        ports.agentKeys.save(agent);
+        ports.record(agentKeyEvent(agent, OPERATOR));
         return agent;
       }),
     );
 
-export const revokeAgent =
+export const revokeAgentKey =
   (ports: AccessPorts) =>
-  (id: AgentId): Result<Revoked, NotRegistered> =>
+  (keyId: KeyId): Result<Revoked, NotRegistered> =>
     ports.unitOfWork(() =>
       gen(function* () {
         const agent = yield* unwrap(
-          decideRevoke(ports.agents.find(id), ports.clock()),
+          decideRevoke(ports.agentKeys.find(keyId), ports.clock()),
         );
-        ports.agents.save(agent);
-        ports.record(agentRevoked(agent, OPERATOR));
+        ports.agentKeys.save(agent);
+        ports.record(agentKeyEvent(agent, OPERATOR));
         return agent;
       }),
     );
 
-export const listAgents = (ports: AccessPorts) => (): readonly Agent[] =>
-  ports.agents.all();
-
-export const setGrant =
-  (ports: AccessPorts) =>
-  (command: {
-    readonly agentId: AgentId;
-    readonly principalId: PrincipalId;
-    readonly capabilities: readonly Capability[];
-  }): Result<Grant, SetGrantRejection> =>
-    ports.unitOfWork(() =>
-      gen(function* () {
-        const grant = yield* unwrap(
-          decideSetGrant(
-            ports.agents.find(command.agentId),
-            ports.principalNameOf(command.principalId) !== undefined,
-            command,
-          ),
-        );
-        ports.grants.replace(grant);
-        ports.record(grantReplaced(grant, OPERATOR));
-        return grant;
-      }),
-    );
-
-export const grantsOf =
-  (ports: AccessPorts) =>
-  (agentId: AgentId): readonly Grant[] =>
-    ports.grants.ofAgent(agentId);
+export const listAgentKeys = (ports: AccessPorts) => (): readonly AgentKey[] =>
+  ports.agentKeys.all();
 
 /**
  * Accepts a signed request once. The nonce is claimed last, and in the
@@ -156,7 +111,7 @@ export const authenticate =
     return ports.unitOfWork(() =>
       gen(function* () {
         const agent = yield* unwrap(
-          checkRequest(ports.agents.ofKey(signed.keyId), {
+          checkRequest(ports.agentKeys.find(signed.keyId), {
             timestamp: signed.timestamp,
             now,
             requestWindowMs: ports.requestWindowMs,
@@ -186,45 +141,14 @@ export const authenticate =
     );
   };
 
-export const authorize =
-  (ports: AccessPorts) =>
-  (actor: Actor, principalId: PrincipalId, need: Need): boolean =>
-    actor.kind === "operator" ||
-    holds(
-      ports.agents.find(actor.agentId),
-      ports.grants.find(actor.agentId, principalId),
-      need,
-    );
-
-export type Whoami = {
-  readonly agentId: AgentId;
-  readonly name: string;
-  readonly keyId: KeyId;
-  readonly vault: { readonly keyId: KeyId; readonly publicKey: PublicKey };
-  readonly grants: readonly {
-    readonly principalId: PrincipalId;
-    readonly principalName: string;
-    readonly capabilities: readonly Capability[];
-  }[];
-  readonly defaultCertification: readonly string[];
-  readonly timeZone: string;
-};
-
+/** What the vault tells the Agent whose request it accepted. */
 export const whoami =
   (ports: AccessPorts) =>
-  (agent: Registered): Whoami => ({
-    agentId: agent.id,
-    name: agent.name,
-    keyId: agent.keyId,
+  ({ name, keyId }: Registered) => ({
+    name,
+    keyId,
+    principalName: ports.principalName,
     vault: { keyId: ports.keyIdOf(ports.vaultKey), publicKey: ports.vaultKey },
-    grants: ports.grants
-      .ofAgent(agent.id)
-      .map(({ principalId, capabilities }) => {
-        const principalName = ports.principalNameOf(principalId);
-        // A Grant is set only for a Principal that exists, and none is removed.
-        invariant(principalName !== undefined, `${principalId} has a Grant`);
-        return { principalId, principalName, capabilities };
-      }),
     defaultCertification: ports.defaultCertification,
     timeZone: ports.timeZone,
   });

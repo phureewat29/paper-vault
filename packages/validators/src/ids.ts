@@ -25,11 +25,4 @@ export const HandwrittenSignatureId = z
   .brand<"HandwrittenSignatureId">();
 export type HandwrittenSignatureId = z.infer<typeof HandwrittenSignatureId>;
 
-export const AgentId = z
-  .string()
-  .regex(/^agt_[0-9a-f]{32}$/)
-  .brand<"AgentId">();
-export type AgentId = z.infer<typeof AgentId>;
-
-export const ByPrincipal = z.strictObject({ principalId: PrincipalId });
 export const ByIssuance = z.strictObject({ issuanceId: IssuanceId });

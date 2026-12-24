@@ -4,16 +4,29 @@ import type { Quad } from "../src/quad.ts";
 import { homographyOf, rectangle } from "../src/quad.ts";
 
 /** ID-1, the size of a bank card, in millimetres. */
-export const CARD = { widthMm: 85.6, heightMm: 53.98 };
+export const CARD = {
+  widthMm: 85.6,
+  heightMm: 53.98,
+  allowance: 0.05,
+  paper: false,
+};
 
-/** A drawn card at 300 dpi: rounded corners, a band, bars of text and a photo box, so it has edges to be sharp or blurred. */
+/** A drawn card at 300 dpi: rounded corners, a band, a photo box, and text to tell which way up it goes. */
 export const cardSvg = (): string => {
-  const bars = Array.from(
-    { length: 7 },
-    (_, i) =>
-      `<rect x="60" y="${170 + i * 52}" width="${560 - i * 30}" height="20" fill="#4a4f5a"/>`,
-  ).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638"><rect width="1011" height="638" rx="38" fill="#eef0ea"/><rect y="40" width="1011" height="90" fill="#7aa3c9"/>${bars}<rect x="740" y="190" width="210" height="270" fill="#8a7c70"/></svg>`;
+  const lines = [
+    "Specimen of a card",
+    "Name Malee Sukjai",
+    "Date of birth 1 January",
+    "Address 12 Rama Road",
+    "Number 0000 0000 00",
+    "Issued at Bangkok",
+  ]
+    .map(
+      (line, i) =>
+        `<text x="60" y="${200 + i * 64}" font-size="44" font-family="sans-serif" fill="#2a2f3a">${line}</text>`,
+    )
+    .join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1011" height="638"><rect width="1011" height="638" rx="38" fill="#eef0ea"/><rect y="40" width="1011" height="90" fill="#7aa3c9"/>${lines}<rect x="740" y="190" width="210" height="270" fill="#8a7c70"/></svg>`;
 };
 
 const rasterOf = async (svg: string) => {
@@ -77,3 +90,23 @@ export const ON_THE_TABLE: Quad = [
   [2060, 1420],
   [430, 1350],
 ];
+
+/** The mean difference, 0 to 255, between the straightened side and the card as drawn, at the side's size. */
+export const differenceFromCard = async (side: Uint8Array): Promise<number> => {
+  const { width, height } = await sharp(side).metadata();
+  const [got, drawn] = await Promise.all([
+    sharp(side).removeAlpha().raw().toBuffer(),
+    sharp(Buffer.from(cardSvg()))
+      .resize({ width, height, fit: "fill" })
+      .flatten({ background: "#ffffff" })
+      .removeAlpha()
+      .raw()
+      .toBuffer(),
+  ]);
+  return (
+    got.reduce(
+      (sum, value, at) => sum + Math.abs(value - (drawn[at] ?? 0)),
+      0,
+    ) / got.length
+  );
+};

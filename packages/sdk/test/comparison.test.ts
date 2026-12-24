@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { CertifyRequestInput } from "@paper-vault/validators";
-import { KeyId, SourceDocumentId, Statement } from "@paper-vault/validators";
+import { CertifyRequest, KeyId, Statement } from "@paper-vault/validators";
 
 import { differences } from "../src/comparison.ts";
 
@@ -28,22 +27,16 @@ const statement = (changed: object = {}) =>
     body: { hash: hex("6"), sizeBytes: 1000, pageCount: 1 },
     ...changed,
   });
-const request = (given: object = {}): CertifyRequestInput => ({
-  sourceDocumentId: SourceDocumentId.parse(`src_${"9".repeat(32)}`),
-  purpose: "visa",
-  ...given,
-});
+const request = (given: object = {}) =>
+  CertifyRequest.parse({
+    sourceDocumentId: `src_${"9".repeat(32)}`,
+    purpose: "visa",
+    handwrittenSignature: signature,
+    ...given,
+  });
 
 test("a statement that says what was asked has no differences", () => {
   assert.deepEqual(differences(request(), statement(), known), []);
-  assert.deepEqual(
-    differences(
-      request({ handwrittenSignature: signature }),
-      statement(),
-      known,
-    ),
-    [],
-  );
   assert.deepEqual(
     differences(
       request({ handwrittenSignature: "none" }),

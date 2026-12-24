@@ -6,9 +6,6 @@ import type {
   HandwrittenSignatureId,
   Hash,
   Instant,
-  Need,
-  PrincipalId,
-  PrincipalKind,
   Side,
   SourceDocumentId,
   SourceDocumentKind,
@@ -18,60 +15,53 @@ import { Ink } from "@paper-vault/validators";
 import type { Result, UnitOfWork } from "../result.ts";
 import type {
   CaptureRejection,
+  DepositedFormat,
   DepositRejection,
   Drawing,
   Filed,
   HandwrittenSignature,
   HandwrittenSignatureCaptured,
+  HandwrittenSignatureRemoved,
   Inspection,
   Kept,
   Portrait,
-  Principal,
-  PrincipalCreated,
-  Rectification,
+  RealSide,
+  SheetRectification,
+  SideRectification,
   SourceDocument,
   SourceDocumentDeposited,
 } from "./model.ts";
 import type {
   HandwrittenSignatureStore,
-  PrincipalStore,
   SourceDocumentStore,
 } from "./repositories.ts";
-import {
-  all,
-  andThenAsync,
-  err,
-  fromNullable,
-  gen,
-  ok,
-  unwrap,
-} from "../result.ts";
+import { all, andThenAsync, fromNullable, gen, ok, unwrap } from "../result.ts";
 import {
   checkDeposit,
   formatOf,
   handwrittenSignatureCaptured,
+  handwrittenSignatureRemoved,
   hashedTogether,
   inkOf,
-  isCopied,
   isTooLarge,
-  keptFrom,
   placementOf,
-  principalCreated,
+  sheetKept,
+  sideKept,
   sourceDocumentDeposited,
 } from "./services.ts";
 
 type CustodyEvent =
-  PrincipalCreated | SourceDocumentDeposited | HandwrittenSignatureCaptured;
+  | SourceDocumentDeposited
+  | HandwrittenSignatureCaptured
+  | HandwrittenSignatureRemoved;
 
 /** What a ciphertext is tied to, so that it opens only in its own place. */
-export type Binding = {
+type Binding = {
   readonly id: string;
-  readonly principalId: PrincipalId;
   readonly kind: string;
 };
 
 export type CustodyPorts = {
-  readonly principals: PrincipalStore;
   readonly sourceDocuments: SourceDocumentStore;
   readonly handwrittenSignatures: HandwrittenSignatureStore;
   readonly seal: (binding: Binding, plaintext: Uint8Array) => Uint8Array;
@@ -84,61 +74,29 @@ export type CustodyPorts = {
     format: Format,
     content: Uint8Array,
   ) => Promise<Inspection>;
-  readonly rectify: (
-    photo: Uint8Array,
-    real: { readonly widthMm: number; readonly heightMm: number },
-  ) => Promise<Rectification>;
-  readonly authorize: (
-    actor: Actor,
-    principalId: PrincipalId,
-    need: Need,
-  ) => boolean;
+  readonly rectifySide: (
+    picture: Uint8Array,
+    real: RealSide,
+  ) => Promise<SideRectification>;
+  readonly rectifySheet: (picture: Uint8Array) => Promise<SheetRectification>;
   readonly record: (event: CustodyEvent) => unknown;
   readonly unitOfWork: UnitOfWork;
   readonly clock: () => Instant;
-  readonly mintPrincipalId: () => PrincipalId;
   readonly mintSourceDocumentId: () => SourceDocumentId;
   readonly mintHandwrittenSignatureId: () => HandwrittenSignatureId;
 };
 
-type Forbidden = { readonly kind: "forbidden" };
+const inkBinding = ({ id }: HandwrittenSignature): Binding => ({
+  id,
+  kind: "handwritten_signature",
+});
 
-const HANDWRITTEN_SIGNATURE = "handwritten_signature";
+const fileBinding = (document: SourceDocument, side: Side): Binding => ({
+  id: document.id,
+  kind: `${document.kind}/${side}`,
+});
 
-const bindingOf = (
-  held: { readonly id: string; readonly principalId: PrincipalId },
-  kind: string,
-): Binding => ({ id: held.id, principalId: held.principalId, kind });
-
-const fileBinding = (document: SourceDocument, side: Side): Binding =>
-  bindingOf(document, `${document.kind}/${side}`);
-
-export const createPrincipal =
-  (ports: CustodyPorts) =>
-  (
-    actor: Actor,
-    command: { readonly kind: PrincipalKind; readonly name: string },
-  ): Principal => {
-    const principal: Principal = {
-      id: ports.mintPrincipalId(),
-      kind: command.kind,
-      name: command.name,
-      createdAt: ports.clock(),
-    };
-    ports.unitOfWork(() => {
-      ports.principals.add(principal);
-      ports.record(principalCreated(principal, actor));
-      return ok(principal);
-    });
-    return principal;
-  };
-
-export const listPrincipals =
-  (ports: CustodyPorts) => (): readonly Principal[] =>
-    ports.principals.all();
-
-export type DepositCommand = {
-  readonly principalId: PrincipalId;
+type DepositCommand = {
   readonly kind: SourceDocumentKind;
   readonly label: string;
   /** One file per Side, in the kind's order, or one scan. */
@@ -147,26 +105,48 @@ export type DepositCommand = {
 
 const UNREAD: Inspection = { condition: "unreadable" };
 
-/** Each file as it is kept: as it came, or the Side rectified out of the photo. */
+const inspectionOf = async (
+  ports: CustodyPorts,
+  format: DepositedFormat | undefined,
+  content: Uint8Array,
+): Promise<Inspection> => {
+  switch (format) {
+    case undefined:
+      return UNREAD;
+    // Rectification reads it, and refuses one it cannot decode.
+    case "heic":
+      return { condition: "readable" };
+    case "png":
+    case "jpeg":
+    case "pdf":
+      return ports.inspect(format, content);
+  }
+};
+
+/** One file as it is kept: a PDF as it came, and of a picture the page it shows. */
 const kept = async (
   ports: CustodyPorts,
-  filed: readonly Filed[],
-  contents: readonly Uint8Array[],
-): Promise<Result<readonly Kept[], DepositRejection>> =>
-  all(
-    await Promise.all(
-      zip(filed, contents).map(async ([file, content], index) =>
-        file.rectifyTo === undefined
-          ? ok({ ...file, content, rectifiedFrom: undefined })
-          : keptFrom(
-              file.rectifyTo,
-              index,
-              await ports.rectify(content, file.rectifyTo),
-              ports.hash(content),
-            ),
-      ),
-    ),
-  );
+  { real, ...filed }: Filed,
+  content: Uint8Array,
+  file: number,
+): Promise<Result<Kept, DepositRejection>> => {
+  if (filed.format === "pdf")
+    return ok({
+      side: filed.side,
+      format: "pdf",
+      content,
+      rectifiedFrom: undefined,
+    });
+  const picture = { content, hash: ports.hash(content) };
+  return real === undefined
+    ? sheetKept(filed, file, picture, await ports.rectifySheet(content))
+    : sideKept(
+        { ...filed, real },
+        file,
+        picture,
+        await ports.rectifySide(content, real),
+      );
+};
 
 export const deposit =
   (ports: CustodyPorts) =>
@@ -178,25 +158,27 @@ export const deposit =
     const inspected = await Promise.all(
       command.contents.map(async (content) => {
         const format = formatOf(content);
-        const unread = format === undefined || tooLarge;
         return {
           format,
-          inspection: unread ? UNREAD : await ports.inspect(format, content),
+          inspection: tooLarge
+            ? UNREAD
+            : await inspectionOf(ports, format, content),
         };
       }),
     );
     const checked = () =>
       checkDeposit({
-        allowed: ports.authorize(actor, command.principalId, "deposit"),
-        principalExists:
-          ports.principals.find(command.principalId) !== undefined,
         tooLarge,
         kind: command.kind,
         files: inspected,
       });
-    // Rectifying takes a second or two, so it waits on the checks and runs outside the unit of work, which checks again.
+    // Rectifying takes a second or more, so it waits on the checks and runs outside the unit of work, which checks again.
     const files = await andThenAsync(checked(), (filed) =>
-      kept(ports, filed, command.contents),
+      Promise.all(
+        zip(filed, command.contents).map(([file, content], index) =>
+          kept(ports, file, content, index),
+        ),
+      ).then(all),
     );
 
     return ports.unitOfWork(() =>
@@ -214,7 +196,6 @@ export const deposit =
         );
         const document: SourceDocument = {
           id: ports.mintSourceDocumentId(),
-          principalId: command.principalId,
           kind: command.kind,
           label: command.label,
           files: sourceFiles,
@@ -236,17 +217,10 @@ export const deposit =
   };
 
 export const listSourceDocuments =
-  (ports: CustodyPorts) =>
-  (
-    actor: Actor,
-    principalId: PrincipalId,
-  ): Result<readonly SourceDocument[], Forbidden> =>
-    ports.authorize(actor, principalId, "any")
-      ? ok(ports.sourceDocuments.ofPrincipal(principalId))
-      : err({ kind: "forbidden" });
+  (ports: CustodyPorts) => (): readonly SourceDocument[] =>
+    ports.sourceDocuments.all();
 
-export type CaptureCommand = {
-  readonly principalId: PrincipalId;
+type CaptureCommand = {
   readonly label: string;
   readonly drawing: Drawing;
 };
@@ -259,23 +233,17 @@ export const capture =
   ): Result<HandwrittenSignature, CaptureRejection> =>
     ports.unitOfWork(() =>
       gen(function* () {
-        yield* unwrap(
-          fromNullable(ports.principals.find(command.principalId), {
-            kind: "principal_not_found",
-          }),
-        );
         const ink = yield* unwrap(inkOf(command.drawing));
         const plaintext = new TextEncoder().encode(JSON.stringify(ink));
         const signature: HandwrittenSignature = {
           id: ports.mintHandwrittenSignatureId(),
-          principalId: command.principalId,
           label: command.label,
           hash: ports.hash(plaintext),
           capturedAt: ports.clock(),
         };
         ports.handwrittenSignatures.add(
           signature,
-          ports.seal(bindingOf(signature, HANDWRITTEN_SIGNATURE), plaintext),
+          ports.seal(inkBinding(signature), plaintext),
         );
         ports.record(
           handwrittenSignatureCaptured(signature, command.drawing.via, actor),
@@ -284,15 +252,33 @@ export const capture =
       }),
     );
 
+/** Latest first. */
 export const listHandwrittenSignatures =
+  (ports: CustodyPorts) => (): readonly HandwrittenSignature[] =>
+    ports.handwrittenSignatures.all();
+
+/** Deletes the ink. The copies that carry it stay as they were issued. */
+export const removeHandwrittenSignature =
   (ports: CustodyPorts) =>
   (
     actor: Actor,
-    principalId: PrincipalId,
-  ): Result<readonly HandwrittenSignature[], Forbidden> =>
-    ports.authorize(actor, principalId, "any")
-      ? ok(ports.handwrittenSignatures.ofPrincipal(principalId))
-      : err({ kind: "forbidden" });
+    id: HandwrittenSignatureId,
+  ): Result<
+    HandwrittenSignature,
+    { readonly kind: "handwritten_signature_not_found" }
+  > =>
+    ports.unitOfWork(() =>
+      gen(function* () {
+        const signature = yield* unwrap(
+          fromNullable(ports.handwrittenSignatures.find(id), {
+            kind: "handwritten_signature_not_found",
+          }),
+        );
+        ports.handwrittenSignatures.remove(id);
+        ports.record(handwrittenSignatureRemoved(id, actor));
+        return signature;
+      }),
+    );
 
 /** Opens a ciphertext and checks it against the hash taken when it came in. */
 const opened = (
@@ -309,16 +295,15 @@ const opened = (
   return plaintext;
 };
 
-export type ReleasedFile = {
+type ReleasedFile = {
   readonly format: Format;
   readonly content: Uint8Array;
   readonly realWidthMm: number | undefined;
   readonly portrait: Portrait | undefined;
 };
 
-export type ReleasedSourceDocument = {
+type ReleasedSourceDocument = {
   readonly document: SourceDocument;
-  readonly principal: Principal;
   readonly files: readonly ReleasedFile[];
 };
 
@@ -327,22 +312,16 @@ const releasedFiles = (
   document: SourceDocument,
 ): readonly ReleasedFile[] => {
   const sealed = ports.sourceDocuments.sealed(document.id);
-  return document.files.flatMap((file, index) =>
-    isCopied(document.kind, file.side)
-      ? [
-          {
-            format: file.format,
-            content: opened(
-              ports,
-              fileBinding(document, file.side),
-              sealed[index],
-              file.contentHash,
-            ),
-            ...placementOf(document.kind, file.side),
-          },
-        ]
-      : [],
-  );
+  return document.files.map((file, index) => ({
+    format: file.format,
+    content: opened(
+      ports,
+      fileBinding(document, file.side),
+      sealed[index],
+      file.contentHash,
+    ),
+    ...placementOf(document.kind, file.side),
+  }));
 };
 
 /**
@@ -353,15 +332,7 @@ export const releaseSourceDocument =
   (ports: CustodyPorts) =>
   (id: SourceDocumentId): ReleasedSourceDocument | undefined => {
     const document = ports.sourceDocuments.find(id);
-    const principal = document && ports.principals.find(document.principalId);
-    return (
-      document &&
-      principal && {
-        document,
-        principal,
-        files: releasedFiles(ports, document),
-      }
-    );
+    return document && { document, files: releasedFiles(ports, document) };
   };
 
 export const releaseInk =
@@ -375,7 +346,7 @@ export const releaseInk =
           new TextDecoder().decode(
             opened(
               ports,
-              bindingOf(signature, HANDWRITTEN_SIGNATURE),
+              inkBinding(signature),
               ports.handwrittenSignatures.sealed(id),
               signature.hash,
             ),

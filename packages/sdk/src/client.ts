@@ -5,9 +5,8 @@ import { z } from "zod";
 import type { AppRouter, RouterInputs } from "@paper-vault/api";
 import type { Result } from "@paper-vault/core/result";
 import type {
-  CertifyRequestInput,
+  CertifyRequest,
   IssuanceId,
-  PrincipalId,
   PrivateKey,
 } from "@paper-vault/validators";
 import { err, genAsync, map, ok, unwrap } from "@paper-vault/core/result";
@@ -55,12 +54,12 @@ const attemptCallTo =
     return value === null ? err(failureOf(error, url)) : ok(value);
   };
 
-const delivered = <T extends { readonly contentBase64?: string }>({
+const delivered = <T extends { readonly contentBase64: string }>({
   contentBase64,
   ...rest
 }: T) => ({
   ...rest,
-  content: contentBase64 === undefined ? undefined : fromBase64(contentBase64),
+  content: fromBase64(contentBase64),
 });
 
 /**
@@ -105,12 +104,10 @@ export const createAgentClient = (options: {
 
   return {
     whoami,
-    listSourceDocuments: (principalId: PrincipalId) =>
-      attemptCall(() => trpc.custody.sourceDocuments.query({ principalId })),
-    listHandwrittenSignatures: (principalId: PrincipalId) =>
-      attemptCall(() =>
-        trpc.custody.handwrittenSignatures.query({ principalId }),
-      ),
+    listSourceDocuments: () =>
+      attemptCall(() => trpc.custody.sourceDocuments.query()),
+    listHandwrittenSignatures: () =>
+      attemptCall(() => trpc.custody.handwrittenSignatures.query()),
     /** `contents` holds one image per Side, in the kind's order, or one scan. */
     deposit: ({
       contents,
@@ -129,7 +126,7 @@ export const createAgentClient = (options: {
      * request, sign the Attestation, finalize. It stops before signing when
      * the Statement differs in any field.
      */
-    certify: (request: CertifyRequestInput) =>
+    certify: (request: CertifyRequest) =>
       genAsync(async function* () {
         const me = yield* unwrap(await whoami());
         const statement = yield* unwrap(
@@ -154,8 +151,7 @@ export const createAgentClient = (options: {
         );
         return delivered(finalized);
       }),
-    listIssuances: (principalId: PrincipalId) =>
-      attemptCall(() => trpc.issuance.list.query({ principalId })),
+    listIssuances: () => attemptCall(() => trpc.issuance.list.query()),
     readIssuance: (issuanceId: IssuanceId) =>
       attemptCall(() => trpc.issuance.read.query({ issuanceId })),
     revoke: (input: RouterInputs["issuance"]["revoke"]) =>

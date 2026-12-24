@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { SourceDocumentKind } from "@paper-vault/validators";
 import { Hash } from "@paper-vault/validators";
 
 import {
@@ -8,10 +9,10 @@ import {
   formatOf,
   hashedTogether,
   inkOf,
-  isCopied,
   isTooLarge,
-  keptFrom,
   placementOf,
+  sheetKept,
+  sideKept,
 } from "../src/custody/services.ts";
 import { err, ok } from "../src/result.ts";
 
@@ -26,23 +27,25 @@ test("the format is read from the content", () => {
   );
   assert.equal(formatOf(bytes(0xff, 0xd8, 0xff, 0xe0)), "jpeg");
   assert.equal(formatOf(new TextEncoder().encode("%PDF-1.7")), "pdf");
+  assert.equal(
+    formatOf(
+      bytes(0, 0, 0, 0x24, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63),
+    ),
+    "heic",
+  );
   assert.equal(formatOf(new TextEncoder().encode("GIF89a")), undefined);
   assert.equal(formatOf(bytes()), undefined);
 });
 
-const image = (width: number, height: number) =>
-  ({
-    format: "jpeg",
-    inspection: { condition: "readable", width, height },
-  }) as const;
-const card = image(856, 540);
+const image = {
+  format: "jpeg",
+  inspection: { condition: "readable" },
+} as const;
 const sheets = {
   format: "pdf",
-  inspection: { condition: "readable", width: 595, height: 842 },
+  inspection: { condition: "readable" },
 } as const;
 const fine = {
-  allowed: true,
-  principalExists: true,
   tooLarge: false,
   kind: "other",
   files: [sheets],
@@ -51,15 +54,7 @@ const fine = {
 test("a deposit is refused for the first rule it breaks", () => {
   assert.deepEqual(
     checkDeposit(fine),
-    ok([{ side: "scan", format: "pdf", rectifyTo: undefined }]),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...fine, allowed: false, principalExists: false }),
-    err({ kind: "forbidden" }),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...fine, principalExists: false }),
-    err({ kind: "principal_not_found" }),
+    ok([{ side: "scan", format: "pdf", real: undefined }]),
   );
   assert.deepEqual(
     checkDeposit({ ...fine, tooLarge: true }),
@@ -88,112 +83,82 @@ test("a deposit is refused for the first rule it breaks", () => {
   );
 });
 
-test("the images of a kind with Sides are its Sides, in order", () => {
+/** The Sides a deposit of images is filed as, each with the size it is rectified to. */
+const filedAs = (
+  kind: SourceDocumentKind,
+  files: readonly (typeof image)[],
+) => {
+  const checked = checkDeposit({ ...fine, kind, files });
+  return checked.ok
+    ? checked.value.map(({ side, real }) => [
+        side,
+        real?.widthMm,
+        real?.heightMm,
+      ])
+    : checked.error.kind;
+};
+
+test("the images of a kind with Sides are its Sides, in order, each to be rectified to its real size", () => {
+  const two = [image, image];
+  const front = ["front", 85.6, 53.98];
+  const back = ["back", 85.6, 53.98];
+  assert.deepEqual(filedAs("driving_license", two), [front, back]);
+  assert.deepEqual(filedAs("national_id", two), [front, back]);
   assert.deepEqual(
-    checkDeposit({ ...fine, kind: "driving_license", files: [card, card] }),
-    ok([
-      { side: "front", format: "jpeg", rectifyTo: undefined },
-      { side: "back", format: "jpeg", rectifyTo: undefined },
-    ]),
+    filedAs("national_id", [image]),
+    [front],
+    "a later side may be left out",
   );
-  assert.deepEqual(
-    checkDeposit({ ...fine, kind: "driving_license", files: [card] }),
-    ok([{ side: "front", format: "jpeg", rectifyTo: undefined }]),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...fine, kind: "passport", files: [image(1250, 880)] }),
-    ok([{ side: "data_page", format: "jpeg", rectifyTo: undefined }]),
-  );
-  assert.deepEqual(
-    checkDeposit({
-      ...fine,
-      kind: "house_registration",
-      files: [image(1700, 1200), image(1850, 1250)],
-    }),
-    ok([
-      { side: "first_page", format: "jpeg", rectifyTo: undefined },
-      { side: "name_page", format: "jpeg", rectifyTo: undefined },
-    ]),
-  );
-  assert.deepEqual(
-    checkDeposit({
-      ...fine,
-      kind: "land_title_deed",
-      files: [image(2400, 3600), image(2400, 3600)],
-    }),
-    ok([
-      { side: "front", format: "jpeg", rectifyTo: undefined },
-      { side: "back", format: "jpeg", rectifyTo: undefined },
-    ]),
-  );
-  assert.deepEqual(
-    checkDeposit({
-      ...fine,
-      kind: "bank_passbook",
-      files: [image(1500, 1000)],
-    }),
-    ok([{ side: "first_page", format: "jpeg", rectifyTo: undefined }]),
-  );
+  assert.deepEqual(filedAs("passport", [image]), [["data_page", 125, 88]]);
+  assert.deepEqual(filedAs("house_registration", two), [
+    ["first_page", 175, 115],
+    ["name_page", 175, 115],
+  ]);
+  assert.deepEqual(filedAs("land_title_deed", two), [
+    ["front", 240, 360],
+    ["back", 240, 360],
+  ]);
+  assert.deepEqual(filedAs("bank_passbook", [image]), [
+    ["first_page", 145, 92],
+  ]);
 });
 
 test("one PDF, or one file of a kind without Sides, is a scan", () => {
   assert.deepEqual(
     checkDeposit({ ...fine, kind: "national_id", files: [sheets] }),
-    ok([{ side: "scan", format: "pdf", rectifyTo: undefined }]),
+    ok([{ side: "scan", format: "pdf", real: undefined }]),
   );
   assert.deepEqual(
-    checkDeposit({ ...fine, kind: "other", files: [image(3000, 4000)] }),
-    ok([{ side: "scan", format: "jpeg", rectifyTo: undefined }]),
+    checkDeposit({ ...fine, kind: "other", files: [image] }),
+    ok([{ side: "scan", format: "jpeg", real: undefined }]),
   );
   assert.deepEqual(
     checkDeposit({ ...fine, kind: "company_certificate", files: [sheets] }),
-    ok([{ side: "scan", format: "pdf", rectifyTo: undefined }]),
+    ok([{ side: "scan", format: "pdf", real: undefined }]),
   );
 });
 
-const CARD_SIDE = { widthMm: 85.6, heightMm: 53.98, allowance: 0.05 };
+const FRONT = {
+  side: "front",
+  widthMm: 85.6,
+  heightMm: 53.98,
+  allowance: 0.05,
+  paper: false,
+} as const;
 
-test("an image that is not cropped to its Side is a photo, to be rectified to the Side's real size", () => {
-  const id = { ...fine, kind: "national_id" } as const;
-  const front = { side: "front", ...CARD_SIDE, portrait: "right" } as const;
-  assert.deepEqual(
-    checkDeposit({ ...id, files: [image(4000, 3000)] }),
-    ok([{ side: "front", format: "jpeg", rectifyTo: front }]),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...id, files: [image(540, 856)] }),
-    ok([{ side: "front", format: "jpeg", rectifyTo: front }]),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...id, files: [image(856, 560)] }),
-    ok([{ side: "front", format: "jpeg", rectifyTo: undefined }]),
-  );
-  assert.deepEqual(
-    checkDeposit({
-      ...fine,
-      kind: "house_registration",
-      files: [image(4000, 3000)],
-    }),
-    ok([
-      {
-        side: "first_page",
-        format: "jpeg",
-        rectifyTo: {
-          side: "first_page",
-          widthMm: 175,
-          heightMm: 115,
-          allowance: 0.12,
-        },
-      },
-    ]),
-  );
-});
+const PICTURE = {
+  content: bytes(0x89, 0x50),
+  hash: Hash.parse("c".repeat(64)),
+};
 
-test("a photo that cannot be rectified is refused for the reason, naming the file and its Side", () => {
-  const front = { side: "front", ...CARD_SIDE } as const;
-  const photoHash = Hash.parse("c".repeat(64));
-  const refused = (rectification: Parameters<typeof keptFrom>[2]) =>
-    keptFrom(front, 1, rectification, photoHash);
+test("a photo a Side cannot be cut out of is refused for the reason, naming the file and its Side", () => {
+  const refused = (rectification: Parameters<typeof sideKept>[3]) =>
+    sideKept(
+      { side: "front", format: "png", real: FRONT },
+      1,
+      PICTURE,
+      rectification,
+    );
   assert.deepEqual(
     refused({ condition: "not_found" }),
     err({
@@ -203,10 +168,6 @@ test("a photo that cannot be rectified is refused for the reason, naming the fil
       widthMm: 85.6,
       heightMm: 53.98,
     }),
-  );
-  assert.deepEqual(
-    refused({ condition: "sideways" }),
-    err({ kind: "sideways", file: 1, side: "front" }),
   );
   assert.deepEqual(
     refused({ condition: "low_resolution", dpi: 96, minimumDpi: 150 }),
@@ -226,29 +187,43 @@ test("a photo that cannot be rectified is refused for the reason, naming the fil
     refused({ condition: "unreadable" }),
     err({ kind: "unsupported_format", file: 1 }),
   );
+});
+
+test("a page cut out of a picture names the picture, and a picture that is the page is kept as it came", () => {
+  const scan = { side: "scan", format: "png" } as const;
   const content = bytes(0xff, 0xd8, 0xff);
   assert.deepEqual(
-    refused({ condition: "rectified", content, dpi: 300 }),
-    ok({ side: "front", format: "jpeg", content, rectifiedFrom: photoHash }),
+    sheetKept(scan, 0, PICTURE, { condition: "rectified", content }),
+    ok({
+      side: "scan",
+      format: "jpeg",
+      content,
+      rectifiedFrom: PICTURE.hash,
+    }),
+  );
+  assert.deepEqual(
+    sheetKept(scan, 0, PICTURE, { condition: "as_it_came" }),
+    ok({ ...scan, content: PICTURE.content, rectifiedFrom: undefined }),
+  );
+  assert.deepEqual(
+    sheetKept({ ...scan, format: "heic" }, 0, PICTURE, {
+      condition: "as_it_came",
+    }),
+    err({ kind: "unsupported_format", file: 0 }),
   );
 });
 
 test("a kind takes no more files than it has Sides, which the refusal lists, and a PDF only alone", () => {
   assert.deepEqual(
-    checkDeposit({ ...fine, kind: "passport", files: [card, card] }),
+    checkDeposit({ ...fine, kind: "passport", files: [image, image] }),
     err({ kind: "too_many_files", sides: ["data_page"] }),
-  );
-  assert.deepEqual(
-    checkDeposit({ ...fine, kind: "national_id", files: [card, card] }),
-    err({ kind: "too_many_files", sides: ["front"] }),
-    "an ID card is copied by its front only",
   );
   assert.deepEqual(
     checkDeposit({ ...fine, kind: "other", files: [sheets, sheets] }),
     err({ kind: "too_many_files", sides: [] }),
   );
   assert.deepEqual(
-    checkDeposit({ ...fine, kind: "driving_license", files: [card, sheets] }),
+    checkDeposit({ ...fine, kind: "driving_license", files: [image, sheets] }),
     err({ kind: "unsupported_format", file: 1 }),
   );
 });
@@ -274,13 +249,6 @@ test("a Side is laid on paper at its real width, clear of the face", () => {
     realWidthMm: undefined,
     portrait: undefined,
   });
-});
-
-test("a kind's copies show only the Sides it has now, and scans", () => {
-  assert.equal(isCopied("national_id", "front"), true);
-  assert.equal(isCopied("national_id", "back"), false);
-  assert.equal(isCopied("driving_license", "back"), true);
-  assert.equal(isCopied("national_id", "scan"), true);
 });
 
 test("the size limit is on a document's files together", () => {
@@ -371,6 +339,33 @@ test("curves are flattened to end where they end", () => {
   assert.equal(curved.value.width, 40);
 });
 
+test("a tap on the pad is a dot, and a lone moveto in an SVG, which paints nothing, is not", () => {
+  const line: [number, number][] = [
+    [0, 0],
+    [50, 20],
+  ];
+  assert.deepEqual(
+    inkOf({ via: "pad", paths: [line, [[80, 5]]] }),
+    ok({ width: 80, height: 20, strokes: [line, [[80, 5]]] }),
+  );
+  assert.deepEqual(
+    strokesFromSvg('<path d="M0 0 L50 20 M80 5"/>'),
+    strokesFromSvg('<path d="M0 0 L50 20"/>'),
+  );
+  assert.deepEqual(
+    strokesFromSvg('<path d="M80 5"/>'),
+    err({ kind: "no_strokes" }),
+  );
+});
+
+test("a number in an SVG may have an exponent", () => {
+  assert.deepEqual(
+    strokesFromSvg('<path d="M1e1 0 L5E-1-.5e1"/>'),
+    strokesFromSvg('<path d="M10 0 L0.5 -5"/>'),
+  );
+  assert.ok(strokesFromSvg('<path d="M1e1 0 L5E-1-.5e1"/>').ok);
+});
+
 test("an SVG that cannot be drawn faithfully is refused", () => {
   const unreadable = err({ kind: "unreadable_svg" });
   assert.deepEqual(
@@ -382,6 +377,9 @@ test("an SVG that cannot be drawn faithfully is refused", () => {
     unreadable,
   );
   assert.deepEqual(strokesFromSvg('<path d="L 5 5"/>'), unreadable);
+  assert.deepEqual(strokesFromSvg('<path d="M0 0 L 5 e 5"/>'), unreadable);
+  assert.deepEqual(strokesFromSvg('<path d="e M0 0 L 5 5"/>'), unreadable);
+  assert.deepEqual(strokesFromSvg('<path d="5 5 M0 0 L 5 5"/>'), unreadable);
   assert.deepEqual(strokesFromSvg('<path d="M0 0 L 5"/>'), unreadable);
   assert.deepEqual(
     strokesFromSvg('<g transform="scale(2)"><path d="M0 0 L 5 5"/></g>'),

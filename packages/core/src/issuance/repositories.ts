@@ -3,10 +3,8 @@ import { index, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 import type {
   Actor,
-  AgentId,
   Instant,
   IssuanceId,
-  PrincipalId,
   Proof,
   SourceDocumentId,
   Statement,
@@ -18,7 +16,8 @@ import { present } from "../database.ts";
 
 export type IssuanceStore = {
   readonly find: (id: IssuanceId) => Issuance | undefined;
-  readonly ofPrincipal: (id: PrincipalId) => readonly Issuance[];
+  /** Earliest first. */
+  readonly all: () => readonly Issuance[];
   readonly save: (issuance: Issuance) => void;
 };
 
@@ -26,8 +25,6 @@ export const issuances = sqliteTable(
   "issuance_issuances",
   {
     id: text().primaryKey().$type<IssuanceId>(),
-    principalId: text().notNull().$type<PrincipalId>(),
-    agentId: text().notNull().$type<AgentId>(),
     sourceDocumentId: text().notNull().$type<SourceDocumentId>(),
     state: text({ enum: ["prepared", "finalized", "revoked"] }).notNull(),
     issuedAt: text().notNull().$type<Instant>(),
@@ -37,9 +34,7 @@ export const issuances = sqliteTable(
     revokedBy: text({ mode: "json" }).$type<Actor>(),
     reason: text(),
   },
-  (table) => [
-    index("issuance_issuances_principal").on(table.principalId, table.issuedAt),
-  ],
+  (table) => [index("issuance_issuances_issued").on(table.issuedAt)],
 );
 
 type Row = typeof issuances.$inferSelect;
@@ -49,7 +44,6 @@ const corrupt = (row: Row): string =>
 
 const heldIn = (row: Row) => ({
   id: row.id,
-  agentId: row.agentId,
   sourceDocumentId: row.sourceDocumentId,
   statement: row.statement,
 });
@@ -76,8 +70,6 @@ const toIssuance = (row: Row): Issuance => BY_STATE[row.state](row);
 
 const toRow = (issuance: Issuance): Row => ({
   id: issuance.id,
-  principalId: issuance.statement.principalId,
-  agentId: issuance.agentId,
   sourceDocumentId: issuance.sourceDocumentId,
   state: issuance.state,
   issuedAt: issuance.statement.issuedAt,
@@ -93,11 +85,10 @@ export const issuanceStore = (db: Db): IssuanceStore => ({
     const row = db.select().from(issuances).where(eq(issuances.id, id)).get();
     return row && toIssuance(row);
   },
-  ofPrincipal: (principalId) =>
+  all: () =>
     db
       .select()
       .from(issuances)
-      .where(eq(issuances.principalId, principalId))
       .orderBy(asc(issuances.issuedAt))
       .all()
       .map(toIssuance),

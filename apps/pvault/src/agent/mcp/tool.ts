@@ -1,9 +1,8 @@
 import type { CallToolResult, Tool } from "@modelcontextprotocol/server";
-import { escapeRegExp, invariant, omit, pickBy } from "es-toolkit";
+import { escapeRegExp, invariant, omit } from "es-toolkit";
 import { z } from "zod";
 
 import type { Result } from "@paper-vault/core/result";
-import type { Need } from "@paper-vault/validators";
 import { err, genAsync, match, ok, unwrap } from "@paper-vault/core/result";
 import { MAX_SOURCE_DOCUMENT_BYTES, Side } from "@paper-vault/validators";
 
@@ -52,8 +51,6 @@ type ToolSpec<Input extends z.ZodObject, Output extends z.ZodObject> = {
   readonly title: string;
   readonly description: string;
   readonly hints: Hints;
-  /** Named in a `forbidden` failure's hint. */
-  readonly need: Need;
   /** Parses the arguments. It stays the authority: the advertised schema only describes it. */
   readonly input: Input;
   /** Limits included: the advertised schema leaves them out. */
@@ -302,55 +299,16 @@ const UNMADE_COPY =
 const refusedSave = (why: string, question: string, never: string): string =>
   `Nothing was issued: ${why}. The agent's answer asks the user: ${question} ${UNMADE_COPY} The agent never ${never} with a shell or any tool outside paper-vault. It uses only a path the user gives, never picks a folder or file name itself, and does not call certify_copy again until the user answers. It passes outputPath null only if the user asks for the copy to stay only in the vault.`;
 
-// F14. It gives the question to ask: told only the choices, a small model
-// put one to the Operator.
-const exportRefused = stating(
-  z.object({
-    need: z.literal("export"),
-    principalId: z.string(),
-    path: z.string(),
-  }),
-  ({ principalId, path }) =>
-    `Nothing was issued: this agent does not hold the export capability for ${principalId}, so it cannot save the copy at ${path}. The agent's answer asks the user: should the copy be issued to stay only in the vault's outbox, or will you have the operator grant export with \`pvault grant\` first? ${UNMADE_COPY} The agent calls certify_copy again, with outputPath null, only if the user chooses the outbox.`,
-);
-
-const ASK_FOR_GRANT =
-  "The agent's answer asks the user to have the operator grant it with `pvault grant`.";
-
-const grantLacking = stating(
-  z.object({ need: z.literal("any"), principalId: z.string() }),
-  ({ principalId }) =>
-    `This agent has no grant for ${principalId}. The agent's answer asks the user to have the operator grant one with \`pvault grant\`.`,
-);
-
-const depositRefused = stating(
-  z.object({ need: z.literal("deposit"), principalId: z.string() }),
-  ({ principalId }) =>
-    `Nothing was deposited: this agent does not hold the deposit capability for ${principalId}. ${ASK_FOR_GRANT}`,
-);
-
-const certifyRefused = stating(
-  z.object({ need: z.literal("certify"), sourceDocumentId: z.string() }),
-  ({ sourceDocumentId }) =>
-    `Nothing was issued: this agent does not hold the certify capability for the principal of ${sourceDocumentId}. ${ASK_FOR_GRANT}`,
-);
-
-const revokeRefused = stating(
-  z.object({ need: z.literal("certify"), issuanceId: z.string() }),
-  ({ issuanceId }) =>
-    `Nothing was revoked: this agent does not hold the certify capability for the principal of ${issuanceId}. ${ASK_FOR_GRANT}`,
-);
-
 const HINTS: Readonly<Partial<Record<string, Hint>>> = {
   request_failed: stating(
     z.object({ url: z.string() }),
     ({ url }) =>
-      `Nothing answered at ${url}, so the vault is not running there. Ask the user to start it with \`pvault serve\` on its machine, or to point PVAULT_URL (or --url of pvault remote mcp) at where it listens.`,
+      `Nothing answered at ${url}, so the vault is not running there. Ask the user to start it with \`pvault service install\` or \`pvault serve\` on its machine, or to point PVAULT_URL (or --url of pvault remote mcp) at where it listens.`,
   ),
   agent_key_not_found: stating(
     AtPath,
     ({ path }) =>
-      `No key file at ${path}. Ask the user to make one with \`pvault keygen\` and have the operator add it with \`pvault agent add\`, or to point PVAULT_AGENT_KEY (or --agent-key of pvault remote mcp) at the key file.`,
+      `No key file at ${path}. Ask the user to make one with \`pvault keygen\` and add it to the vault with \`pvault key add\`, or to point PVAULT_AGENT_KEY (or --agent-key of pvault remote mcp) at the key file.`,
   ),
   agent_key_unreadable: stating(
     AtPath,
@@ -362,15 +320,9 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
   too_large: () =>
     `The vault refused the request as too large, so nothing was deposited or issued: it takes at most ${String(MAX_SOURCE_DOCUMENT_BYTES / 1024 / 1024)} MB of files for one document. Ask the user for smaller files; the agent never shrinks or converts a file.`,
   unknown_key: () =>
-    "The vault does not know this agent's key. Ask the operator to add it with `pvault agent add` and the public key from `pvault keygen`.",
-  agent_revoked: () =>
-    "The operator revoked this agent. Ask the operator to add a new agent key with `pvault agent add`.",
-  forbidden: (failure) =>
-    exportRefused(failure) ??
-    grantLacking(failure) ??
-    depositRefused(failure) ??
-    certifyRefused(failure) ??
-    revokeRefused(failure),
+    "The vault does not know this agent's key. Ask the user to add it with `pvault key add` and the public key from `pvault keygen`.",
+  agent_key_revoked: () =>
+    "This agent's key was revoked. Ask the user to make another with `pvault keygen` and add it with `pvault key add`.",
   folder_not_found: stating(AtPath, ({ path }) =>
     refusedSave(
       `the folder ${path} does not exist`,
@@ -405,7 +357,7 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
   unsupported_format: stating(
     AtPath,
     ({ path }) =>
-      `Nothing was deposited: the file ${path} is not a readable PNG, JPEG or PDF, or it is a PDF given with other files. Ask the user for one PNG or JPEG photo or scan per side, or for one unencrypted PDF on its own; an iPhone saves JPEG with Settings, Camera, Formats, Most Compatible. The agent never converts a file.`,
+      `Nothing was deposited: the file ${path} is not a readable PNG, JPEG, HEIC or PDF, or it is a PDF given with other files. Ask the user for one PNG, JPEG or HEIC photo or scan per side, or for one unencrypted PDF on its own. The agent never converts a file.`,
   ),
   encrypted_pdf: stating(
     AtPath,
@@ -421,13 +373,8 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
     OfPhoto.extend({ widthMm: z.number(), heightMm: z.number() }),
     ({ side, path, widthMm, heightMm }) =>
       retake(
-        `the vault found no ${SIDE_IN_WORDS[side]} of ${String(widthMm)} × ${String(heightMm)} mm in ${path}. It looks for the original whole, flat and on its own, so the photo should show all four corners on a plain surface darker or lighter than the original, with nothing over it and no glare`,
+        `the vault found no ${SIDE_IN_WORDS[side]} of ${String(widthMm)} × ${String(heightMm)} mm in ${path}. It looks for the original whole, flat and on its own, so the photo should show all four corners on a plain surface darker or lighter than the original, close enough to fill most of the frame, with nothing over it and no glare. A photo of an open book should be cropped to the one page`,
       ),
-  ),
-  sideways: stating(OfPhoto, ({ side, path }) =>
-    retake(
-      `the ${SIDE_IN_WORDS[side]} in ${path} lies on its side, and the vault cannot tell which way up it goes. The photo should show the original upright`,
-    ),
   ),
   low_resolution: stating(
     OfPhoto.extend({ dpi: z.number(), minimumDpi: z.number() }),
@@ -441,10 +388,10 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
       `the ${SIDE_IN_WORDS[side]} in ${path} is out of focus. The photo should be taken in good light, with the phone held still and focused on the original`,
     ),
   ),
-  no_handwritten_signature: stating(
-    OfSourceDocument,
-    ({ sourceDocumentId }) =>
-      `Nothing was issued: the principal of ${sourceDocumentId} has no handwritten signature to place. Tell the user, and ask whether to issue the copy without a handwritten signature (handwrittenSignature 'none') or to have the operator add one first, from a photo of it signed on plain paper with \`pvault signature add\`, or drawn with \`pvault signature pad\`.`,
+  handwritten_signature_not_found: stating(
+    z.object({ handwrittenSignatureId: z.string() }),
+    ({ handwrittenSignatureId }) =>
+      `Nothing was issued: this vault holds no handwritten signature ${handwrittenSignatureId}. Call list_signatures, and ask the user which of those it lists goes on the copy.`,
   ),
   expiry_not_in_future: stating(
     z.object({ expiresAt: z.string(), now: z.string() }),
@@ -454,40 +401,8 @@ const HINTS: Readonly<Partial<Record<string, Hint>>> = {
   source_document_not_found: stating(
     OfSourceDocument,
     ({ sourceDocumentId }) =>
-      `Nothing was issued: this vault holds no source document ${sourceDocumentId}. Call list_documents for the principal and certify from an id it lists, or ask the user which document they mean.`,
+      `Nothing was issued: this vault holds no source document ${sourceDocumentId}. Call list_documents and certify from an id it lists, or ask the user which document they mean.`,
   ),
-};
-
-const NAMED_IDS: ReadonlySet<string> = new Set([
-  "principalId",
-  "sourceDocumentId",
-  "issuanceId",
-]);
-
-// The vault's failures name only their kind: a hint takes its values from
-// the call (F15).
-const FROM_THE_CALL: Readonly<
-  Partial<Record<string, (need: Need) => { readonly need?: Need }>>
-> = {
-  forbidden: (need) => ({ need }),
-  no_handwritten_signature: () => ({}),
-};
-
-// A failure that names more than its kind, as the Agent's side's do, keeps
-// its values.
-const asCalled = (
-  failure: Rejection,
-  need: Need,
-  input: Readonly<Record<string, unknown>>,
-): Rejection => {
-  const taken = FROM_THE_CALL[failure.kind];
-  return taken === undefined || Object.keys(failure).length > 1
-    ? failure
-    : {
-        ...failure,
-        ...taken(need),
-        ...pickBy(input, (_, field) => NAMED_IDS.has(field)),
-      };
 };
 
 // The hint comes right after kind: Gemini CLI shows a failure after an echo
@@ -531,12 +446,7 @@ export const defineTool = <
             parsedBy(spec.input, meant(args, nullable), spec.fields),
           );
           const agent = yield* unwrap(connect());
-          const value = yield* unwrap(
-            match(await spec.run(agent, input), {
-              ok,
-              err: (failure) => err(asCalled(failure, spec.need, input)),
-            }),
-          );
+          const value = yield* unwrap(await spec.run(agent, input));
           return yield* unwrap(answeredBy(spec.output, value));
         }),
         {

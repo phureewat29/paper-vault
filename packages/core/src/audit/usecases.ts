@@ -26,7 +26,7 @@ export const record =
     return positionOf(entry);
   };
 
-export type LedgerSummary = {
+type LedgerSummary = {
   readonly entries: number;
   readonly head: Position | undefined;
 };

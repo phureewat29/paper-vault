@@ -11,7 +11,6 @@ import {
 } from "@paper-vault/core/issuance";
 import {
   ByIssuance,
-  ByPrincipal,
   CertifyRequest,
   FinalizeInput,
   RevokeInput,
@@ -20,10 +19,9 @@ import {
 import { valueOf } from "../rejections.ts";
 import { agentProcedure } from "../trpc.ts";
 
-/** An issued PDF on the wire: always its outbox path, and its bytes for an Agent that holds `export`. */
 const delivered = ({ outboxPath, content }: Delivery) => ({
   outboxPath,
-  contentBase64: content && Buffer.from(content).toString("base64"),
+  contentBase64: Buffer.from(content).toString("base64"),
 });
 
 export const issuanceRouter = {
@@ -45,23 +43,15 @@ export const issuanceRouter = {
     .mutation(({ ctx, input }) =>
       valueOf(revoke(ctx.ports.issuance)(ctx.actor, input)),
     ),
-  list: agentProcedure
-    .input(ByPrincipal)
-    .query(({ ctx, input }) =>
-      valueOf(listIssuances(ctx.ports.issuance)(ctx.actor, input.principalId)),
-    ),
+  list: agentProcedure.query(({ ctx }) => listIssuances(ctx.ports.issuance)()),
   read: agentProcedure
     .input(ByIssuance)
     .query(({ ctx, input }) =>
-      valueOf(readIssuance(ctx.ports.issuance)(ctx.actor, input.issuanceId)),
+      valueOf(readIssuance(ctx.ports.issuance)(input.issuanceId)),
     ),
   export: agentProcedure
     .input(ByIssuance)
     .query(({ ctx, input }) =>
-      delivered(
-        valueOf(
-          exportIssuedPdf(ctx.ports.issuance)(ctx.actor, input.issuanceId),
-        ),
-      ),
+      delivered(valueOf(exportIssuedPdf(ctx.ports.issuance)(input.issuanceId))),
     ),
 } satisfies TRPCRouterRecord;

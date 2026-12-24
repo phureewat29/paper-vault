@@ -1,11 +1,9 @@
 import type {
   Actor,
-  AgentId,
   Attestation,
   Hash,
   Instant,
   IssuanceId,
-  PrincipalId,
   Proof,
   SourceDocumentId,
   Statement,
@@ -13,7 +11,6 @@ import type {
 
 type Held = {
   readonly id: IssuanceId;
-  readonly agentId: AgentId;
   readonly sourceDocumentId: SourceDocumentId;
   readonly statement: Statement;
 };
@@ -41,8 +38,6 @@ export type IssuanceEvent =
       readonly actor: Actor;
       readonly details: {
         readonly issuanceId: IssuanceId;
-        readonly principalId: PrincipalId;
-        readonly agentId: AgentId;
         readonly statementHash: Hash;
       };
     }

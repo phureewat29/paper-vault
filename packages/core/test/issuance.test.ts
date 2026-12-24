@@ -3,7 +3,6 @@ import { test } from "node:test";
 
 import type { Statement } from "@paper-vault/validators";
 import {
-  AgentId,
   Attestation,
   CertifyRequest,
   Countersignature,
@@ -27,8 +26,6 @@ import {
 import { err } from "../src/result.ts";
 
 const hex = (digit: string) => digit.repeat(32);
-const agentId = AgentId.parse(`agt_${hex("a")}`);
-const otherAgentId = AgentId.parse(`agt_${hex("b")}`);
 const sourceDocumentId = SourceDocumentId.parse(`src_${hex("c")}`);
 const now = Instant.parse("2026-12-16T03:00:00.000Z");
 const later = (minutes: number) =>
@@ -51,7 +48,12 @@ const facts = {
   now,
 };
 const request = (given: object) =>
-  CertifyRequest.parse({ sourceDocumentId, purpose: "เปิดบัญชี", ...given });
+  CertifyRequest.parse({
+    sourceDocumentId,
+    purpose: "เปิดบัญชี",
+    handwrittenSignature: "none",
+    ...given,
+  });
 
 const bodyHash = Hash.parse(hex("6").repeat(2));
 const statementOf = (given: object = {}): Statement => {
@@ -111,6 +113,16 @@ test("the default certification names the recipient and the expiry only when giv
   );
 });
 
+test("a slot's name inside the purpose is printed as written", () => {
+  assert.deepEqual(
+    [
+      statementOf({ purpose: "form {recipient} $&" }),
+      statementOf({ purpose: "form {recipient} $&", recipient: "Bank" }),
+    ].map(({ overlayLines }) => overlayLines[1]),
+    Array.from({ length: 2 }, () => "ใช้สำหรับ form {recipient} $& เท่านั้น"),
+  );
+});
+
 test("a draft is refused when its lines or its expiry break a rule", () => {
   const draft = (given: object, defaults = facts.defaultCertification) =>
     draftStatement({
@@ -138,9 +150,9 @@ test("a draft is refused when its lines or its expiry break a rule", () => {
 });
 
 test("finalize is for the preparing agent, in the window, with the same body and a valid attestation", () => {
-  const issuance = prepared(statementOf(), agentId, sourceDocumentId);
+  const issuance = prepared(statementOf(), sourceDocumentId);
   const good = {
-    agentId,
+    signerKeyId: facts.signerKeyId,
     bodyHash,
     attestationValid: true,
     now: later(10),
@@ -149,7 +161,7 @@ test("finalize is for the preparing agent, in the window, with the same body and
 
   assert.equal(decideFinalize(issuance, good).ok, true);
   assert.deepEqual(
-    decideFinalize(issuance, { ...good, agentId: otherAgentId }),
+    decideFinalize(issuance, { ...good, signerKeyId: facts.vaultKeyId }),
     err({ kind: "not_the_preparing_agent" }),
   );
   assert.deepEqual(
@@ -171,10 +183,10 @@ test("finalize is for the preparing agent, in the window, with the same body and
 });
 
 test("an issuance is finalized once and revoked once", () => {
-  const issuance = prepared(statementOf(), agentId, sourceDocumentId);
+  const issuance = prepared(statementOf(), sourceDocumentId);
   const issued = finalized(issuance, proof);
   const good = {
-    agentId,
+    signerKeyId: facts.signerKeyId,
     bodyHash,
     attestationValid: true,
     now,
@@ -203,25 +215,21 @@ test("an issuance is finalized once and revoked once", () => {
 
 test("expired is a status worked out from the clock, not a state", () => {
   const expiring = finalized(
-    prepared(statementOf({ expiresAt: later(60) }), agentId, sourceDocumentId),
+    prepared(statementOf({ expiresAt: later(60) }), sourceDocumentId),
     proof,
   );
   assert.equal(statusOf(expiring, later(59)), "finalized");
   assert.equal(statusOf(expiring, later(60)), "expired");
   assert.equal(
     statusOf(
-      prepared(
-        statementOf({ expiresAt: later(60) }),
-        agentId,
-        sourceDocumentId,
-      ),
+      prepared(statementOf({ expiresAt: later(60) }), sourceDocumentId),
       later(90),
     ),
     "prepared",
   );
   assert.equal(
     statusOf(
-      finalized(prepared(statementOf(), agentId, sourceDocumentId), proof),
+      finalized(prepared(statementOf(), sourceDocumentId), proof),
       later(9999),
     ),
     "finalized",

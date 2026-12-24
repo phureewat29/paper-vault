@@ -41,10 +41,17 @@ export const DigitalSealSignature = z
   .brand<"DigitalSealSignature">();
 export type DigitalSealSignature = z.infer<typeof DigitalSealSignature>;
 
+/** Date.parse rolls 30 February over into March, so the text must come back unchanged. */
+const isOnTheCalendar = (text: string): boolean => {
+  const epochMs = Date.parse(text);
+  return !Number.isNaN(epochMs) && new Date(epochMs).toISOString() === text;
+};
+
 /** ISO 8601 in UTC with milliseconds, so two instants compare as strings. */
 export const Instant = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  .refine(isOnTheCalendar, "Not a date and time on the calendar")
   .brand<"Instant">();
 export type Instant = z.infer<typeof Instant>;
 

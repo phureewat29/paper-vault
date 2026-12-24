@@ -11,16 +11,10 @@ import type {
   RegistryPorts,
 } from "@paper-vault/core/verification";
 import type { EmbeddedProof } from "@paper-vault/validators";
-import {
-  agentStore,
-  authorize,
-  grantStore,
-  nonceStore,
-} from "@paper-vault/core/access";
+import { agentKeyStore, nonceStore } from "@paper-vault/core/access";
 import { ledgerStore, record } from "@paper-vault/core/audit";
 import {
   handwrittenSignatureStore,
-  principalStore,
   releaseInk,
   releaseSourceDocument,
   sourceDocumentStore,
@@ -41,10 +35,8 @@ import {
   hashInput,
   hashStatement,
   keyIdOf,
-  mintAgentId,
   mintHandwrittenSignatureId,
   mintIssuanceId,
-  mintPrincipalId,
   mintSourceDocumentId,
   open,
   publicKeyOf,
@@ -55,7 +47,7 @@ import {
   verifyDigitalSeal,
   verifyRequest,
 } from "@paper-vault/crypto";
-import { qrCodesIn, rectify } from "@paper-vault/imaging";
+import { qrCodesIn, rectifySheet, rectifySide } from "@paper-vault/imaging";
 import {
   composeBody,
   embedProof,
@@ -71,7 +63,7 @@ import { pathsOf, readVaultHome } from "./vault-home.ts";
 const CEREMONY_WINDOW_MS = 10 * 60 * 1000;
 const REQUEST_WINDOW_MS = 5 * 60 * 1000;
 
-const embed = (body: Uint8Array, embedded: EmbeddedProof): Uint8Array =>
+const embed = (body: Uint8Array, embedded: EmbeddedProof) =>
   embedProof(body, canonicalBytes(embedded));
 
 const extract = (file: Uint8Array): unknown => {
@@ -112,44 +104,38 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
 
   const audit: AuditPorts = { ledger: ledgerStore(db), hashEntry, clock };
   const recordEvent = record(audit);
-  const principals = principalStore(db);
   const sourceDocuments = sourceDocumentStore(db);
   const handwrittenSignatures = handwrittenSignatureStore(db);
   const issuances = issuanceStore(db);
 
   const access: AccessPorts = {
-    agents: agentStore(db),
-    grants: grantStore(db),
+    agentKeys: agentKeyStore(db),
     nonces: nonceStore(db),
-    principalNameOf: (id) => principals.find(id)?.name,
     keyIdOf,
     hashInput,
     verifyRequest,
     vaultKey,
+    principalName: settings.principal.name,
     defaultCertification: settings.defaultCertification,
     timeZone: settings.timeZone,
     record: recordEvent,
     unitOfWork,
     clock,
-    mintAgentId,
     requestWindowMs: REQUEST_WINDOW_MS,
   };
-  const authorizeActor = authorize(access);
 
   const custody: CustodyPorts = {
-    principals,
     sourceDocuments,
     handwrittenSignatures,
     seal: (binding, plaintext) => seal(masterKey, binding, plaintext),
     open: (binding, sealed) => open(masterKey, binding, sealed),
     hash,
     inspect,
-    rectify,
-    authorize: authorizeActor,
+    rectifySheet,
+    rectifySide,
     record: recordEvent,
     unitOfWork,
     clock,
-    mintPrincipalId,
     mintSourceDocumentId,
     mintHandwrittenSignatureId,
   };
@@ -159,8 +145,6 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     outbox: outboxIn(paths.outbox),
     sourceDocument: sourceDocuments.find,
     handwrittenSignature: handwrittenSignatures.find,
-    latestHandwrittenSignature: (principalId) =>
-      handwrittenSignatures.ofPrincipal(principalId).at(0),
     composeBody: (draft, sourceDocumentId) => {
       const released = releaseSourceDocument(custody)(sourceDocumentId);
       invariant(
@@ -173,25 +157,29 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
         ink:
           draft.handwrittenSignature &&
           releaseInk(custody)(draft.handwrittenSignature.id),
-        principalName: released.principal.name,
+        principalName: settings.principal.name,
         timeZone: settings.timeZone,
         digitalSeal: digitalSealOf(
           digitalSealMessageOf(
             draft,
-            released.principal.name,
+            settings.principal.name,
             released.document.kind,
           ),
           keys.vaultPrivateKey,
         ),
       });
     },
-    embed,
-    authorize: authorizeActor,
+    embed: (body, embedded) => {
+      const issued = embed(body, embedded);
+      invariant(issued !== undefined, "A composed Body takes a proof");
+      return issued;
+    },
     record: recordEvent,
     unitOfWork,
     clock,
     mintIssuanceId,
     vaultKey,
+    principalId: settings.principal.id,
     keyIdOf,
     hash,
     hashStatement,
@@ -207,7 +195,7 @@ const wire = (home: string, keys: KeyFile, settings: Settings) => {
     registry: {
       vaultKey,
       signer: (keyId) => {
-        const agent = access.agents.ofKey(keyId);
+        const agent = access.agentKeys.find(keyId);
         return (
           agent && {
             registeredAt: agent.registeredAt,

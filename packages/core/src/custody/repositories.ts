@@ -14,25 +14,13 @@ import type {
   HandwrittenSignatureId,
   Hash,
   Instant,
-  PrincipalId,
-  PrincipalKind,
   Side,
   SourceDocumentId,
   SourceDocumentKind,
 } from "@paper-vault/validators";
 
 import type { Db } from "../database.ts";
-import type {
-  HandwrittenSignature,
-  Principal,
-  SourceDocument,
-} from "./model.ts";
-
-export type PrincipalStore = {
-  readonly add: (principal: Principal) => void;
-  readonly find: (id: PrincipalId) => Principal | undefined;
-  readonly all: () => readonly Principal[];
-};
+import type { HandwrittenSignature, SourceDocument } from "./model.ts";
 
 export type SourceDocumentStore = {
   /** `sealed` holds one ciphertext for each of the document's files, in their order. */
@@ -41,7 +29,8 @@ export type SourceDocumentStore = {
     sealed: readonly Uint8Array[],
   ) => void;
   readonly find: (id: SourceDocumentId) => SourceDocument | undefined;
-  readonly ofPrincipal: (id: PrincipalId) => readonly SourceDocument[];
+  /** Earliest first. */
+  readonly all: () => readonly SourceDocument[];
   readonly sealed: (id: SourceDocumentId) => readonly Uint8Array[];
 };
 
@@ -51,32 +40,22 @@ export type HandwrittenSignatureStore = {
     id: HandwrittenSignatureId,
   ) => HandwrittenSignature | undefined;
   /** Latest first. */
-  readonly ofPrincipal: (id: PrincipalId) => readonly HandwrittenSignature[];
+  readonly all: () => readonly HandwrittenSignature[];
+  readonly remove: (id: HandwrittenSignatureId) => void;
   readonly sealed: (id: HandwrittenSignatureId) => Uint8Array | undefined;
 };
-
-export const principals = sqliteTable("custody_principals", {
-  id: text().primaryKey().$type<PrincipalId>(),
-  kind: text().notNull().$type<PrincipalKind>(),
-  name: text().notNull(),
-  createdAt: text().notNull().$type<Instant>(),
-});
 
 export const sourceDocuments = sqliteTable(
   "custody_source_documents",
   {
     id: text().primaryKey().$type<SourceDocumentId>(),
-    principalId: text().notNull().$type<PrincipalId>(),
     kind: text().notNull().$type<SourceDocumentKind>(),
     label: text().notNull(),
     contentHash: text().notNull().$type<Hash>(),
     depositedAt: text().notNull().$type<Instant>(),
   },
   (table) => [
-    index("custody_source_documents_principal").on(
-      table.principalId,
-      table.depositedAt,
-    ),
+    index("custody_source_documents_deposited").on(table.depositedAt),
   ],
 );
 
@@ -101,28 +80,15 @@ export const handwrittenSignatures = sqliteTable(
   "custody_handwritten_signatures",
   {
     id: text().primaryKey().$type<HandwrittenSignatureId>(),
-    principalId: text().notNull().$type<PrincipalId>(),
     label: text().notNull(),
     hash: text().notNull().$type<Hash>(),
     capturedAt: text().notNull().$type<Instant>(),
     sealed: blob({ mode: "buffer" }).notNull(),
   },
   (table) => [
-    index("custody_handwritten_signatures_principal").on(
-      table.principalId,
-      table.capturedAt,
-    ),
+    index("custody_handwritten_signatures_captured").on(table.capturedAt),
   ],
 );
-
-export const principalStore = (db: Db): PrincipalStore => ({
-  add: (principal) => {
-    db.insert(principals).values(principal).run();
-  },
-  find: (id) => db.select().from(principals).where(eq(principals.id, id)).get(),
-  all: () =>
-    db.select().from(principals).orderBy(asc(principals.createdAt)).all(),
-});
 
 const withFiles = (
   db: Db,
@@ -184,13 +150,12 @@ export const sourceDocumentStore = (db: Db): SourceDocumentStore => ({
       db,
       db.select().from(sourceDocuments).where(eq(sourceDocuments.id, id)).all(),
     ).at(0),
-  ofPrincipal: (principalId) =>
+  all: () =>
     withFiles(
       db,
       db
         .select()
         .from(sourceDocuments)
-        .where(eq(sourceDocuments.principalId, principalId))
         .orderBy(asc(sourceDocuments.depositedAt), sql`rowid`)
         .all(),
     ),
@@ -226,14 +191,18 @@ export const handwrittenSignatureStore = (
       .get();
     return row && toHandwrittenSignature(row);
   },
-  ofPrincipal: (principalId) =>
+  all: () =>
     db
       .select()
       .from(handwrittenSignatures)
-      .where(eq(handwrittenSignatures.principalId, principalId))
       .orderBy(desc(handwrittenSignatures.capturedAt), sql`rowid desc`)
       .all()
       .map(toHandwrittenSignature),
+  remove: (id) => {
+    db.delete(handwrittenSignatures)
+      .where(eq(handwrittenSignatures.id, id))
+      .run();
+  },
   sealed: (id) =>
     db
       .select({ sealed: handwrittenSignatures.sealed })

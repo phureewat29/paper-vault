@@ -12,8 +12,7 @@
     "./verification": "./src/verification/index.ts"
   },
   "scripts": {
-    "generate": "drizzle-kit generate && prettier --write drizzle",
-    "studio": "drizzle-kit studio"
+    "generate": "drizzle-kit generate && prettier --write drizzle"
   },
   "dependencies": {
     "@paper-vault/validators": "workspace:*",

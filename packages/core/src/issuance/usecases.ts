@@ -1,19 +1,16 @@
 import type {
   Actor,
-  AgentId,
   Attestation,
   CertifyRequest,
   Countersignature,
   CountersignMessage,
   EmbeddedProof,
   FinalizeInput,
-  HandwrittenSignatureChoice,
   HandwrittenSignatureId,
   Hash,
   Instant,
   IssuanceId,
   KeyId,
-  Need,
   Position,
   PrincipalId,
   Proof,
@@ -34,7 +31,15 @@ import type {
   NotFinalized,
 } from "./model.ts";
 import type { IssuanceStore } from "./repositories.ts";
-import { andThenAsync, err, fromNullable, gen, ok, unwrap } from "../result.ts";
+import {
+  andThen,
+  andThenAsync,
+  fromNullable,
+  gen,
+  map,
+  ok,
+  unwrap,
+} from "../result.ts";
 import {
   decideFinalize,
   decideRevoke,
@@ -49,19 +54,13 @@ import {
 } from "./services.ts";
 
 /** The Agent a signed request was authenticated as. */
-export type AuthenticatedAgent = {
-  readonly id: AgentId;
+type AuthenticatedAgent = {
+  readonly keyId: KeyId;
   readonly publicKey: PublicKey;
-};
-
-type SourceDocumentRef = {
-  readonly principalId: PrincipalId;
-  readonly contentHash: Hash;
 };
 
 type HandwrittenSignatureRef = {
   readonly id: HandwrittenSignatureId;
-  readonly principalId: PrincipalId;
   readonly hash: Hash;
 };
 
@@ -82,12 +81,9 @@ export type IssuancePorts = {
   readonly outbox: Outbox;
   readonly sourceDocument: (
     id: SourceDocumentId,
-  ) => SourceDocumentRef | undefined;
+  ) => { readonly contentHash: Hash } | undefined;
   readonly handwrittenSignature: (
     id: HandwrittenSignatureId,
-  ) => HandwrittenSignatureRef | undefined;
-  readonly latestHandwrittenSignature: (
-    id: PrincipalId,
   ) => HandwrittenSignatureRef | undefined;
   /** Composes the Body, with the vault's Digital seal in its Footer. */
   readonly composeBody: (
@@ -95,17 +91,14 @@ export type IssuancePorts = {
     sourceDocumentId: SourceDocumentId,
   ) => Promise<Body>;
   readonly embed: (body: Uint8Array, embedded: EmbeddedProof) => Uint8Array;
-  readonly authorize: (
-    actor: Actor,
-    principalId: PrincipalId,
-    need: Need,
-  ) => boolean;
   /** Appends the event to the Ledger and returns where it now stands. */
   readonly record: (event: IssuanceEvent) => Position;
   readonly unitOfWork: UnitOfWork;
   readonly clock: () => Instant;
   readonly mintIssuanceId: () => IssuanceId;
   readonly vaultKey: PublicKey;
+  /** Whose vault this is, as each Statement names them. */
+  readonly principalId: PrincipalId;
   readonly keyIdOf: (key: PublicKey) => KeyId;
   readonly hash: (bytes: Uint8Array) => Hash;
   readonly hashStatement: (statement: Statement) => Hash;
@@ -121,41 +114,34 @@ export type IssuancePorts = {
   readonly ceremonyWindowMs: number;
 };
 
-type Forbidden = { readonly kind: "forbidden" };
-
 type IssuanceNotFound = { readonly kind: "issuance_not_found" };
 
-type SignatureRejection =
-  | { readonly kind: "handwritten_signature_not_found" }
-  | { readonly kind: "no_handwritten_signature" };
-
-export type PrepareRejection =
-  | Forbidden
+type PrepareRejection =
   | DraftRejection
   | {
       readonly kind: "source_document_not_found";
       readonly sourceDocumentId: SourceDocumentId;
     }
-  | SignatureRejection;
+  | {
+      readonly kind: "handwritten_signature_not_found";
+      readonly handwrittenSignatureId: HandwrittenSignatureId;
+    };
 
 /** An Issuance as the vault reports it at one instant, with where the outbox keeps its PDF while it holds one. */
-export type IssuanceView = Issuance & {
+type IssuanceView = Issuance & {
   readonly status: Status;
   readonly outboxPath?: string;
 };
 
-/** Where an issued PDF is, with its bytes for an Actor that may export. */
+/** An issued PDF, and where the outbox keeps it. */
 export type Delivery = {
   readonly outboxPath: string;
-  readonly content: Uint8Array | undefined;
+  readonly content: Uint8Array;
 };
-
-const allowed = (holds: boolean): Result<undefined, Forbidden> =>
-  holds ? ok(undefined) : err({ kind: "forbidden" });
 
 const actorOf = (agent: AuthenticatedAgent): Actor => ({
   kind: "agent",
-  agentId: agent.id,
+  keyId: agent.keyId,
 });
 
 /** The outbox holds an issued PDF from finalize until revoke, expired or not. */
@@ -167,31 +153,17 @@ const viewOf = (ports: IssuancePorts, issuance: Issuance): IssuanceView => ({
     : {}),
 });
 
-const ownedBy = (
-  principalId: PrincipalId,
-  signature: HandwrittenSignatureRef | undefined,
-): HandwrittenSignatureRef | undefined =>
-  signature?.principalId === principalId ? signature : undefined;
-
-const placed = (
-  ports: IssuancePorts,
-  principalId: PrincipalId,
-  choice: Exclude<HandwrittenSignatureChoice, "none">,
-): Result<HandwrittenSignatureRef, SignatureRejection> =>
-  choice === "latest"
-    ? fromNullable(ports.latestHandwrittenSignature(principalId), {
-        kind: "no_handwritten_signature",
-      })
-    : fromNullable(ownedBy(principalId, ports.handwrittenSignature(choice)), {
-        kind: "handwritten_signature_not_found",
-      });
-
+/** The HandwrittenSignature the request chose, or undefined when it chose none. */
 const chosen = (
   ports: IssuancePorts,
-  principalId: PrincipalId,
-  choice: HandwrittenSignatureChoice,
-): Result<HandwrittenSignatureRef | undefined, SignatureRejection> =>
-  choice === "none" ? ok(undefined) : placed(ports, principalId, choice);
+  { handwrittenSignature: choice }: CertifyRequest,
+): Result<HandwrittenSignatureRef | undefined, PrepareRejection> =>
+  choice === "none"
+    ? ok(undefined)
+    : fromNullable(ports.handwrittenSignature(choice), {
+        kind: "handwritten_signature_not_found",
+        handwrittenSignatureId: choice,
+      });
 
 const drafted = (
   ports: IssuancePorts,
@@ -205,18 +177,13 @@ const drafted = (
         sourceDocumentId: request.sourceDocumentId,
       }),
     );
-    yield* unwrap(
-      allowed(ports.authorize(actorOf(agent), source.principalId, "certify")),
-    );
-    const signature = yield* unwrap(
-      chosen(ports, source.principalId, request.handwrittenSignature),
-    );
+    const signature = yield* unwrap(chosen(ports, request));
     return yield* unwrap(
       draftStatement({
         id: ports.mintIssuanceId(),
         vaultKeyId: ports.keyIdOf(ports.vaultKey),
-        signerKeyId: ports.keyIdOf(agent.publicKey),
-        principalId: source.principalId,
+        signerKeyId: agent.keyId,
+        principalId: ports.principalId,
         sourceDocumentHash: source.contentHash,
         handwrittenSignature: signature && {
           id: signature.id,
@@ -246,7 +213,7 @@ export const prepare =
           pageCount: body.pageCount,
         },
       };
-      const issuance = prepared(statement, agent.id, request.sourceDocumentId);
+      const issuance = prepared(statement, request.sourceDocumentId);
       return ports.unitOfWork(() => {
         ports.issuances.save(issuance);
         ports.record(
@@ -260,7 +227,7 @@ export const prepare =
       });
     });
 
-export type Finalization = {
+type Finalization = {
   readonly issuance: IssuanceView;
   readonly delivery: Delivery;
 };
@@ -276,15 +243,11 @@ export const finalize =
   async (
     agent: AuthenticatedAgent,
     command: FinalizeInput,
-  ): Promise<
-    Result<Finalization, Forbidden | IssuanceNotFound | FinalizeRejection>
-  > => {
+  ): Promise<Result<Finalization, IssuanceNotFound | FinalizeRejection>> => {
     const actor = actorOf(agent);
     const seen = ports.issuances.find(command.issuanceId);
     const ready =
-      seen?.state === "prepared" &&
-      seen.agentId === agent.id &&
-      ports.authorize(actor, seen.statement.principalId, "certify");
+      seen?.state === "prepared" && seen.statement.signerKeyId === agent.keyId;
     const body = ready
       ? await ports.composeBody(draftOf(seen.statement), seen.sourceDocumentId)
       : undefined;
@@ -297,12 +260,9 @@ export const finalize =
           }),
         );
         const { statement } = issuance;
-        yield* unwrap(
-          allowed(ports.authorize(actor, statement.principalId, "certify")),
-        );
         const accepted = yield* unwrap(
           decideFinalize(issuance, {
-            agentId: agent.id,
+            signerKeyId: agent.keyId,
             bodyHash: body && ports.hash(body.bytes),
             attestationValid: ports.verifyAttestation(
               statement,
@@ -347,9 +307,7 @@ export const finalize =
           issuance: viewOf(ports, issued),
           delivery: {
             outboxPath: ports.outbox.pathOf(issued.id),
-            content: ports.authorize(actor, statement.principalId, "export")
-              ? issuedPdf
-              : undefined,
+            content: issuedPdf,
           },
         };
       }),
@@ -361,18 +319,13 @@ export const revoke =
   (
     actor: Actor,
     command: RevokeInput,
-  ): Result<IssuanceView, Forbidden | IssuanceNotFound | NotFinalized> =>
+  ): Result<IssuanceView, IssuanceNotFound | NotFinalized> =>
     ports.unitOfWork(() =>
       gen(function* () {
         const issuance = yield* unwrap(
           fromNullable(ports.issuances.find(command.issuanceId), {
             kind: "issuance_not_found",
           }),
-        );
-        yield* unwrap(
-          allowed(
-            ports.authorize(actor, issuance.statement.principalId, "certify"),
-          ),
         );
         const revoked = yield* unwrap(
           decideRevoke(
@@ -389,57 +342,28 @@ export const revoke =
     );
 
 export const listIssuances =
-  (ports: IssuancePorts) =>
-  (
-    actor: Actor,
-    principalId: PrincipalId,
-  ): Result<readonly IssuanceView[], Forbidden> =>
-    ports.authorize(actor, principalId, "any")
-      ? ok(
-          ports.issuances
-            .ofPrincipal(principalId)
-            .map((issuance) => viewOf(ports, issuance)),
-        )
-      : err({ kind: "forbidden" });
+  (ports: IssuancePorts) => (): readonly IssuanceView[] =>
+    ports.issuances.all().map((issuance) => viewOf(ports, issuance));
 
 export const readIssuance =
   (ports: IssuancePorts) =>
-  (
-    actor: Actor,
-    id: IssuanceId,
-  ): Result<IssuanceView, Forbidden | IssuanceNotFound> =>
-    gen(function* () {
-      const issuance = yield* unwrap(
-        fromNullable(ports.issuances.find(id), { kind: "issuance_not_found" }),
-      );
-      yield* unwrap(
-        allowed(ports.authorize(actor, issuance.statement.principalId, "any")),
-      );
-      return viewOf(ports, issuance);
-    });
+  (id: IssuanceId): Result<IssuanceView, IssuanceNotFound> =>
+    map(
+      fromNullable(ports.issuances.find(id), { kind: "issuance_not_found" }),
+      (issuance) => viewOf(ports, issuance),
+    );
 
 export const exportIssuedPdf =
   (ports: IssuancePorts) =>
-  (
-    actor: Actor,
-    id: IssuanceId,
-  ): Result<Delivery, Forbidden | IssuanceNotFound | NotFinalized> =>
-    gen(function* () {
-      const issuance = yield* unwrap(
-        fromNullable(ports.issuances.find(id), { kind: "issuance_not_found" }),
-      );
-      const { principalId } = issuance.statement;
-      yield* unwrap(allowed(ports.authorize(actor, principalId, "any")));
-      const issuedPdf = yield* unwrap(
-        fromNullable(
-          issuance.state === "finalized" ? ports.outbox.read(id) : undefined,
-          { kind: "not_finalized" },
+  (id: IssuanceId): Result<Delivery, IssuanceNotFound | NotFinalized> =>
+    andThen(
+      fromNullable(ports.issuances.find(id), { kind: "issuance_not_found" }),
+      ({ state }) =>
+        map(
+          fromNullable(
+            state === "finalized" ? ports.outbox.read(id) : undefined,
+            { kind: "not_finalized" },
+          ),
+          (content) => ({ outboxPath: ports.outbox.pathOf(id), content }),
         ),
-      );
-      return {
-        outboxPath: ports.outbox.pathOf(id),
-        content: ports.authorize(actor, principalId, "export")
-          ? issuedPdf
-          : undefined,
-      };
-    });
+    );

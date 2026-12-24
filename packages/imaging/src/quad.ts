@@ -3,141 +3,26 @@ export type Point = readonly [number, number];
 /** Four corners, clockwise on screen from the top left. */
 export type Quad = readonly [Point, Point, Point, Point];
 
-const cross = (o: Point, a: Point, b: Point): number =>
-  (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-
-/** Andrew's monotone chain: the convex hull, clockwise on screen (y down). */
-export const hullOf = (points: readonly Point[]): readonly Point[] => {
-  const half = (sorted: readonly Point[]): Point[] => {
-    const chain: Point[] = [];
-    // hot path: two boundary points a row and a column of a 1024 px picture, for each candidate shape.
-    for (const point of sorted) {
-      // hot path: the same chain, popping points that do not turn the right way.
-      while (
-        chain.length >= 2 &&
-        cross(chain.at(-2) ?? point, chain.at(-1) ?? point, point) <= 0
-      )
-        chain.pop();
-      chain.push(point);
-    }
-    return chain.slice(0, -1);
-  };
-  const sorted = points.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
-  return [...half(sorted), ...half(sorted.toReversed())];
-};
-
-export const areaOf = (polygon: readonly Point[]): number =>
-  Math.abs(
-    polygon.reduce((sum, [x, y], index) => {
-      const [nx, ny] = polygon[(index + 1) % polygon.length] ?? [x, y];
-      return sum + x * ny - nx * y;
-    }, 0),
-  ) / 2;
-
-/** A straight stretch of a hull: consecutive edges within SAME_WAY of its first. */
-type Run = {
-  readonly from: Point;
-  readonly to: Point;
-  readonly angle: number;
-};
-
-const SAME_WAY = (8 * Math.PI) / 180;
-
-const turnBetween = (a: number, b: number): number => {
-  const turn = Math.abs(a - b) % (2 * Math.PI);
-  return turn > Math.PI ? 2 * Math.PI - turn : turn;
-};
-
-/**
- * The hull's straight stretches in order, starting after its sharpest turn
- * so that no stretch wraps around the start. A rounded corner falls apart
- * into short stretches, which leaves the sides whole.
- */
-export const runsOf = (hull: readonly Point[]): readonly Run[] => {
-  const n = hull.length;
-  const at = (i: number): Point => hull[((i % n) + n) % n] ?? [0, 0];
-  const angle = (i: number) => {
-    const [a, b] = [at(i), at(i + 1)];
-    return Math.atan2(b[1] - a[1], b[0] - a[0]);
-  };
-  const start = Array.from(hull.keys()).reduce(
-    (best, i) =>
-      turnBetween(angle(i - 1), angle(i)) >
-      turnBetween(angle(best - 1), angle(best))
-        ? i
-        : best,
-    0,
-  );
-  return Array.from(hull.keys(), (k) => start + k).reduce<readonly Run[]>(
-    (runs, i) => {
-      const last = runs.at(-1);
-      return last !== undefined && turnBetween(last.angle, angle(i)) < SAME_WAY
-        ? [...runs.slice(0, -1), { ...last, to: at(i + 1) }]
-        : [...runs, { from: at(i), to: at(i + 1), angle: angle(i) }];
-    },
-    [],
-  );
-};
-
-/** Clockwise on screen from the corner nearest the top left of the picture. */
-export const ordered = (corners: readonly Point[]): Quad | undefined => {
-  const cx = corners.reduce((sum, [x]) => sum + x, 0) / corners.length;
-  const cy = corners.reduce((sum, [, y]) => sum + y, 0) / corners.length;
-  const clockwise = corners.toSorted(
-    (a, b) =>
-      Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx),
-  );
-  const start = clockwise.reduce(
-    (best, [x, y], index) =>
-      x + y <
-      (clockwise[best]?.[0] ?? Infinity) + (clockwise[best]?.[1] ?? Infinity)
-        ? index
-        : best,
-    0,
-  );
-  const [a, b, c, d] = [0, 1, 2, 3].map(
-    (step) => clockwise[(start + step) % clockwise.length],
-  );
-  return a && b && c && d && corners.length === 4 ? [a, b, c, d] : undefined;
-};
-
-type Line = { readonly point: Point; readonly direction: Point };
-
-/** The total-least-squares line through points: their centroid and main direction. */
-export const fitLine = (points: readonly Point[]): Line => {
-  const n = points.length;
-  const mx = points.reduce((sum, [x]) => sum + x, 0) / n;
-  const my = points.reduce((sum, [, y]) => sum + y, 0) / n;
-  const sxx = points.reduce((sum, [x]) => sum + (x - mx) ** 2, 0);
-  const syy = points.reduce((sum, [, y]) => sum + (y - my) ** 2, 0);
-  const sxy = points.reduce((sum, [x, y]) => sum + (x - mx) * (y - my), 0);
-  const angle = Math.atan2(2 * sxy, sxx - syy) / 2;
-  return { point: [mx, my], direction: [Math.cos(angle), Math.sin(angle)] };
-};
-
-export const meet = (a: Line, b: Line): Point | undefined => {
-  const det = a.direction[0] * b.direction[1] - a.direction[1] * b.direction[0];
-  const dx = b.point[0] - a.point[0];
-  const dy = b.point[1] - a.point[1];
-  const t = (dx * b.direction[1] - dy * b.direction[0]) / det;
-  return Math.abs(det) < 1e-9
-    ? undefined
-    : [a.point[0] + t * a.direction[0], a.point[1] + t * a.direction[1]];
-};
-
 export const lengthOf = (a: Point, b: Point): number =>
   Math.hypot(b[0] - a[0], b[1] - a[1]);
 
-/** Each corner's angle inside the quad, in degrees. */
-export const anglesOf = (quad: Quad): readonly number[] =>
-  quad.map((corner, index) => {
-    const before = quad[(index + 3) % 4] ?? corner;
-    const after = quad[(index + 1) % 4] ?? corner;
-    const a = Math.atan2(before[1] - corner[1], before[0] - corner[0]);
-    const b = Math.atan2(after[1] - corner[1], after[0] - corner[0]);
-    const turn = Math.abs(a - b) * (180 / Math.PI);
-    return turn > 180 ? 360 - turn : turn;
-  });
+/** The quad with its corners numbered from the one `by` places on. */
+export const renumbered = (quad: Quad, by: number): Quad => {
+  const corner = (index: number): Point => quad[(index + by) % 4] ?? quad[0];
+  return [corner(0), corner(1), corner(2), corner(3)];
+};
+
+/** The farthest any corner of one quad is from its corner of another, however the corners are numbered, as a share of the first's diagonal. */
+export const apart = (one: Quad, other: Quad): number =>
+  Math.min(
+    ...[0, 1, 2, 3].map((by) =>
+      Math.max(
+        ...renumbered(other, by).map((corner, index) =>
+          lengthOf(corner, one[index] ?? corner),
+        ),
+      ),
+    ),
+  ) / lengthOf(one[0], one[2]);
 
 /**
  * The width over the height of the rectangle a quad shows, by Zhang and He

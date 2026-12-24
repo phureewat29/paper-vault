@@ -4,8 +4,6 @@ import type {
   HandwrittenSignatureId,
   Hash,
   Instant,
-  PrincipalId,
-  PrincipalKind,
   Side,
   SourceDocumentId,
   SourceDocumentKind,
@@ -13,7 +11,6 @@ import type {
 
 export type HandwrittenSignature = {
   readonly id: HandwrittenSignatureId;
-  readonly principalId: PrincipalId;
   readonly label: string;
   readonly hash: Hash;
   readonly capturedAt: Instant;
@@ -30,35 +27,24 @@ export type Drawing =
   | { readonly via: "photo"; readonly svg: string };
 
 export type CaptureRejection =
-  | { readonly kind: "principal_not_found" }
-  | { readonly kind: "no_strokes" }
-  | { readonly kind: "unreadable_svg" };
+  { readonly kind: "no_strokes" } | { readonly kind: "unreadable_svg" };
+
+export type HandwrittenSignatureRemoved = {
+  readonly type: "HandwrittenSignatureRemoved";
+  readonly actor: Actor;
+  readonly details: {
+    readonly handwrittenSignatureId: HandwrittenSignatureId;
+  };
+};
 
 export type HandwrittenSignatureCaptured = {
   readonly type: "HandwrittenSignatureCaptured";
   readonly actor: Actor;
   readonly details: {
     readonly handwrittenSignatureId: HandwrittenSignatureId;
-    readonly principalId: PrincipalId;
     readonly label: string;
     readonly hash: Hash;
     readonly via: Drawing["via"];
-  };
-};
-
-export type Principal = {
-  readonly id: PrincipalId;
-  readonly kind: PrincipalKind;
-  readonly name: string;
-  readonly createdAt: Instant;
-};
-
-export type PrincipalCreated = {
-  readonly type: "PrincipalCreated";
-  readonly actor: Actor;
-  readonly details: {
-    readonly principalId: PrincipalId;
-    readonly kind: PrincipalKind;
   };
 };
 
@@ -73,7 +59,6 @@ type SourceFile = {
 
 export type SourceDocument = {
   readonly id: SourceDocumentId;
-  readonly principalId: PrincipalId;
   readonly kind: SourceDocumentKind;
   readonly label: string;
   readonly files: readonly SourceFile[];
@@ -91,42 +76,37 @@ export type RealSide = {
   readonly heightMm: number;
   /** How far an image's proportions may be from these and still show this Side. */
   readonly allowance: number;
+  /** Whether it is a page of paper, whose light Rectification may even out. A card's or passport's colours stay as photographed. */
+  readonly paper: boolean;
   readonly portrait?: Portrait;
 };
 
-/** What Rendering finds in a file: whether it can copy it, and the upright size of its first page or image. */
-export type Inspection =
-  | {
-      readonly condition: "readable";
-      readonly width: number;
-      readonly height: number;
-    }
-  | { readonly condition: "encrypted" }
+/** Whether Rendering can copy a file. */
+export type Inspection = {
+  readonly condition: "readable" | "encrypted" | "unreadable";
+};
+
+/** What Rectification makes of a picture: the page cut out of it flat and upright, or the picture as it came, which shows the page and nothing else. */
+export type SheetRectification =
+  | { readonly condition: "rectified"; readonly content: Uint8Array }
+  | { readonly condition: "as_it_came" }
   | { readonly condition: "unreadable" };
 
-/** What straightening a photo of a Side gives: the Side cut out flat at its real proportions, or why not. */
-export type Rectification =
-  | {
-      readonly condition: "rectified";
-      readonly content: Uint8Array;
-      readonly dpi: number;
-    }
+/** What Rectification makes of a picture of a Side, or why the Side cannot be cut out of it. */
+export type SideRectification =
+  | SheetRectification
   | { readonly condition: "not_found" }
-  | { readonly condition: "sideways" }
   | {
       readonly condition: "low_resolution";
       readonly dpi: number;
       readonly minimumDpi: number;
     }
-  | { readonly condition: "blurry" }
-  | { readonly condition: "unreadable" };
+  | { readonly condition: "blurry" };
 
 /** A refused file is named by its place in the deposit, counting from 0. */
 type Refused = { readonly file: number; readonly side: Side };
 
 export type DepositRejection =
-  | { readonly kind: "forbidden" }
-  | { readonly kind: "principal_not_found" }
   | { readonly kind: "too_large" }
   | { readonly kind: "unsupported_format"; readonly file: number }
   | { readonly kind: "encrypted_pdf"; readonly file: number }
@@ -137,7 +117,6 @@ export type DepositRejection =
       readonly widthMm: number;
       readonly heightMm: number;
     })
-  | (Refused & { readonly kind: "sideways" })
   | (Refused & {
       readonly kind: "low_resolution";
       readonly dpi: number;
@@ -150,7 +129,6 @@ export type SourceDocumentDeposited = {
   readonly actor: Actor;
   readonly details: {
     readonly sourceDocumentId: SourceDocumentId;
-    readonly principalId: PrincipalId;
     readonly kind: SourceDocumentKind;
     readonly label: string;
     readonly contentHash: Hash;
@@ -158,21 +136,19 @@ export type SourceDocumentDeposited = {
   };
 };
 
+/** What a file may come in as. A HEIC photo is kept as JPEG. */
+export type DepositedFormat = Format | "heic";
+
 export type Inspected = {
-  readonly format: Format | undefined;
+  readonly format: DepositedFormat | undefined;
   readonly inspection: Inspection;
 };
 
-export type Readable = {
-  readonly format: Format;
-  readonly proportions: number;
-};
-
-/** How a file is kept: as it came, or rectified to its Side's real size first. */
+/** What a file shows: a Side of known size, or a scan of a sheet nobody knows the size of. */
 export type Filed = {
   readonly side: Side;
-  readonly format: Format;
-  readonly rectifyTo: RealSide | undefined;
+  readonly format: DepositedFormat;
+  readonly real: RealSide | undefined;
 };
 
 export type Kept = {

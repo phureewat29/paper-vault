@@ -1,5 +1,5 @@
-export type Ok<T> = { readonly ok: true; readonly value: T };
-export type Err<E> = { readonly ok: false; readonly error: E };
+type Ok<T> = { readonly ok: true; readonly value: T };
+type Err<E> = { readonly ok: false; readonly error: E };
 
 /** An expected outcome as a value: `E` is a union told apart by a literal `kind`. */
 export type Result<T, E> = Ok<T> | Err<E>;

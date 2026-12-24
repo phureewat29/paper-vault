@@ -1,6 +1,6 @@
 import { attemptAsync } from "es-toolkit";
 
-import type { Command, Outcome } from "./outcome.ts";
+import type { Command } from "./outcome.ts";
 import { failed } from "./outcome.ts";
 
 type Commands = Readonly<Record<string, Command>>;
@@ -17,21 +17,6 @@ const namedIn = (
     : { command, rest: args.slice(words) };
 };
 
-const run = async (
-  commands: ReadonlyMap<string, Command>,
-  args: readonly string[],
-): Promise<Outcome> => {
-  const named = namedIn(commands, args);
-  const [error, outcome] = await attemptAsync(() =>
-    named === undefined
-      ? Promise.resolve(
-          failed({ kind: "unknown_command", commands: [...commands.keys()] }),
-        )
-      : named.command(named.rest),
-  );
-  return outcome ?? failed({ kind: "unexpected", message: String(error) });
-};
-
 /**
  * Runs the command the process was started with and prints its answer as
  * one line of JSON. `others` loads the rest of the commands, only when
@@ -43,12 +28,18 @@ export const runProgram = async (
 ): Promise<void> => {
   const args = process.argv.slice(2);
   const first = new Map(Object.entries(commands));
-  const { value, stream, exitCode } = await run(
-    namedIn(first, args) === undefined
-      ? new Map([...Object.entries(await others()), ...first])
-      : first,
-    args,
-  );
+  const [error, outcome] = await attemptAsync(async () => {
+    const known =
+      namedIn(first, args) === undefined
+        ? new Map([...Object.entries(await others()), ...first])
+        : first;
+    const named = namedIn(known, args);
+    return named === undefined
+      ? failed({ kind: "unknown_command", commands: [...known.keys()] })
+      : named.command(named.rest);
+  });
+  const { value, stream, exitCode } =
+    outcome ?? failed({ kind: "unexpected", message: String(error) });
   if (value !== undefined) process[stream].write(`${JSON.stringify(value)}\n`);
   process.exitCode = exitCode;
 };

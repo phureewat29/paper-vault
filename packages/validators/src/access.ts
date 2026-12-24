@@ -1,16 +1,9 @@
 import { z } from "zod";
 
 import { Hash, Instant, KeyId, Nonce, RequestSignature } from "./encodings.ts";
-import { AgentId } from "./ids.ts";
-
-export const Capability = z.enum(["deposit", "certify", "export"]);
-export type Capability = z.infer<typeof Capability>;
-
-/** What an action asks of a Grant: one Capability, or any at all to read. */
-export type Need = Capability | "any";
 
 export const Actor = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("agent"), agentId: AgentId }),
+  z.strictObject({ kind: z.literal("agent"), keyId: KeyId }),
   z.strictObject({ kind: z.literal("operator") }),
 ]);
 export type Actor = z.infer<typeof Actor>;

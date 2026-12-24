@@ -1,488 +1,310 @@
-import sharp from "sharp";
+import { invariant } from "es-toolkit";
 
-import type { Labels, Mask, Plane } from "./pixels.ts";
-import type { Point, Quad } from "./quad.ts";
-import type { Raster } from "./raster.ts";
-import { areas, dilate, erode, label, maskOf, otsu, smooth } from "./pixels.ts";
+import type { QuarterTurns } from "./orientation.ts";
+import type { Quad } from "./quad.ts";
+import type { Raster, Window } from "./raster.ts";
+import { cornersOf } from "./corners.ts";
+import { isHeic } from "./heic.ts";
+import { evened } from "./light.ts";
+import { QUARTER_TURNS, turnsOf } from "./orientation.ts";
 import {
-  anglesOf,
-  areaOf,
-  fitLine,
-  homographyOf,
-  hullOf,
+  apart,
   lengthOf,
-  meet,
-  ordered,
   proportionsOf,
   rectangle,
-  runsOf,
+  renumbered,
 } from "./quad.ts";
-import { decode, lumaOf } from "./raster.ts";
+import { decode, encoded, windowOf } from "./raster.ts";
+import { isBlurry } from "./sharpness.ts";
+import { standsOut } from "./surroundings.ts";
+import { flattened } from "./warp.ts";
 
-/** A side of an original, by its real size. */
-export type Target = { readonly widthMm: number; readonly heightMm: number };
+/** A side of an original: its real size, how far, as a share, its proportions may be from that, and whether it is a page of paper, whose light may be evened out. */
+export type RealSide = {
+  readonly widthMm: number;
+  readonly heightMm: number;
+  readonly allowance: number;
+  readonly paper: boolean;
+};
 
-/** What straightening a photo of one side of an original gives: the side cut out flat at its real proportions, or why not. */
-export type Rectification =
-  | {
-      readonly condition: "rectified";
-      readonly content: Uint8Array;
-      readonly dpi: number;
-    }
+/** A page out of a picture: cut out flat and upright, or the picture as it came, which shows nothing else and stands upright. */
+export type SheetRectification =
+  | { readonly condition: "rectified"; readonly content: Uint8Array }
+  | { readonly condition: "as_it_came" }
+  | { readonly condition: "unreadable" };
+
+/** A side out of a picture, or why not. */
+export type SideRectification =
+  | SheetRectification
   | { readonly condition: "not_found" }
-  | { readonly condition: "sideways" }
   | {
       readonly condition: "low_resolution";
       readonly dpi: number;
       readonly minimumDpi: number;
     }
-  | { readonly condition: "blurry" }
-  | { readonly condition: "unreadable" };
+  | { readonly condition: "blurry" };
 
 /** Below this, a card's smallest print, about 1.5 mm high, is a few pixels tall. */
 const MINIMUM_DPI = 150;
 const OUTPUT_DPI = 300;
-const DETECT_EDGE = 1024;
 /** Larger than any side needs at 300 dpi, a title deed's 360 mm included. */
 const PHOTO_EDGE = 4800;
-/** How far the proportions a quad shows may be from the side's: a guess at perspective error, not yet measured on real photos. */
-const PROPORTIONS_ALLOWANCE = 0.08;
-/** Small enough that a side too far from the camera is refused for its resolution, which says to come closer. */
-const LEAST_COVER = 0.005;
-const LEAST_SOLIDITY = 0.92;
-const LEAST_ANGLE = 45;
-/** Blur wider than this smears a card's smallest print. Tuned on drawn Specimens only. */
-const MOST_BLUR_MM = 0.25;
-const BLUR_DPI = 150;
-const EDGE_WINDOW = 15;
+/** A sheet of A4 at 300 dpi: how large a page of unknown size is kept. */
+const SHEET_EDGE = 3508;
+/** How far the proportions a quad shows may be from the side's, for the error in its corners. */
+const QUAD_ALLOWANCE = 0.08;
+/** How near a page's corners are to the picture's when the picture is cut to its edges. */
+const FULL_BLEED = 0.04;
+const PREVIEW_EDGE = 640;
+const SMALLEST_SEARCHED = 512;
+/** Keeps the preview of a long strip large enough to enlarge. */
+const PREVIEW_SHORT_EDGE = 64;
 
-type Shape = {
-  readonly quad: Quad;
-  readonly proportions: number;
-  readonly area: number;
-};
+/** A page in a picture: its corners from the top left as the photo shows it, and its width over its height that way. */
+type Page = { readonly quad: Quad; readonly proportions: number };
 
-const borderPixels = (width: number, height: number): readonly number[] => [
-  ...Array.from({ length: width }, (_, x) => x),
-  ...Array.from({ length: width }, (_, x) => (height - 1) * width + x),
-  ...Array.from({ length: height }, (_, y) => y * width),
-  ...Array.from({ length: height }, (_, y) => y * width + width - 1),
-];
+const pageAt = (photo: Raster, quad: Quad): Page => ({
+  quad,
+  proportions: proportionsOf(
+    quad,
+    [photo.width / 2, photo.height / 2],
+    Math.max(photo.width, photo.height),
+  ),
+});
 
-const bordering = (
-  { labels }: Labels,
-  width: number,
-  height: number,
-): ReadonlySet<number> =>
-  new Set(borderPixels(width, height).map((pixel) => labels[pixel] ?? 0));
-
-/** The mask with every hole that does not reach the picture's edge filled in, as a card's print and photo are. */
-const filled = (mask: Mask): Mask => {
-  const holes = label({ ...mask, on: mask.on.map((value) => 1 - value) });
-  const open = bordering(holes, mask.width, mask.height);
-  return {
-    ...mask,
-    on: Uint8Array.from(mask.on, (value, pixel) => {
-      const hole = holes.labels[pixel] ?? 0;
-      return value === 1 || (hole > 0 && !open.has(hole)) ? 1 : 0;
-    }),
-  };
-};
-
-/** The leftmost and rightmost pixel of a shape in each row, and its top and bottom pixel in each column. */
-const boundaryOf = (
-  { labels }: Labels,
-  width: number,
-  height: number,
-  which: number,
-): readonly Point[] => {
-  const left = new Int32Array(height).fill(-1);
-  const right = new Int32Array(height).fill(-1);
-  const top = new Int32Array(width).fill(-1);
-  const bottom = new Int32Array(width).fill(-1);
-  // hot path: every pixel of a 1024 px picture, for each candidate shape.
-  for (let pixel = 0; pixel < labels.length; pixel += 1) {
-    if (labels[pixel] !== which) continue;
-    const x = pixel % width;
-    const y = (pixel - x) / width;
-    if ((left[y] ?? -1) < 0) left[y] = x;
-    right[y] = x;
-    if ((top[x] ?? -1) < 0) top[x] = y;
-    bottom[x] = y;
-  }
-  const rows = Array.from(left.keys()).flatMap((y): Point[] =>
-    (left[y] ?? -1) < 0
-      ? []
-      : [
-          [left[y] ?? 0, y + 0.5],
-          [(right[y] ?? 0) + 1, y + 0.5],
-        ],
-  );
-  const columns = Array.from(top.keys()).flatMap((x): Point[] =>
-    (top[x] ?? -1) < 0
-      ? []
-      : [
-          [x + 0.5, top[x] ?? 0],
-          [x + 0.5, (bottom[x] ?? 0) + 1],
-        ],
-  );
-  return [...rows, ...columns];
-};
-
-/**
- * Four corners for a shape's outline: the four longest straight stretches
- * of its hull, each refitted to the outline points along it, met in turn.
- * A card's rounded corners fall between the stretches and pull nothing.
- */
-const quadOf = (points: readonly Point[]): Quad | undefined => {
-  const runs = runsOf(hullOf(points));
-  const sides = runs
-    .map((run, order) => ({ run, order, length: lengthOf(run.from, run.to) }))
-    .toSorted((a, b) => b.length - a.length)
-    .slice(0, 4)
-    .toSorted((a, b) => a.order - b.order);
-  const lines = sides.map(({ run: { from, to }, length }) => {
-    const along: Point = [
-      (to[0] - from[0]) / length,
-      (to[1] - from[1]) / length,
-    ];
-    const near = points.filter(([x, y]) => {
-      const t = ((x - from[0]) * along[0] + (y - from[1]) * along[1]) / length;
-      const off = Math.abs((x - from[0]) * along[1] - (y - from[1]) * along[0]);
-      return t > 0.05 && t < 0.95 && off <= Math.max(1.5, 0.015 * length);
-    });
-    return near.length >= 8 ? fitLine(near) : { point: from, direction: along };
-  });
-  const corners = lines.map((line, index) =>
-    meet(lines[(index + 3) % 4] ?? line, line),
-  );
-  return sides.length === 4 && corners.every((corner) => corner !== undefined)
-    ? ordered(corners)
-    : undefined;
-};
-
-/** How far each pixel's colour is from the median colour along the picture's edge, which is the table. */
-const awayFromTable = (raster: Raster): Plane => {
-  const border = borderPixels(raster.width, raster.height);
-  const median = [0, 1, 2].map((channel) => {
-    const values = border
-      .map((pixel) => raster.rgb[pixel * 3 + channel] ?? 0)
-      .toSorted((a, b) => a - b);
-    return values[Math.floor(values.length / 2)] ?? 0;
-  });
-  return {
-    width: raster.width,
-    height: raster.height,
-    values: Float32Array.from(
-      { length: raster.width * raster.height },
-      (_, pixel) =>
-        Math.min(
-          1,
-          Math.hypot(
-            ...median.map(
-              (value, channel) =>
-                (raster.rgb[pixel * 3 + channel] ?? 0) - value,
-            ),
-          ) / 255,
-        ),
-    ),
-  };
-};
-
-/**
- * The convex, near-rectangular quads in a picture that fill their shape.
- * Shapes come from splitting its brightness, lighter or darker than the
- * rest at three cuts, and its distance in colour from the table: a light
- * card on a light table differs in colour where it does not in brightness.
- */
-const shapesOf = (picture: Raster): readonly Shape[] => {
-  const { width, height } = picture;
-  const grey = smooth(smooth(lumaOf(picture)));
-  const away = smooth(smooth(awayFromTable(picture)));
-  const { threshold } = otsu(grey.values);
-  const apart = otsu(away.values).threshold;
-  const masks = [
-    ...[threshold - 0.08, threshold, threshold + 0.08].flatMap((cut) => [
-      maskOf(grey, (value) => value > cut),
-      maskOf(grey, (value) => value <= cut),
-    ]),
-    maskOf(away, (value) => value > apart),
-    maskOf(away, (value) => value > apart / 2),
+const movedBy = (quad: Quad, { left, top }: Window): Quad => {
+  const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = quad;
+  return [
+    [ax + left, ay + top],
+    [bx + left, by + top],
+    [cx + left, cy + top],
+    [dx + left, dy + top],
   ];
-  return masks.flatMap((mask) => {
-    const parts = label(filled(mask));
-    const area = areas(parts);
-    const touching = bordering(parts, width, height);
-    return Array.from({ length: parts.count }, (_, i) => i + 1)
-      .filter(
-        (which) =>
-          (area[which] ?? 0) >= LEAST_COVER * width * height &&
-          !touching.has(which),
-      )
-      .flatMap((which): Shape[] => {
-        const quad = quadOf(boundaryOf(parts, width, height, which));
-        const quadArea = quad === undefined ? 0 : areaOf(quad);
-        const sound =
-          quad !== undefined &&
-          (area[which] ?? 0) / quadArea >= LEAST_SOLIDITY &&
-          anglesOf(quad).every(
-            (angle) => angle >= LEAST_ANGLE && angle <= 180 - LEAST_ANGLE,
-          );
-        return sound
-          ? [
-              {
-                quad,
-                area: quadArea,
-                proportions: proportionsOf(
-                  quad,
-                  [width / 2, height / 2],
-                  Math.max(width, height),
-                ),
-              },
-            ]
-          : [];
-      });
-  });
 };
 
-const offBy = (proportions: number, target: number): number =>
-  Math.abs(proportions / target - 1);
+const wholeOf = ({ width, height }: Raster): Page => ({
+  quad: rectangle(width, height),
+  proportions: width / height,
+});
 
-/** The largest shape that shows the target upright; failing that, whether one shows it turned a quarter. */
-const found = (
-  shapes: readonly Shape[],
-  target: Target,
-): { readonly shape?: Shape; readonly sideways: boolean } => {
-  const proportions = target.widthMm / target.heightMm;
-  const best = (fits: (shape: Shape) => number) =>
-    shapes
-      .filter((shape) => fits(shape) <= PROPORTIONS_ALLOWANCE)
-      .toSorted((a, b) => b.area - a.area)
-      .at(0);
-  const upright = best((shape) => offBy(shape.proportions, proportions));
-  const turned = best((shape) => offBy(1 / shape.proportions, proportions));
+const near = (proportions: number, real: number, allowance: number): boolean =>
+  Math.abs(proportions / real - 1) <= allowance;
+
+/** The quarter turns after which a page of these proportions may be the side: a card is never upright on its short edge. */
+const turnsTo = (
+  proportions: number,
+  { widthMm, heightMm }: RealSide,
+  allowance: number,
+): readonly QuarterTurns[] => {
+  const real = widthMm / heightMm;
+  return QUARTER_TURNS.filter((turns) =>
+    near(turns % 2 === 0 ? proportions : 1 / proportions, real, allowance),
+  );
+};
+
+/** The page with its corners renumbered from its own top left, unless it stands no way the side can. */
+const upright = async (
+  photo: Raster,
+  { quad, proportions }: Page,
+  possible: readonly QuarterTurns[],
+): Promise<
+  { readonly page: Page; readonly turns: QuarterTurns } | undefined
+> => {
+  const by = PREVIEW_EDGE / Math.max(proportions, 1);
+  const preview = await flattened(
+    photo,
+    quad,
+    Math.max(Math.round(proportions * by), PREVIEW_SHORT_EDGE),
+    Math.max(Math.round(by), PREVIEW_SHORT_EDGE),
+  );
+  const turns = await turnsOf(preview, possible);
+  if (turns === undefined) return undefined;
   return {
-    shape: upright,
-    sideways: upright === undefined && turned !== undefined,
+    page: {
+      quad: renumbered(quad, turns),
+      proportions: turns % 2 === 0 ? proportions : 1 / proportions,
+    },
+    turns,
   };
 };
 
 /** The resolution the photo holds the side at: the least, over its four edges, of pixels per inch of the real edge. */
-const dpiOf = ([tl, tr, br, bl]: Quad, target: Target): number =>
+const dpiOf = ([tl, tr, br, bl]: Quad, real: RealSide): number =>
   25.4 *
   Math.min(
-    lengthOf(tl, tr) / target.widthMm,
-    lengthOf(bl, br) / target.widthMm,
-    lengthOf(tl, bl) / target.heightMm,
-    lengthOf(tr, br) / target.heightMm,
+    lengthOf(tl, tr) / real.widthMm,
+    lengthOf(bl, br) / real.widthMm,
+    lengthOf(tl, bl) / real.heightMm,
+    lengthOf(tr, br) / real.heightMm,
   );
 
-const scaled = (quad: Quad, by: number): Quad => [
-  [quad[0][0] * by, quad[0][1] * by],
-  [quad[1][0] * by, quad[1][1] * by],
-  [quad[2][0] * by, quad[2][1] * by],
-  [quad[3][0] * by, quad[3][1] * by],
-];
-
-const shrink = async (raster: Raster, width: number): Promise<Raster> => {
-  const { data, info } = await sharp(raster.rgb, {
-    raw: { width: raster.width, height: raster.height, channels: 3 },
-  })
-    .resize({ width })
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return { width: info.width, height: info.height, rgb: new Uint8Array(data) };
+const cutToSize = async (
+  photo: Raster,
+  { quad }: Page,
+  real: RealSide,
+): Promise<SideRectification> => {
+  const held = dpiOf(quad, real);
+  if (held < MINIMUM_DPI)
+    return {
+      condition: "low_resolution",
+      dpi: Math.floor(held),
+      minimumDpi: MINIMUM_DPI,
+    };
+  const dpi = Math.min(OUTPUT_DPI, held);
+  const side = await flattened(
+    photo,
+    quad,
+    Math.round((real.widthMm / 25.4) * dpi),
+    Math.round((real.heightMm / 25.4) * dpi),
+  );
+  if (await isBlurry(side, dpi)) return { condition: "blurry" };
+  return {
+    condition: "rectified",
+    content: await encoded(real.paper ? await evened(side) : side),
+  };
 };
 
-/** Samples the quad of a raster into a `width` × `height` rectangle, bilinearly. */
-const warp = (
-  raster: Raster,
-  quad: Quad,
-  width: number,
-  height: number,
-): Raster => {
-  const [
-    h11 = 0,
-    h12 = 0,
-    h13 = 0,
-    h21 = 0,
-    h22 = 0,
-    h23 = 0,
-    h31 = 0,
-    h32 = 0,
-  ] = homographyOf(rectangle(width, height), quad);
-  const rgb = new Uint8Array(width * height * 3);
-  const source = raster.rgb;
-  const stride = raster.width * 3;
-  // hot path: every pixel of the side at 300 dpi, 1011 x 638 for a card and 2835 x 4252 for a title deed.
-  for (let v = 0; v < height; v += 1) {
-    // hot path: the same warp, one row.
-    for (let u = 0; u < width; u += 1) {
-      const uu = u + 0.5;
-      const vv = v + 0.5;
-      const w = h31 * uu + h32 * vv + 1;
-      const x = Math.min(
-        Math.max((h11 * uu + h12 * vv + h13) / w - 0.5, 0),
-        raster.width - 1.001,
+/** The page at the size the photo holds it. */
+const cutAsHeld = async (
+  photo: Raster,
+  { quad, proportions }: Page,
+  paper: boolean,
+): Promise<SheetRectification> => {
+  const [tl, tr, br, bl] = quad;
+  const held = Math.max(
+    lengthOf(tl, tr),
+    lengthOf(bl, br),
+    lengthOf(tl, bl) * proportions,
+    lengthOf(tr, br) * proportions,
+  );
+  const width = Math.min(held, SHEET_EDGE * Math.min(proportions, 1));
+  const sheet = await flattened(
+    photo,
+    quad,
+    Math.round(width),
+    Math.round(width / proportions),
+  );
+  return {
+    condition: "rectified",
+    content: await encoded(paper ? await evened(sheet) : sheet),
+  };
+};
+
+/** A picture that shows the page and nothing else, upright. Nothing can copy a HEIC onto paper, so that one is kept as JPEG. */
+const keptWhole = async (
+  picture: Uint8Array,
+  photo: Raster,
+): Promise<SheetRectification> =>
+  isHeic(picture)
+    ? { condition: "rectified", content: await encoded(photo) }
+    : { condition: "as_it_came" };
+
+/** The page in a photo, unless it fills the picture. */
+const pageIn = async (photo: Raster): Promise<Page | undefined> => {
+  const quad = await cornersOf(photo);
+  return quad && apart(wholeOf(photo).quad, quad) > FULL_BLEED
+    ? pageAt(photo, quad)
+    : undefined;
+};
+
+/** Half the photo across and down, at nine places a quarter apart. A smaller photo already fits a model whole. */
+const windowsOf = ({ width, height }: Raster): readonly Window[] =>
+  Math.min(width, height) < SMALLEST_SEARCHED
+    ? []
+    : [0, 1, 2].flatMap((row) =>
+        [0, 1, 2].map((column) => ({
+          left: Math.floor((column * width) / 4),
+          top: Math.floor((row * height) / 4),
+          width: Math.floor(width / 2),
+          height: Math.floor(height / 2),
+        })),
       );
-      const y = Math.min(
-        Math.max((h21 * uu + h22 * vv + h23) / w - 0.5, 0),
-        raster.height - 1.001,
-      );
-      const x0 = Math.floor(x);
-      const y0 = Math.floor(y);
-      const fx = x - x0;
-      const fy = y - y0;
-      const at = y0 * stride + x0 * 3;
-      const out = (v * width + u) * 3;
-      // hot path: the same warp, three channels.
-      for (let c = 0; c < 3; c += 1) {
-        const top =
-          (source[at + c] ?? 0) * (1 - fx) + (source[at + 3 + c] ?? 0) * fx;
-        const bottom =
-          (source[at + stride + c] ?? 0) * (1 - fx) +
-          (source[at + stride + 3 + c] ?? 0) * fx;
-        rgb[out + c] = Math.round(top * (1 - fy) + bottom * fy);
-      }
-    }
-  }
-  return { width, height, rgb };
+
+type Candidate = {
+  readonly page: Page;
+  readonly possible: readonly QuarterTurns[];
 };
 
 /**
- * How wide an edge's blur is, in pixels, as the median over the strongest
- * edges: a step of contrast C blurred by a Gaussian of width σ rises at most
- * C / (σ √(2π)) a pixel. Undefined when the picture has no clear edges.
+ * The side as a photo shows it: in the whole photo, or else in a part of
+ * it, since the models see a photo at 256 pixels and miss a card that takes
+ * less than a fifth of its width.
  */
-const blurOf = (grey: Plane): number | undefined => {
-  const { width, height, values } = grey;
-  // Wide enough to span an edge blurred past the limit, from side to side.
-  const low = erode(grey, EDGE_WINDOW).values;
-  const range = Float32Array.from(
-    dilate(grey, EDGE_WINDOW).values,
-    (high, pixel) => high - (low[pixel] ?? 0),
-  );
-  const slope = Float32Array.from(values, (_, pixel) => {
-    const x = pixel % width;
-    const y = (pixel - x) / width;
-    const across =
-      x > 0 && x < width - 1
-        ? ((values[pixel + 1] ?? 0) - (values[pixel - 1] ?? 0)) / 2
-        : 0;
-    const down =
-      y > 0 && y < height - 1
-        ? ((values[pixel + width] ?? 0) - (values[pixel - width] ?? 0)) / 2
-        : 0;
-    return Math.hypot(across, down);
-  });
-  const edges = Array.from(slope.keys()).filter(
-    (pixel) => (range[pixel] ?? 0) >= 0.15,
-  );
-  const strongest = edges
-    .toSorted((a, b) => (slope[b] ?? 0) - (slope[a] ?? 0))
-    .slice(0, Math.max(1, Math.floor(edges.length * 0.02)));
-  const widths = strongest
-    .map(
-      (pixel) =>
-        (range[pixel] ?? 0) / ((slope[pixel] ?? 1) * Math.sqrt(2 * Math.PI)),
-    )
-    .toSorted((a, b) => a - b);
-  return edges.length < 50 ? undefined : widths[Math.floor(widths.length / 2)];
-};
-
-const isBlurry = async (side: Raster, dpi: number): Promise<boolean> => {
-  const small =
-    dpi > BLUR_DPI
-      ? await shrink(side, Math.round((side.width * BLUR_DPI) / dpi))
-      : side;
-  const blur = blurOf(lumaOf(small));
+const candidateIn = async (
+  photo: Raster,
+  real: RealSide,
+): Promise<Candidate | undefined> => {
+  const allowance = Math.max(real.allowance, QUAD_ALLOWANCE);
+  const fitting = (page: Page | undefined): Candidate | undefined => {
+    const possible = page ? turnsTo(page.proportions, real, allowance) : [];
+    return page && possible.length > 0 ? { page, possible } : undefined;
+  };
+  const whole = fitting(await pageIn(photo));
+  const mayBeCut =
+    turnsTo(wholeOf(photo).proportions, real, real.allowance).length > 0;
+  // Of a picture that may be the side itself, what is found may be a table printed on it.
+  if (mayBeCut)
+    return whole && standsOut(photo, whole.page.quad) ? whole : undefined;
   return (
-    blur !== undefined && blur > (MOST_BLUR_MM / 25.4) * Math.min(dpi, BLUR_DPI)
+    whole ??
+    windowsOf(photo).reduce<Promise<Candidate | undefined>>(
+      async (earlier, window) => {
+        const found = await earlier;
+        if (found !== undefined) return found;
+        const quad = await cornersOf(await windowOf(photo, window));
+        return fitting(quad && pageAt(photo, movedBy(quad, window)));
+      },
+      Promise.resolve(undefined),
+    )
   );
-};
-
-const encoded = async (side: Raster, dpi: number): Promise<Rectification> => ({
-  condition: "rectified",
-  content: new Uint8Array(
-    await sharp(side.rgb, {
-      raw: { width: side.width, height: side.height, channels: 3 },
-    })
-      .jpeg({ quality: 92, chromaSubsampling: "4:4:4" })
-      .toBuffer(),
-  ),
-  dpi: Math.floor(dpi),
-});
-
-const flattened = async (
-  raster: Raster,
-  quad: Quad,
-  dpi: number,
-  target: Target,
-): Promise<Rectification> => {
-  const outDpi = Math.min(OUTPUT_DPI, dpi);
-  const width = Math.round((target.widthMm / 25.4) * outDpi);
-  const height = Math.round((target.heightMm / 25.4) * outDpi);
-  // Sampling a quad much larger than the output skips pixels: shrink the photo first.
-  const by = Math.min(
-    1,
-    (1.5 * width) /
-      ((lengthOf(quad[0], quad[1]) + lengthOf(quad[3], quad[2])) / 2),
-  );
-  const source =
-    by < 1 ? await shrink(raster, Math.round(raster.width * by)) : raster;
-  const side = warp(
-    source,
-    scaled(quad, source.width / raster.width),
-    width,
-    height,
-  );
-  return (await isBlurry(side, outDpi))
-    ? { condition: "blurry" }
-    : encoded(side, dpi);
-};
-
-const cutOut = async (
-  raster: Raster,
-  quad: Quad,
-  target: Target,
-): Promise<Rectification> => {
-  const dpi = dpiOf(quad, target);
-  return dpi < MINIMUM_DPI
-    ? {
-        condition: "low_resolution",
-        dpi: Math.floor(dpi),
-        minimumDpi: MINIMUM_DPI,
-      }
-    : flattened(raster, quad, dpi, target);
-};
-
-const fromRaster = async (
-  raster: Raster,
-  target: Target,
-): Promise<Rectification> => {
-  const small = await shrink(
-    raster,
-    Math.round(
-      (raster.width * DETECT_EDGE) / Math.max(raster.width, raster.height),
-    ),
-  );
-  const { shape, sideways } = found(shapesOf(small), target);
-  return shape === undefined
-    ? { condition: sideways ? "sideways" : "not_found" }
-    : cutOut(raster, scaled(shape.quad, raster.width / small.width), target);
 };
 
 /**
- * Finds one side of an original in a photo and cuts it out flat at its real
- * proportions, at 300 dpi or what the photo holds, as JPEG without metadata.
- * The side must lie upright within 45°, apart, whole and in focus.
+ * Finds one side of an original in a picture by its real proportions,
+ * whichever way round, and cuts it out flat and upright at 300 dpi or what
+ * the photo holds, as JPEG without metadata. A picture that is the side
+ * already, cut to its edges, is kept as it came.
  */
-export const rectify = async (
-  photo: Uint8Array,
-  target: Target,
-): Promise<Rectification> => {
-  const raster = await decode(photo, PHOTO_EDGE);
-  return raster === undefined
-    ? { condition: "unreadable" }
-    : fromRaster(raster, target);
+export const rectifySide = async (
+  picture: Uint8Array,
+  real: RealSide,
+): Promise<SideRectification> => {
+  const photo = await decode(picture, PHOTO_EDGE);
+  if (photo === undefined) return { condition: "unreadable" };
+  const found = await candidateIn(photo, real);
+  if (found !== undefined) {
+    const standing = await upright(photo, found.page, found.possible);
+    return standing === undefined
+      ? { condition: "not_found" }
+      : cutToSize(photo, standing.page, real);
+  }
+  const whole = wholeOf(photo);
+  const asWhole = turnsTo(whole.proportions, real, real.allowance);
+  if (asWhole.length === 0) return { condition: "not_found" };
+  const standing = await upright(photo, whole, asWhole);
+  if (standing === undefined) return { condition: "not_found" };
+  const { page, turns } = standing;
+  return turns === 0
+    ? keptWhole(picture, photo)
+    : cutAsHeld(photo, page, real.paper);
+};
+
+/**
+ * Finds a sheet of unknown size in a picture and cuts it out flat and
+ * upright, as JPEG without metadata. A picture in which no sheet stands out
+ * from what is around it is taken to be the sheet.
+ */
+export const rectifySheet = async (
+  picture: Uint8Array,
+): Promise<SheetRectification> => {
+  const photo = await decode(picture, PHOTO_EDGE);
+  if (photo === undefined) return { condition: "unreadable" };
+  const found = await pageIn(photo);
+  const cut = found && standsOut(photo, found.quad) ? found : undefined;
+  const standing = await upright(photo, cut ?? wholeOf(photo), QUARTER_TURNS);
+  invariant(standing !== undefined, "A sheet may stand any way");
+  const { page, turns } = standing;
+  return cut === undefined && turns === 0
+    ? keptWhole(picture, photo)
+    : cutAsHeld(photo, page, true);
 };

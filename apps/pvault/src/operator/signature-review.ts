@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import type { Drawing } from "@paper-vault/core/custody";
 import type { Result } from "@paper-vault/core/result";
 import type { Trace } from "@paper-vault/imaging";
+import { formatOf } from "@paper-vault/core/custody";
 import { andThen, andThenAsync, err, ok } from "@paper-vault/core/result";
 import { preview, trace } from "@paper-vault/imaging";
 
@@ -12,13 +13,10 @@ import { newFileAt, saved } from "../files.ts";
 
 type Drawn = Extract<Drawing, { readonly svg: string }>;
 
-const PHOTO_MAGIC: readonly (readonly number[])[] = [
-  [0x89, 0x50, 0x4e, 0x47],
-  [0xff, 0xd8, 0xff],
-];
+const PHOTOS: readonly unknown[] = ["png", "jpeg", "heic"];
 
 const isPhoto = (content: Uint8Array): boolean =>
-  PHOTO_MAGIC.some((magic) => magic.every((byte, at) => content[at] === byte));
+  PHOTOS.includes(formatOf(content));
 
 const photoDrawing = (
   traced: Trace,
@@ -34,7 +32,7 @@ const photoDrawing = (
   }
 };
 
-/** An SVG file is pen paths; a PNG or JPEG is a photo, traced to the outlines of its ink. */
+/** An SVG file is pen paths; a PNG, JPEG or HEIC is a photo, traced to the outlines of its ink. */
 export const drawingOf = async (
   content: Uint8Array,
   path: string,

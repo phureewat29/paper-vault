@@ -10,7 +10,6 @@ import { andThen, err, match, ok } from "@paper-vault/core/result";
 import {
   Label,
   MAX_SIDES,
-  PrincipalId,
   RevokeInput,
   SourceDocumentKind,
 } from "@paper-vault/validators";
@@ -67,39 +66,42 @@ const argsOf = (
     : ok({ ...parsed.values, _: parsed.positionals });
 };
 
-const checkedBy = <Schema extends z.ZodType>(
-  schema: Schema,
-  args: unknown,
-): Result<z.infer<Schema>, string> => {
-  const parsed = schema.safeParse(args);
-  return parsed.success ? ok(parsed.data) : err(z.prettifyError(parsed.error));
-};
-
-export const None = z.object({});
-export const OfPrincipal = z.object({ principal: PrincipalId });
-
 /** A path as given, made absolute, so that every report names a file the same way. */
 export const FilePath = z.string().transform((path) => resolve(path));
 
 /** One file a Side, in the kind's order. */
-export const DepositArgs = z.object({
-  principal: PrincipalId,
+export const DEPOSIT = {
   kind: SourceDocumentKind,
   label: Label,
   _: z.array(FilePath).min(1).max(MAX_SIDES),
-});
+};
 
 export const Reason = RevokeInput.shape.reason;
 
-// Positionals arrive as `_`. Input the schema refuses is a usage failure.
-export const command =
-  <Schema extends z.ZodType>(
-    options: ParseArgsOptionsConfig,
-    schema: Schema,
-    run: (args: z.infer<Schema>) => Outcome | Promise<Outcome>,
-  ): Command =>
-  async (argv) =>
+/** The words no option takes arrive as `_`. A command that names none refuses them: an unquoted purpose would lose all but its first word. */
+const Args = z.object({
+  _: z.tuple([], {
+    error: "Takes no words outside its options: quote a value that has spaces",
+  }),
+});
+
+/** A command whose arguments have `shape`. Others are a usage failure. */
+export const command = <Shape extends z.ZodRawShape>(
+  options: ParseArgsOptionsConfig,
+  shape: Shape,
+  run: (
+    args: z.infer<ReturnType<typeof Args.extend<Shape>>>,
+  ) => Outcome | Promise<Outcome>,
+): Command => {
+  const schema = Args.extend(shape);
+  return async (argv) =>
     match(
-      andThen(argsOf(options, argv), (args) => checkedBy(schema, args)),
+      andThen(argsOf(options, argv), (args) => {
+        const parsed = schema.safeParse(args);
+        return parsed.success
+          ? ok(parsed.data)
+          : err(z.prettifyError(parsed.error));
+      }),
       { ok: run, err: (message) => failed({ kind: "usage", message }) },
     );
+};

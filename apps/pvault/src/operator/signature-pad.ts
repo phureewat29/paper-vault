@@ -33,10 +33,10 @@ const PAGE = `<!doctype html>
   const said = document.getElementById("said");
   const ink = pad.getContext("2d");
   const paths = [];
-  const size = () => { pad.width = pad.clientWidth; pad.height = pad.clientHeight; ink.lineWidth = 2; ink.lineCap = "round"; ink.lineJoin = "round"; ink.strokeStyle = "#16288c"; };
+  const size = () => { pad.width = pad.clientWidth; pad.height = pad.clientHeight; ink.lineWidth = 2; ink.lineCap = "round"; ink.lineJoin = "round"; ink.strokeStyle = ink.fillStyle = "#16288c"; };
   const point = (event) => [event.offsetX, event.offsetY];
   size();
-  pad.addEventListener("pointerdown", (event) => { pad.setPointerCapture(event.pointerId); paths.push([point(event)]); });
+  pad.addEventListener("pointerdown", (event) => { pad.setPointerCapture(event.pointerId); const at = point(event); paths.push([at]); ink.beginPath(); ink.arc(at[0], at[1], 1, 0, 2 * Math.PI); ink.fill(); });
   pad.addEventListener("pointermove", (event) => {
     if (event.buttons === 0 || paths.length === 0) return;
     const path = paths[paths.length - 1];

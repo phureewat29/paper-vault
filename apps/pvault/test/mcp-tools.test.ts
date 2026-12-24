@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { err } from "@paper-vault/core/result";
 
+import type { Rejection } from "../src/outcome.ts";
 import { TOOLS } from "../src/agent/mcp/tools.ts";
 
 /**
@@ -138,7 +139,6 @@ const refusalOf = async (name: string, args: Record<string, unknown>) => {
 };
 
 const deposit = {
-  principalId: `prn_${"0".repeat(32)}`,
   kind: "national_id",
   label: "ID card",
   paths: ["/front.png"],
@@ -149,7 +149,7 @@ const certify = {
   recipient: null,
   expiresAt: null,
   overlayLines: null,
-  handwrittenSignature: "latest",
+  handwrittenSignature: "none",
   outputPath: null,
 };
 const revoke = {
@@ -248,7 +248,7 @@ test("an invalid_input problem describes the value that was sent", async () => {
       [
         {
           field: "handwrittenSignature",
-          problem: "Must be 'latest', 'none' or hws_ followed by 32 hex digits",
+          problem: "Must be 'none' or hws_ followed by 32 hex digits",
         },
       ],
       choice,
@@ -302,5 +302,83 @@ test("a recipient spelled as null is refused, so it is never signed into a copy"
       { kind: "agent_key_not_found", fields: [] },
       String(recipient),
     );
+  }
+});
+
+test("a hint states the failure's values and who acts, and a failure without a value its words need has no hint", async () => {
+  const whoami = TOOLS.find(({ listing }) => listing.name === "whoami");
+  invariant(whoami !== undefined, "whoami is a tool");
+  const Answered = z.object({
+    structuredContent: z.object({ hint: z.string().optional() }).loose(),
+  });
+  /** Connecting fails with the failure given, so whoami answers with it. */
+  const hintOf = async (failure: Rejection) =>
+    Answered.parse(await whoami.answer(() => err(failure), {}))
+      .structuredContent.hint;
+  const cases: readonly (readonly [Rejection, string | undefined])[] = [
+    [
+      {
+        kind: "handwritten_signature_not_found",
+        handwrittenSignatureId: "hws_1",
+      },
+      "Nothing was issued: this vault holds no handwritten signature hws_1. Call list_signatures, and ask the user which of those it lists goes on the copy.",
+    ],
+    [
+      {
+        kind: "file_unwritable",
+        path: "/out/copy.pdf",
+        issuanceId: `iss_${"0".repeat(32)}`,
+        outboxPath: "/vault/outbox/copy.pdf",
+      },
+      "The copy was issued, but could not be saved at /out/copy.pdf. The vault keeps it in its outbox at /vault/outbox/copy.pdf. Tell the user both paths. The agent does not certify again: that would issue a second copy.",
+    ],
+    [
+      { kind: "encrypted_pdf", file: 0, path: "/in/locked.pdf" },
+      "Nothing was deposited: the PDF /in/locked.pdf has a password. Ask the user for the PDF without one; the agent never removes a password.",
+    ],
+    [
+      {
+        kind: "low_resolution",
+        file: 1,
+        side: "name_page",
+        dpi: 96,
+        minimumDpi: 150,
+        path: "/in/name.jpg",
+      },
+      "Nothing was deposited: the name page in /in/name.jpg holds 96 pixels per inch, and a copy needs 150. The photo should be taken closer, with the original filling most of the frame. Ask the user to take the photo again, or to scan the original with their phone's document scanner, and to send it at full size, not through a chat app that shrinks photos; the agent never edits an image.",
+    ],
+    [
+      { kind: "blurry", file: 0, side: "data_page", path: "/in/p.jpg" },
+      "Nothing was deposited: the data page in /in/p.jpg is out of focus. The photo should be taken in good light, with the phone held still and focused on the original. Ask the user to take the photo again, or to scan the original with their phone's document scanner, and to send it at full size, not through a chat app that shrinks photos; the agent never edits an image.",
+    ],
+    [
+      { kind: "too_many_files", sides: [] },
+      "Nothing was deposited: this kind of document takes one file, a photo, scan or PDF of the whole document. Ask the user which one file to deposit.",
+    ],
+    [
+      { kind: "agent_key_unreadable", path: "/keys/agent.key" },
+      "The file at /keys/agent.key is not a key file that `pvault keygen` wrote. Ask the user to point PVAULT_AGENT_KEY (or --agent-key of pvault remote mcp) at the right file.",
+    ],
+    [
+      { kind: "funnel_refused" },
+      "The vault refused the request because it came in through Tailscale Funnel, from the internet. Ask the user to stop Tailscale Funnel on the vault's port and to reach the vault inside their tailnet with tailscale serve.",
+    ],
+    [
+      { kind: "too_large" },
+      "The vault refused the request as too large, so nothing was deposited or issued: it takes at most 25 MB of files for one document. Ask the user for smaller files; the agent never shrinks or converts a file.",
+    ],
+    [
+      { kind: "unknown_key" },
+      "The vault does not know this agent's key. Ask the user to add it with `pvault key add` and the public key from `pvault keygen`.",
+    ],
+    [
+      { kind: "agent_key_revoked" },
+      "This agent's key was revoked. Ask the user to make another with `pvault keygen` and add it with `pvault key add`.",
+    ],
+    [{ kind: "folder_not_found" }, undefined],
+    [{ kind: "side_not_found", side: "front" }, undefined],
+  ];
+  for (const [failure, hint] of cases) {
+    assert.equal(await hintOf(failure), hint, JSON.stringify(failure));
   }
 });

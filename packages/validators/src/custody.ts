@@ -1,10 +1,6 @@
 import { z } from "zod";
 
 import { textLine } from "./encodings.ts";
-import { PrincipalId } from "./ids.ts";
-
-export const PrincipalKind = z.enum(["person", "company"]);
-export type PrincipalKind = z.infer<typeof PrincipalKind>;
 
 /** Append a new kind, never reorder: a Digital seal stores a kind by its place in this list. */
 export const SourceDocumentKind = z.enum([
@@ -65,9 +61,7 @@ export const Ink = z.union([Strokes, Outlines]);
 export type Ink = z.infer<typeof Ink>;
 
 export const DepositInput = z.strictObject({
-  principalId: PrincipalId,
   kind: SourceDocumentKind,
   label: Label,
   contentsBase64: z.array(z.base64()).min(1).max(MAX_SIDES),
 });
-export type DepositInput = z.infer<typeof DepositInput>;

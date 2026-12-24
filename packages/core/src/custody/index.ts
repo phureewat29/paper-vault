@@ -3,6 +3,6 @@ export * from "./usecases.ts";
 export type * from "./repositories.ts";
 export {
   handwrittenSignatureStore,
-  principalStore,
   sourceDocumentStore,
 } from "./repositories.ts";
+export { formatOf } from "./services.ts";

@@ -14,7 +14,6 @@
   "packageManager": "pnpm@10.34.10",
   "scripts": {
     "pvault": "node --env-file-if-exists=.env apps/pvault/src/main.ts",
-    "dev": "node --env-file-if-exists=.env --watch apps/pvault/src/main.ts serve",
     "build": "node apps/pvault/build.ts",
     "typecheck": "tsc",
     "lint": "eslint --cache --cache-location .cache/eslint",
@@ -24,8 +23,7 @@
     "test": "node --test \"apps/*/test/*.test.ts\" \"packages/*/test/*.test.ts\" \"lint/*.test.ts\"",
     "eval": "node --env-file-if-exists=.env apps/eval/src/main.ts",
     "example": "node --env-file-if-exists=.env examples/agent/main.ts",
-    "db:generate": "pnpm -F @paper-vault/core generate",
-    "db:studio": "pnpm -F @paper-vault/core studio"
+    "db:generate": "pnpm -F @paper-vault/core generate"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -9,10 +9,10 @@ import {
   Recipient,
 } from "./statement.ts";
 
-/** Which HandwrittenSignature goes on the copy: the Principal's latest, none, or one named by id. */
+/** Which HandwrittenSignature goes on the copy: one named by id, or none. Whoever asks for the copy decides each time. */
 export const HandwrittenSignatureChoice = z.union(
-  [z.literal("latest"), z.literal("none"), HandwrittenSignatureId],
-  { error: "Must be 'latest', 'none' or hws_ followed by 32 hex digits" },
+  [z.literal("none"), HandwrittenSignatureId],
+  { error: "Must be 'none' or hws_ followed by 32 hex digits" },
 );
 export type HandwrittenSignatureChoice = z.infer<
   typeof HandwrittenSignatureChoice
@@ -24,10 +24,9 @@ export const CertifyRequest = z.strictObject({
   recipient: Recipient.optional(),
   expiresAt: Instant.optional(),
   overlayLines: z.array(OverlayLine).min(1).max(MAX_OVERLAY_LINES).optional(),
-  handwrittenSignature: HandwrittenSignatureChoice.default("latest"),
+  handwrittenSignature: HandwrittenSignatureChoice,
 });
 export type CertifyRequest = z.infer<typeof CertifyRequest>;
-export type CertifyRequestInput = z.input<typeof CertifyRequest>;
 
 export const FinalizeInput = z.strictObject({
   issuanceId: IssuanceId,

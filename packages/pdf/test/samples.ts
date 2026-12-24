@@ -127,7 +127,7 @@ const inside = (
  * a red mark in the top-left corner, a photo box and lines of "text", so a
  * copy that is turned or mirrored shows at a glance.
  */
-export const cardPixel =
+const cardPixel =
   (width: number, height: number) =>
   (x: number, y: number): Pixel => {
     const u = x / width;
@@ -197,17 +197,6 @@ export const jpegHeader = (
     ...[1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1],
     0xff,
     0xd9,
-  ]);
-
-/** Puts `segments` straight after the SOI marker of a real JPEG. */
-export const withSegments = (
-  jpeg: Uint8Array,
-  segments: readonly Uint8Array[],
-): Uint8Array =>
-  Uint8Array.from([
-    ...jpeg.subarray(0, 2),
-    ...segments.flatMap((segment) => [...segment]),
-    ...jpeg.subarray(2),
   ]);
 
 /** A PDF with one page per entry, each with a frame, a title and a mark in its top-left corner. */

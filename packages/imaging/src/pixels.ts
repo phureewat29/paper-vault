@@ -57,7 +57,12 @@ const slideLines = (
     for (let i = 0; i < length; i += 1) {
       const from = Math.max(0, i - half);
       const to = Math.min(length - 1, i + half);
-      out[base + i * step] = pick(suffix[from] ?? 0, prefix[to] ?? 0);
+      // Within one block, the picture's edge has cut the window: suffix and prefix each reach past it on one side.
+      const spans = Math.floor(from / size) !== Math.floor(to / size);
+      const cut = (from === 0 ? prefix[to] : suffix[from]) ?? 0;
+      out[base + i * step] = spans
+        ? pick(suffix[from] ?? 0, prefix[to] ?? 0)
+        : cut;
     }
   }
   return out;

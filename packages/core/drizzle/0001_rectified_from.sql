@@ -1,1 +1,0 @@
-ALTER TABLE `custody_source_files` ADD `rectified_from` text;

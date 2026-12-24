@@ -1,6 +1,6 @@
 import type {
   Actor,
-  Format,
+  HandwrittenSignatureId,
   Hash,
   Ink,
   Outlines,
@@ -13,21 +13,21 @@ import { MAX_SOURCE_DOCUMENT_BYTES } from "@paper-vault/validators";
 import type { Result } from "../result.ts";
 import type {
   CaptureRejection,
+  DepositedFormat,
   DepositRejection,
   Drawing,
   Filed,
   HandwrittenSignature,
   HandwrittenSignatureCaptured,
+  HandwrittenSignatureRemoved,
   Inspected,
   Kept,
   Path,
   Point,
   Portrait,
-  Principal,
-  PrincipalCreated,
-  Readable,
   RealSide,
-  Rectification,
+  SheetRectification,
+  SideRectification,
   SourceDocument,
   SourceDocumentDeposited,
 } from "./model.ts";
@@ -127,7 +127,8 @@ const ARITY: Readonly<Record<string, number>> = {
 /** The letter of a Segment whose numbers do not fit its command. No stroke draws it. */
 const MISFIT = "?";
 
-const COMMAND = /([A-Za-z])([^A-Za-z]*)/g;
+// `e` is no command: it is the exponent of a number, such as 1e-3.
+const COMMAND = /([A-DF-Za-df-z])([^A-DF-Za-df-z]*)/g;
 
 const NUMBER = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
 
@@ -234,7 +235,8 @@ const STROKES: Readonly<Record<string, Stroke>> = {
 /**
  * Splits one path command into one Segment per set of arguments. Pairs
  * after a moveto are linetos. A letter that is not a command takes
- * endless numbers, so no count of them fits it.
+ * endless numbers, so no count of them fits it, nor does anything but
+ * numbers and what parts them.
  */
 const segmentsOf = (letter: string, text: string): readonly Segment[] => {
   const args = (text.match(NUMBER) ?? []).map(Number);
@@ -242,7 +244,9 @@ const segmentsOf = (letter: string, text: string): readonly Segment[] => {
   const sets = arity === 0 ? 1 : args.length / arity;
   const line = letter === "M" ? "L" : "l";
   const repeat = letter.toUpperCase() === "M" ? line : letter;
-  return Number.isInteger(sets) && sets > 0
+  return Number.isInteger(sets) &&
+    sets > 0 &&
+    /^[\s,]*$/.test(text.replaceAll(NUMBER, ""))
     ? Array.from({ length: sets }, (_, index) => ({
         letter: index === 0 ? letter : repeat,
         args: args.slice(index * arity, (index + 1) * arity),
@@ -261,12 +265,15 @@ const draw = (pen: Pen, segment: Segment): Pen => {
 const pathsOf = (data: string): Pen =>
   [...data.matchAll(COMMAND)]
     .flatMap(([, letter = "", text = ""]) => segmentsOf(letter, text))
-    .reduce(draw, START);
+    .reduce(draw, {
+      ...START,
+      broken: data.replaceAll(COMMAND, "").trim() !== "",
+    });
 
 /**
  * Reads the `<path>` data of an SVG. Arcs and `transform` attributes are
  * refused: drawing them wrongly would put a signature on a copy that is
- * not the Principal's.
+ * not the vault's.
  */
 const svgPaths = (
   svg: string,
@@ -284,14 +291,15 @@ const svgPaths = (
 };
 
 /** Pen paths are Strokes; a photo's traced outlines are Outlines, each subpath one closed shape. */
-export const inkOf = (
-  drawing: Drawing,
-): Result<Ink, Exclude<CaptureRejection, { kind: "principal_not_found" }>> => {
+export const inkOf = (drawing: Drawing): Result<Ink, CaptureRejection> => {
   switch (drawing.via) {
     case "pad":
       return fitStrokes(drawing.paths);
     case "svg":
-      return andThen(svgPaths(drawing.svg), fitStrokes);
+      // SVG paints nothing for a lone moveto, and the Operator's preview is that SVG painted: the copy may show no dot it did not.
+      return andThen(svgPaths(drawing.svg), (paths) =>
+        fitStrokes(paths.filter((path) => path.length > 1)),
+      );
     case "photo":
       return andThen(svgPaths(drawing.svg), fitOutlines);
   }
@@ -306,20 +314,19 @@ export const handwrittenSignatureCaptured = (
   actor,
   details: {
     handwrittenSignatureId: signature.id,
-    principalId: signature.principalId,
     label: signature.label,
     hash: signature.hash,
     via,
   },
 });
 
-export const principalCreated = (
-  principal: Principal,
+export const handwrittenSignatureRemoved = (
+  handwrittenSignatureId: HandwrittenSignatureId,
   actor: Actor,
-): PrincipalCreated => ({
-  type: "PrincipalCreated",
+): HandwrittenSignatureRemoved => ({
+  type: "HandwrittenSignatureRemoved",
   actor,
-  details: { principalId: principal.id, kind: principal.kind },
+  details: { handwrittenSignatureId },
 });
 
 /** For a size a standard fixes. */
@@ -329,15 +336,22 @@ const EXACT = 0.05;
 const ABOUT = 0.12;
 
 /** ISO/IEC 7810 ID-1, the size of a bank card. */
-const CARD = { widthMm: 85.6, heightMm: 53.98, allowance: EXACT };
+const CARD = {
+  widthMm: 85.6,
+  heightMm: 53.98,
+  allowance: EXACT,
+  paper: false,
+};
 
 /**
  * The Sides of each kind, in the order they are deposited and copied.
  * A kind with none is deposited as a scan.
  */
 const SIDES: Record<SourceDocumentKind, readonly RealSide[]> = {
-  // The back holds the laser code, which with the front lets anyone check the card online as its holder.
-  national_id: [{ side: "front", ...CARD, portrait: "right" }],
+  national_id: [
+    { side: "front", ...CARD, portrait: "right" },
+    { side: "back", ...CARD },
+  ],
   driving_license: [
     { side: "front", ...CARD, portrait: "left" },
     { side: "back", ...CARD },
@@ -348,27 +362,54 @@ const SIDES: Record<SourceDocumentKind, readonly RealSide[]> = {
       widthMm: 125,
       heightMm: 88,
       allowance: EXACT,
+      paper: false,
       portrait: "left",
     },
   ],
   house_registration: [
-    { side: "first_page", widthMm: 175, heightMm: 115, allowance: ABOUT },
-    { side: "name_page", widthMm: 175, heightMm: 115, allowance: ABOUT },
+    {
+      side: "first_page",
+      widthMm: 175,
+      heightMm: 115,
+      allowance: ABOUT,
+      paper: true,
+    },
+    {
+      side: "name_page",
+      widthMm: 175,
+      heightMm: 115,
+      allowance: ABOUT,
+      paper: true,
+    },
   ],
   land_title_deed: [
-    { side: "front", widthMm: 240, heightMm: 360, allowance: ABOUT },
-    { side: "back", widthMm: 240, heightMm: 360, allowance: ABOUT },
+    {
+      side: "front",
+      widthMm: 240,
+      heightMm: 360,
+      allowance: ABOUT,
+      paper: true,
+    },
+    {
+      side: "back",
+      widthMm: 240,
+      heightMm: 360,
+      allowance: ABOUT,
+      paper: true,
+    },
   ],
   bank_passbook: [
-    { side: "first_page", widthMm: 145, heightMm: 92, allowance: ABOUT },
+    {
+      side: "first_page",
+      widthMm: 145,
+      heightMm: 92,
+      allowance: ABOUT,
+      paper: true,
+    },
   ],
   company_certificate: [],
   other: [],
 };
-
-/** Whether a kind's copies show a Side: a kind loses a Side it no longer copies, though files kept for it stay. */
-export const isCopied = (kind: SourceDocumentKind, side: Side): boolean =>
-  side === "scan" || SIDES[kind].some((known) => known.side === side);
 
 /** How a file is laid on paper: an image of a Side at its real width, a scan as it is. */
 export const placementOf = (
@@ -382,15 +423,21 @@ export const placementOf = (
   return { realWidthMm: real?.widthMm, portrait: real?.portrait };
 };
 
-const MAGIC: readonly (readonly [Format, readonly number[]])[] = [
-  ["png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
-  ["jpeg", [0xff, 0xd8, 0xff]],
-  ["pdf", [0x25, 0x50, 0x44, 0x46, 0x2d]],
+/** What each format starts with, from the byte given. A HEIC photo's first four bytes are a length. */
+const MAGIC: readonly (readonly [
+  DepositedFormat,
+  number,
+  readonly number[],
+])[] = [
+  ["png", 0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+  ["jpeg", 0, [0xff, 0xd8, 0xff]],
+  ["pdf", 0, [0x25, 0x50, 0x44, 0x46, 0x2d]],
+  ["heic", 4, [0x66, 0x74, 0x79, 0x70]],
 ];
 
-export const formatOf = (content: Uint8Array): Format | undefined =>
-  MAGIC.find(([, magic]) =>
-    magic.every((byte, at) => content[at] === byte),
+export const formatOf = (content: Uint8Array): DepositedFormat | undefined =>
+  MAGIC.find(([, from, magic]) =>
+    magic.every((byte, at) => content[from + at] === byte),
   )?.[0];
 
 export const isTooLarge = (contents: readonly Uint8Array[]): boolean =>
@@ -404,9 +451,9 @@ export const hashedTogether = (hashes: readonly Hash[]): Uint8Array =>
 const readable = (
   { format, inspection }: Inspected,
   file: number,
-): Result<Readable, DepositRejection> =>
+): Result<DepositedFormat, DepositRejection> =>
   format !== undefined && inspection.condition === "readable"
-    ? ok({ format, proportions: inspection.width / inspection.height })
+    ? ok(format)
     : err({
         kind:
           inspection.condition === "encrypted"
@@ -415,125 +462,109 @@ const readable = (
         file,
       });
 
-/** How far an image's proportions are from its Side's, as a share of the Side's. */
-const offBy = (file: Readable, real: RealSide): number =>
-  Math.abs(file.proportions / (real.widthMm / real.heightMm) - 1);
-
-/**
- * An image with its Side's proportions is taken to be cropped to its
- * edges, and kept as it came. Any other image is a photo of the Side, to
- * be rectified.
- */
 const asSide = (
-  file: Readable,
-  index: number,
-  next: RealSide | undefined,
+  format: DepositedFormat,
+  file: number,
   sides: readonly RealSide[],
 ): Result<Filed, DepositRejection> =>
   andThen(
-    fromNullable(next, {
+    fromNullable(sides[file], {
       kind: "too_many_files",
       sides: sides.map((real) => real.side),
     }),
     (real) =>
-      map(
-        firstBroken<DepositRejection>([
-          [file.format === "pdf", { kind: "unsupported_format", file: index }],
-        ]),
-        () => ({
-          side: real.side,
-          format: file.format,
-          rectifyTo: offBy(file, real) > real.allowance ? real : undefined,
-        }),
-      ),
+      format === "pdf"
+        ? err({ kind: "unsupported_format", file })
+        : ok({ side: real.side, format, real }),
   );
 
 /** One PDF, or one file of a kind without Sides, is a scan. Otherwise each file shows the kind's next Side. */
 const filed = (
   kind: SourceDocumentKind,
-  files: readonly Readable[],
+  formats: readonly DepositedFormat[],
 ): Result<readonly Filed[], DepositRejection> => {
   const sides = SIDES[kind];
-  const [first, ...rest] = files;
+  const [first, ...rest] = formats;
   const isScan =
     first !== undefined &&
     rest.length === 0 &&
-    (first.format === "pdf" || sides.length === 0);
+    (first === "pdf" || sides.length === 0);
   return isScan
-    ? ok([{ side: "scan", format: first.format, rectifyTo: undefined }])
-    : all(files.map((file, index) => asSide(file, index, sides[index], sides)));
+    ? ok([{ side: "scan", format: first, real: undefined }])
+    : all(formats.map((format, index) => asSide(format, index, sides)));
 };
 
-type Refusal = Exclude<
-  Rectification["condition"],
-  "rectified" | "low_resolution"
->;
-
-const REFUSALS: Readonly<
-  Record<Refusal, (file: number, real: RealSide) => DepositRejection>
-> = {
-  not_found: (file, real) => ({
-    kind: "side_not_found",
-    file,
-    side: real.side,
-    widthMm: real.widthMm,
-    heightMm: real.heightMm,
-  }),
-  sideways: (file, real) => ({ kind: "sideways", file, side: real.side }),
-  blurry: (file, real) => ({ kind: "blurry", file, side: real.side }),
-  unreadable: (file) => ({ kind: "unsupported_format", file }),
-};
-
-/** What a photo's Rectification keeps: the Side cut out of it, which names the photo it came from, or why not. */
-export const keptFrom = (
-  real: RealSide,
+/** A picture as it is kept: the page cut out of it, which names the picture it came from, or the picture as it came. */
+export const sheetKept = (
+  { side, format }: Omit<Filed, "real">,
   file: number,
-  rectification: Rectification,
-  photoHash: Hash,
+  picture: { readonly content: Uint8Array; readonly hash: Hash },
+  rectification: SheetRectification,
 ): Result<Kept, DepositRejection> => {
   switch (rectification.condition) {
     case "rectified":
       return ok({
-        side: real.side,
+        side,
         format: "jpeg",
         content: rectification.content,
-        rectifiedFrom: photoHash,
+        rectifiedFrom: picture.hash,
       });
+    case "as_it_came":
+      // Nothing can lay a HEIC on paper, so Rectification always makes a JPEG of one.
+      return format === "heic"
+        ? err({ kind: "unsupported_format", file })
+        : ok({
+            side,
+            format,
+            content: picture.content,
+            rectifiedFrom: undefined,
+          });
+    case "unreadable":
+      return err({ kind: "unsupported_format", file });
+  }
+};
+
+/** The same of a picture of a Side, or why the Side could not be cut out of it. */
+export const sideKept = (
+  filed: Filed & { readonly real: RealSide },
+  file: number,
+  picture: { readonly content: Uint8Array; readonly hash: Hash },
+  rectification: SideRectification,
+): Result<Kept, DepositRejection> => {
+  const { side, widthMm, heightMm } = filed.real;
+  switch (rectification.condition) {
+    case "not_found":
+      return err({ kind: "side_not_found", file, side, widthMm, heightMm });
     case "low_resolution":
       return err({
         kind: "low_resolution",
         file,
-        side: real.side,
+        side,
         dpi: rectification.dpi,
         minimumDpi: rectification.minimumDpi,
       });
-    case "not_found":
-    case "sideways":
     case "blurry":
+      return err({ kind: "blurry", file, side });
+    case "rectified":
+    case "as_it_came":
     case "unreadable":
-      return err(REFUSALS[rectification.condition](file, real));
+      return sheetKept(filed, file, picture, rectification);
   }
 };
 
 export const checkDeposit = (facts: {
-  readonly allowed: boolean;
-  readonly principalExists: boolean;
   readonly tooLarge: boolean;
   readonly kind: SourceDocumentKind;
   readonly files: readonly Inspected[];
 }): Result<readonly Filed[], DepositRejection> =>
   gen(function* () {
     yield* unwrap(
-      firstBroken<DepositRejection>([
-        [!facts.allowed, { kind: "forbidden" }],
-        [!facts.principalExists, { kind: "principal_not_found" }],
-        [facts.tooLarge, { kind: "too_large" }],
-      ]),
+      firstBroken<DepositRejection>([[facts.tooLarge, { kind: "too_large" }]]),
     );
-    const files = yield* unwrap(
+    const formats = yield* unwrap(
       all(facts.files.map((file, index) => readable(file, index))),
     );
-    return yield* unwrap(filed(facts.kind, files));
+    return yield* unwrap(filed(facts.kind, formats));
   });
 
 export const sourceDocumentDeposited = (
@@ -544,7 +575,6 @@ export const sourceDocumentDeposited = (
   actor,
   details: {
     sourceDocumentId: document.id,
-    principalId: document.principalId,
     kind: document.kind,
     label: document.label,
     contentHash: document.contentHash,

@@ -1,5 +1,3 @@
-import { invariant } from "es-toolkit";
-
 /** The attachment name a Verifier sees for the embedded proof. */
 export const PROOF_FILE = "paper-vault-proof.json";
 
@@ -39,30 +37,11 @@ const trailerOf = (body: Uint8Array): Trailer | undefined => {
     : { size: Number(size), root, info, xref };
 };
 
-const concat = (parts: readonly Uint8Array[]): Uint8Array => {
-  const joined = new Uint8Array(
-    parts.reduce((total, part) => total + part.length, 0),
-  );
-  parts.reduce((at, part) => {
-    joined.set(part, at);
-    return at + part.length;
-  }, 0);
-  return joined;
-};
-
-/**
- * Appends an incremental update that defines the one object the Body
- * reserved for the proof, number `/Size` of the Body's trailer, as an
- * EmbeddedFile stream holding `proof`. Throws when `body` has no classic
- * trailer, which a Body from composeBody always has.
- */
-export const embedProof = (body: Uint8Array, proof: Uint8Array): Uint8Array => {
-  const trailer = trailerOf(body);
-  invariant(
-    trailer !== undefined,
-    "embedProof: the body has no classic PDF trailer",
-  );
-
+const withProof = (
+  body: Uint8Array,
+  proof: Uint8Array,
+  trailer: Trailer,
+): Uint8Array => {
   const object = `\n${trailer.size} 0 obj\n<< /Type /EmbeddedFile /Subtype /application#2Fjson /Params << /Size ${proof.length} >> /Length ${proof.length} >>\nstream\n`;
   const objectAt = body.length + 1;
   const xrefAt = body.length + object.length + proof.length + STREAM_END.length;
@@ -73,7 +52,23 @@ export const embedProof = (body: Uint8Array, proof: Uint8Array): Uint8Array => {
     `trailer\n<< /Size ${trailer.size + 1} /Root ${trailer.root}${info} /Prev ${trailer.xref} >>\n`,
     `startxref\n${xrefAt}\n%%EOF\n`,
   ].join("");
-  return concat([body, ascii.encode(object), proof, ascii.encode(update)]);
+  return new Uint8Array(
+    Buffer.concat([body, ascii.encode(object), proof, ascii.encode(update)]),
+  );
+};
+
+/**
+ * Appends an incremental update that defines the one object the Body
+ * reserved for the proof, number `/Size` of the Body's trailer, as an
+ * EmbeddedFile stream holding `proof`. A Body from composeBody always has
+ * a classic trailer. Bytes without one, as in an altered file, take no proof.
+ */
+export const embedProof = (
+  body: Uint8Array,
+  proof: Uint8Array,
+): Uint8Array | undefined => {
+  const trailer = trailerOf(body);
+  return trailer && withProof(body, proof, trailer);
 };
 
 type Added = { readonly number: string; readonly at: number };

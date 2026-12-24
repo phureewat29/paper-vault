@@ -29,7 +29,11 @@ import {
 export type OfflinePorts = {
   /** The JSON value embedded in a PDF, or `undefined` when there is none. */
   readonly extract: (file: Uint8Array) => unknown;
-  readonly embed: (body: Uint8Array, embedded: EmbeddedProof) => Uint8Array;
+  /** `undefined` when the bytes, which an altered file may give, are no PDF a proof can go into. */
+  readonly embed: (
+    body: Uint8Array,
+    embedded: EmbeddedProof,
+  ) => Uint8Array | undefined;
   readonly hash: (bytes: Uint8Array) => Hash;
   readonly hashStatement: (statement: Statement) => Hash;
   readonly keyIdOf: (key: PublicKey) => KeyId;
@@ -74,10 +78,11 @@ const factsOf = (
 ): FileFacts => {
   const { statement, proof } = embedded;
   const body = file.subarray(0, statement.body.sizeBytes);
+  const issued = ports.embed(body, embedded);
   return {
     embedded,
     bodyHash: ports.hash(body),
-    embedsToTheFile: sameBytes(ports.embed(body, embedded), file),
+    embedsToTheFile: issued !== undefined && sameBytes(issued, file),
     signerKeyId: ports.keyIdOf(proof.signerKey),
     vaultKeyId: ports.keyIdOf(proof.vaultKey),
     attestationVerifies: ports.verifyAttestation(

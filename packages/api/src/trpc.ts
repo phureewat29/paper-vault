@@ -45,10 +45,8 @@ const signedIn = (
 };
 
 /**
- * The only kind of procedure: nothing is reachable without a signed
- * request. It authenticates the Agent and no more. Each use case asks
- * Access whether the Agent holds the Capability it needs, once it knows
- * which Principal the call is about.
+ * The only kind of procedure: nothing is reachable without a request signed
+ * by a registered Agent key, and whoever holds one may use the whole vault.
  */
 export const agentProcedure = t.procedure.use(
   async ({ ctx, path, getRawInput, next }) => {
@@ -62,7 +60,7 @@ export const agentProcedure = t.procedure.use(
         }),
       ),
     );
-    const actor: Actor = { kind: "agent", agentId: agent.id };
+    const actor: Actor = { kind: "agent", keyId: agent.keyId };
     return next({ ctx: { agent, actor } });
   },
 );
