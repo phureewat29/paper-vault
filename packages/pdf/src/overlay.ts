@@ -61,13 +61,14 @@ const textPiece = (font: Font, text: string, size: number): Piece => {
 
 type Point = readonly [number, number];
 
+/** A line goes to every point, the first among them: a dot has no other, and PDF paints no path without a line. */
 const pathOps = (
   points: readonly Point[],
   place: (point: Point) => readonly [number, number],
-): readonly PDFOperator[] =>
-  points.map((point, index) =>
-    (index === 0 ? moveTo : lineTo)(...place(point)),
-  );
+): readonly PDFOperator[] => [
+  ...points.slice(0, 1).map((point) => moveTo(...place(point))),
+  ...points.map((point) => lineTo(...place(point))),
+];
 
 /**
  * Strokes are drawn with a pen; Outlines are filled even-odd, so that the

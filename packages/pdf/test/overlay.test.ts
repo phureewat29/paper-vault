@@ -62,6 +62,16 @@ describe("overlayOf", () => {
     assert.ok(!unsigned.ops.some((op) => op.toString() === "S"));
   });
 
+  test("draws a dot, a stroke of one point, as a line to itself", () => {
+    const ops = overlayOf(font, {
+      overlayLines: ["x"],
+      ink: { width: 1, height: 1, strokes: [[[0, 0]]] },
+      caption,
+    }).ops.map(String);
+    const [move, line] = ops.slice(ops.indexOf("S") - 2);
+    assert.equal(line, move?.replace(/m$/u, "l"));
+  });
+
   test("fills a traced HandwrittenSignature even-odd, so that the hole in a loop stays paper", () => {
     const content = { overlayLines: ["สำเนาถูกต้อง"], caption };
     const closes = (ops: readonly string[]) =>

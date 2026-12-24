@@ -120,6 +120,13 @@ const embedPdf = async (
 ): Promise<readonly SourcePage[]> => {
   const source = await PDFDocument.load(content, { updateMetadata: false });
   const pages = source.getPages();
+  // A blank page may have no content stream, and pdf-lib embeds only a page that has one.
+  pages
+    .filter(({ node }) => node.Contents() === undefined)
+    .forEach(({ node }) => {
+      const blank = source.context.stream("");
+      node.set(PDFName.Contents, source.context.register(blank));
+    });
   const embedded = await doc.embedPages(pages, pages.map(cropBoxOf));
   return zip(embedded, pages).map(([page, original]) => {
     const orientation = orientationOfRotation(original.getRotation().angle);
