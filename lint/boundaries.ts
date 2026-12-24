@@ -131,7 +131,7 @@ export const agentSide = defineConfig({
     "no-restricted-syntax": [
       "error",
       {
-        selector: `ImportDeclaration[source.value=${VAULT_CODE}], ImportExpression[source.value=${VAULT_CODE}]`,
+        selector: `:matches(ImportDeclaration, ImportExpression, ExportNamedDeclaration, ExportAllDeclaration)[source.value=${VAULT_CODE}]`,
         message:
           "The Agent's side reaches the vault over signed requests only, through @paper-vault/sdk.",
       },
@@ -154,11 +154,11 @@ export const settingsFromEnv = defineConfig({
     ],
     "no-restricted-imports": [
       "error",
-      {
-        name: "process",
+      ...["process", "node:process"].map((name) => ({
+        name,
         importNames: ["env"],
         message: "Read settings through env.ts, which parses process.env once.",
-      },
+      })),
     ],
   },
 });

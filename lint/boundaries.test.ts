@@ -175,6 +175,14 @@ test("the environment is read through env.ts only", async () => {
     ["no-restricted-properties"],
   );
   assert.deepEqual(
+    await rulesBrokenBy(
+      "packages/vault/src/serve.ts",
+      'import { env } from "node:process";',
+      environment,
+    ),
+    IMPORTS,
+  );
+  assert.deepEqual(
     await rulesBrokenBy("apps/pvault/env.ts", reads, environment),
     [],
   );
@@ -206,6 +214,15 @@ test("the Agent's side reaches the vault through the SDK only", async () => {
     ),
     SYNTAX,
     "a dynamic import is refused as a static one is",
+  );
+  assert.deepEqual(
+    await rulesBrokenBy(
+      "apps/pvault/src/agent/mcp/probe.ts",
+      'export * from "@paper-vault/vault"; export { vault } from "@paper-vault/vault";',
+      agent,
+    ),
+    [...SYNTAX, ...SYNTAX],
+    "so is a re-export",
   );
   assert.deepEqual(
     await from("@paper-vault/vault", "apps/pvault/src/operator/probe.ts"),
