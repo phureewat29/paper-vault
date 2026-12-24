@@ -1,6 +1,6 @@
 {
   "name": "@paper-vault/pvault",
-  "description": "A vault for BORING paperwork.",
+  "description": "Manage your BORING paperwork.",
   "version": "1.0.2",
   "private": true,
   "type": "module",

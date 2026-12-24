@@ -5,7 +5,7 @@
 <h1 align="center">Paper Vault</h1>
 
 <p align="center">
-  <strong>A vault for BORING paperwork</strong>
+  <strong>Manage your BORING paperwork</strong>
 </p>
 
 <p align="center">
