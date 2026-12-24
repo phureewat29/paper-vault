@@ -289,6 +289,7 @@ test("a copy is issued, saved where asked and verified, or left in the outbox wh
       savedTo: z.literal(file("tool.pdf")),
       outboxPath: z.string(),
       statement: z.looseObject({ overlayLines: z.array(z.string()) }),
+      verificationInstructions: z.string().includes(vaultKeyId),
     })
     .strict()
     .parse(

@@ -190,6 +190,7 @@ test("an agent certifies a copy with the signature it was told to use, and anyon
         }),
       }),
       savedTo: z.literal(file("copy.pdf")),
+      verificationInstructions: z.string().includes(vaultKeyId),
     })
     .parse(certified.out);
   assert.deepEqual(issuance.statement, {

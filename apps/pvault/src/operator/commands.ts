@@ -58,6 +58,7 @@ import {
   Reason,
   strings,
 } from "../outcome.ts";
+import { verificationInstructionsFor } from "../verification-instructions.ts";
 import { NAME_NEEDED, serviceOf, setUp } from "./init.ts";
 import {
   installService,
@@ -92,6 +93,7 @@ const withVault = async (
 const described = ({ home, vaultKeyId, settings }: Vault) => ({
   home,
   vaultKeyId,
+  verificationInstructions: verificationInstructionsFor(vaultKeyId),
   settings,
 });
 

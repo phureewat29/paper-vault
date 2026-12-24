@@ -21,6 +21,7 @@ import { createAgentClient } from "@paper-vault/sdk";
 
 import type { AgentKeyFailure } from "./key.ts";
 import { newFileAt, readBytes, readEach, saved } from "../files.ts";
+import { verificationInstructionsFor } from "../verification-instructions.ts";
 import { readAgentKey } from "./key.ts";
 
 export type AgentSetup = {
@@ -98,7 +99,14 @@ const agentOperations = (client: AgentClient, setup: AgentSetup) => ({
           : yield* unwrap(
               saved(content, path, { issuanceId: issuance.id, outboxPath }),
             );
-      return { issuance, outboxPath, savedTo };
+      return {
+        issuance,
+        outboxPath,
+        savedTo,
+        verificationInstructions: verificationInstructionsFor(
+          issuance.statement.vaultKeyId,
+        ),
+      };
     }),
   downloadTo: (issuanceId: IssuanceId, outputPath: string) =>
     genAsync(async function* () {
