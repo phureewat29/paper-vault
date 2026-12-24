@@ -11,8 +11,8 @@ import { sealCodeAt } from "./seal-code.ts";
 
 export const FAINT = "Faint";
 
-/** Black at 1%, which hardly shows: the Watermark is decoration, and no check reads it. */
-export const OPACITY = 0.01;
+/** Black at 2%, which hardly shows: the Watermark is decoration, and no check reads it. */
+export const OPACITY = 0.02;
 
 /** The square in the exact middle of the sheet that takes 30% of it. */
 const SIDE = Math.sqrt(0.3 * A4.width * A4.height);
