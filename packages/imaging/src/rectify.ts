@@ -20,7 +20,7 @@ import { standsOut } from "./surroundings.ts";
 import { flattened } from "./warp.ts";
 
 /** A side of an original: its real size, how far, as a share, its proportions may be from that, and whether it is a page of paper, whose light may be evened out. */
-export type RealSide = {
+type RealSide = {
   readonly widthMm: number;
   readonly heightMm: number;
   readonly allowance: number;
@@ -28,13 +28,13 @@ export type RealSide = {
 };
 
 /** A page out of a picture: cut out flat and upright, or the picture as it came, which shows nothing else and stands upright. */
-export type SheetRectification =
+type SheetRectification =
   | { readonly condition: "rectified"; readonly content: Uint8Array }
   | { readonly condition: "as_it_came" }
   | { readonly condition: "unreadable" };
 
 /** A side out of a picture, or why not. */
-export type SideRectification =
+type SideRectification =
   | SheetRectification
   | { readonly condition: "not_found" }
   | {

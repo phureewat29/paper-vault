@@ -43,7 +43,7 @@ type Message =
       readonly content: string;
     };
 
-export type Model = { readonly apiKey: string; readonly model: string };
+type Model = { readonly apiKey: string; readonly model: string };
 
 /** Starts the vault's MCP server as an MCP client does: from the entry `pvault connect` prints. */
 export const connected = async (printed: unknown): Promise<Client> => {
@@ -107,7 +107,7 @@ const answerTo =
   };
 
 /** What was said so far. A new one starts with nothing. */
-export type Conversation = readonly Message[];
+type Conversation = readonly Message[];
 
 /**
  * Says `words` to the model as the user, with the vault's tools and the

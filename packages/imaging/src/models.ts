@@ -19,7 +19,7 @@ const runtime = once(() => {
 
 type Shape = readonly [number, number, number, number];
 
-export type Model = (
+type Model = (
   input: Float32Array,
   shape: Shape,
 ) => Promise<Readonly<Record<string, Float32Array>>>;
