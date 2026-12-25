@@ -15,8 +15,6 @@
 
 <p align="center">
   <img src=".github/demo.gif" alt="Someone photocopies an ID card and signs each copy by hand, again and again. Then an AI agent asks Paper Vault for a certified copy and emails it to HR. HR's own agent finds the file valid, and finds a printed copy altered because its date was changed." width="600">
-  <br>
-  <sub>In the film, the phone controls an agent on the computer that runs Paper Vault, and a separate mail tool sends the email.</sub>
 </p>
 
 Paper Vault issues certified copies of Thai documents, such as an ID card or a house registration book, as signed PDFs. A vault belongs to one person or company. It keeps their documents and handwritten signatures encrypted in a SQLite database on the machine where it runs. AI agents ask for copies through MCP tools, and no tool returns a document's contents or a signature's ink.
@@ -171,5 +169,3 @@ Five of the nine trials not passed are `gemma-4-31b-it`: in four it kept sending
 ## License
 
 MIT. See [LICENSE](./LICENSE).
-
-The typewriter in the film is ["1930s style typewriter - w/o branding"](https://sketchfab.com/3d-models/1d6009449fe84fd79454c4081eb743bf) by Kuba Wójcik, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
