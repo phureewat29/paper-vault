@@ -35,7 +35,9 @@ test("each system's service serves the vault by its own path, whatever character
     ),
   );
   assert.ok(
-    unit.includes("StandardError=append:/home/R&D 100%%/$vault/serve.log"),
+    unit.includes(
+      `StandardError=append:${join("/home/R&D 100%%/$vault", "serve.log")}`,
+    ),
   );
 
   assert.equal(
